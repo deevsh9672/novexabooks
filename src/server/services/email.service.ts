@@ -40,9 +40,14 @@ export async function sendViaBrevo(params: {
   senderName?: string;
   senderEmail?: string;
 }) {
-  const apiKey = params.apiKey || serverEnv.brevoApiKey;
+  const apiKey = (params.apiKey || serverEnv.brevoApiKey).trim();
   if (!apiKey) {
     throw new Error("BREVO_API_KEY is missing");
+  }
+  if (apiKey.startsWith("xsmtpsib-")) {
+    throw new Error(
+      'BREVO_API_KEY starts with "xsmtpsib-" (an SMTP key). Brevo REST API (/v3/smtp/email) requires a v3 API key starting with "xkeysib-" from Brevo Dashboard -> SMTP & API -> API Keys.'
+    );
   }
 
   const response = await fetch("https://api.brevo.com/v3/smtp/email", {

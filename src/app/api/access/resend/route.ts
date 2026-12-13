@@ -5,9 +5,30 @@ import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { resendAccessSchema } from "@/server/lib/validation";
 import { Order, Product, User, AccessGrant } from "@/server/models";
 import { generateOpaqueToken, sha256 } from "@/server/lib/crypto";
-import { serverEnv } from "@/server/lib/env";
-import { brandConfig } from "@/config/brand";
+import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
 import { sendAccessResendEmail } from "@/server/services/email.service";
+
+async function sendAccessLinkOrError(params: {
+  to: string;
+  customerName: string;
+  productTitle: string;
+  orderNumber: string;
+  accessUrl: string;
+}): Promise<NextResponse | null> {
+  try {
+    await sendAccessResendEmail(params);
+    return null;
+  } catch (mailErr) {
+    console.error("Resend access email failed:", mailErr);
+    return NextResponse.json(
+      {
+        error:
+          "Email delivery failed. Verify BREVO_API_KEY starts with 'xkeysib-' and sender email is verified in Brevo.",
+      },
+      { status: 502 }
+    );
+  }
+}
 
 export async function POST(req: Request) {
   try {
@@ -29,6 +50,7 @@ export async function POST(req: Request) {
       );
     }
 
+    const { siteUrl } = resolveSiteOrigin(req);
     const conn = await tryConnectDB();
     if (!conn) {
       const db = readDemoDb();
@@ -41,7 +63,7 @@ export async function POST(req: Request) {
           const product = db.products.find((p) => p._id === paidOrder.productId);
           const rawToken = generateOpaqueToken(32);
           const tokenHash = sha256(rawToken);
-          let grant = db.accessGrants.find((g) => g.orderId === paidOrder._id);
+          const grant = db.accessGrants.find((g) => g.orderId === paidOrder._id);
           if (!grant) {
             db.accessGrants.push({
               _id: newDemoId(),
@@ -61,14 +83,15 @@ export async function POST(req: Request) {
           }
           writeDemoDb(db);
           if (product) {
-            const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawToken}`;
-            await sendAccessResendEmail({
+            const accessUrl = `${siteUrl.replace(/\/+$/, "")}/access/${rawToken}`;
+            const mailErrorRes = await sendAccessLinkOrError({
               to: user.email,
               customerName: user.name,
               productTitle: product.title,
               orderNumber: paidOrder.orderNumber,
               accessUrl,
-            }).catch((err) => console.error("Resend access email failed:", err));
+            });
+            if (mailErrorRes) return mailErrorRes;
           }
         }
       }
@@ -106,14 +129,15 @@ export async function POST(req: Request) {
         );
 
         if (product) {
-          const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawToken}`;
-          await sendAccessResendEmail({
+          const accessUrl = `${siteUrl.replace(/\/+$/, "")}/access/${rawToken}`;
+          const mailErrorRes = await sendAccessLinkOrError({
             to: user.email,
             customerName: user.name,
             productTitle: product.title,
             orderNumber: paidOrder.orderNumber,
             accessUrl,
-          }).catch((err) => console.error("Resend access email failed:", err));
+          });
+          if (mailErrorRes) return mailErrorRes;
         }
       }
     }

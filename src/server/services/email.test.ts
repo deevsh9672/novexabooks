@@ -117,4 +117,15 @@ describe("Brevo transactional email service", () => {
       })
     ).rejects.toThrow("Brevo API error (401)");
   });
+
+  it("rejects Brevo SMTP key (xsmtpsib-) with clear API key instructions", async () => {
+    await expect(
+      sendViaBrevo({
+        to: "a@b.com",
+        subject: "Test",
+        htmlContent: "<p>Hi</p>",
+        apiKey: "xsmtpsib-wrong-key-type",
+      })
+    ).rejects.toThrow('starts with "xsmtpsib-"');
+  });
 });
