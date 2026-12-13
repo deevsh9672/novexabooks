@@ -1,33 +1,77 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Cormorant_Garamond,
-  Plus_Jakarta_Sans,
-  Noto_Sans_Devanagari,
-} from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeLangProvider } from "@/components/providers/ThemeLangProvider";
 import { AnalyticsScripts } from "@/components/AnalyticsScripts";
 import { brandConfig } from "@/config/brand";
 
-const displayFont = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["600", "700"],
+const displayFont = localFont({
+  src: [
+    {
+      path: "../../public/fonts/cormorant-garamond-600.woff2",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/cormorant-garamond-700.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-display",
   display: "swap",
+  fallback: ["Georgia", "serif"],
 });
 
-const sansFont = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const sansFont = localFont({
+  src: [
+    {
+      path: "../../public/fonts/plus-jakarta-sans-400.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/plus-jakarta-sans-500.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/plus-jakarta-sans-600.woff2",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/plus-jakarta-sans-700.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-sans",
   display: "swap",
+  fallback: ["system-ui", "sans-serif"],
 });
 
-const hindiFont = Noto_Sans_Devanagari({
-  subsets: ["devanagari"],
-  weight: ["400", "600", "700"],
+const hindiFont = localFont({
+  src: [
+    {
+      path: "../../public/fonts/noto-sans-devanagari-400.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/noto-sans-devanagari-600.woff2",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/noto-sans-devanagari-700.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-hindi",
   display: "swap",
+  fallback: ["Nirmala UI", "Kohinoor Devanagari", "Mangal", "sans-serif"],
 });
 
 export const viewport: Viewport = {
