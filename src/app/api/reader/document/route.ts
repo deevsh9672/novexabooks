@@ -5,11 +5,16 @@ import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb } from "@/server/lib/demo-store";
 import { AccessGrant, Product } from "@/server/models";
 import { getPrivateObject } from "@/server/services/storage.service";
-import { generateSampleEbookPdf } from "@/server/services/pdf-sample.service";
+import {
+  generateFreePreviewPdf,
+  generateSampleEbookPdf,
+} from "@/server/services/pdf-sample.service";
 
 interface StreamTokenPayload {
-  grantId: string;
-  sessionId: string;
+  preview?: boolean;
+  freePreviewPages?: number;
+  grantId?: string;
+  sessionId?: string;
   productId: string;
   [key: string]: unknown;
 }
@@ -27,6 +32,27 @@ export async function GET(req: Request) {
       { error: "Expired or invalid stream token" },
       { status: 403 }
     );
+  }
+
+  // Strictly enforce 3-page truncated PDF for unauthenticated free preview
+  if (verified.preview) {
+    const previewLimit = Math.min(Math.max(verified.freePreviewPages || 3, 1), 4);
+    const previewPdf = generateFreePreviewPdf(previewLimit).buffer;
+    return new NextResponse(new Uint8Array(previewPdf), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": "inline",
+        "Cache-Control": "private, no-store, no-cache, must-revalidate",
+        Pragma: "no-cache",
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
+  if (!verified.grantId || !verified.sessionId) {
+    return NextResponse.json({ error: "Invalid grant token" }, { status: 403 });
   }
 
   let fileKey = "";

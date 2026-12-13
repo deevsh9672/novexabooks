@@ -3,7 +3,13 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, Loader2, ShieldAlert } from "lucide-react";
+import {
+  AlertTriangle,
+  KeyRound,
+  Loader2,
+  ShieldAlert,
+  ArrowRight,
+} from "lucide-react";
 
 export default function ActivateMagicTokenPage() {
   const params = useParams<{ token: string }>();
@@ -11,10 +17,13 @@ export default function ActivateMagicTokenPage() {
   const token = params?.token || "";
 
   const [state, setState] = useState<
-    "verifying" | "device_limit" | "error"
+    "verifying" | "set_password" | "device_limit" | "error"
   >("verifying");
   const [errorMsg, setErrorMsg] = useState("");
   const [maxDevices, setMaxDevices] = useState(3);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [savingPwd, setSavingPwd] = useState(false);
 
   async function activate(evictOldest = false) {
     setState("verifying");
@@ -26,6 +35,11 @@ export default function ActivateMagicTokenPage() {
       });
       const data = await res.json();
       if (res.ok) {
+        if (!data.hasPassword) {
+          setEmail(data.email || "");
+          setState("set_password");
+          return;
+        }
         router.replace(data.redirectTo || "/read");
         return;
       }
@@ -39,6 +53,26 @@ export default function ActivateMagicTokenPage() {
     } catch {
       setErrorMsg("Network error while activating reader session.");
       setState("error");
+    }
+  }
+
+  async function handleSetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPwd(true);
+    try {
+      const res = await fetch("/api/auth/set-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      if (res.ok) {
+        router.replace("/read");
+        return;
+      }
+      const data = await res.json();
+      setErrorMsg(data.error || "Could not set password");
+    } finally {
+      setSavingPwd(false);
     }
   }
 
@@ -60,6 +94,54 @@ export default function ActivateMagicTokenPage() {
               Verifying cryptographic order token &amp; device slot.
             </p>
           </>
+        )}
+
+        {state === "set_password" && (
+          <form onSubmit={handleSetPassword} className="space-y-4 text-left">
+            <div className="text-center space-y-2">
+              <div className="w-12 h-12 rounded-xl bg-gold/15 border border-gold/30 flex items-center justify-center mx-auto">
+                <KeyRound className="w-6 h-6 text-gold" />
+              </div>
+              <h1 className="font-display text-2xl font-bold">
+                Set Your Account Password
+              </h1>
+              <p className="text-xs text-zinc-400">
+                Your purchase for <strong>{email}</strong> is unlocked! Set a
+                password so you can sign back in anytime after logging out.
+              </p>
+            </div>
+
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Create password (min 6 characters)"
+              className="w-full px-3.5 py-3 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
+            />
+
+            {errorMsg && (
+              <p className="text-xs text-rose-400">{errorMsg}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={savingPwd}
+              className="w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm flex items-center justify-center gap-2"
+            >
+              <span>{savingPwd ? "Saving..." : "Save Password & Open Book"}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => router.replace("/read")}
+              className="w-full py-2 text-xs text-zinc-400 hover:text-gold"
+            >
+              Skip for now &amp; read immediately →
+            </button>
+          </form>
         )}
 
         {state === "device_limit" && (
@@ -93,7 +175,7 @@ export default function ActivateMagicTokenPage() {
               href="/access"
               className="inline-block w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
             >
-              Request Fresh Access Link
+              Sign In or Request New Link
             </Link>
           </>
         )}

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { CheckCircle2, Mail } from "lucide-react";
 import { brandConfig } from "@/config/brand";
 
@@ -50,17 +51,16 @@ export function Footer({ brandName, socialLinks }: FooterProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-zinc-200 dark:border-zinc-800/80">
           <div className="md:col-span-5 space-y-4">
-            <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-lg bg-gold-gradient flex items-center justify-center text-obsidian-900 font-display font-bold text-lg">
-                {brandName.slice(0, 1)}
-              </span>
-              <span className="font-display text-xl font-bold tracking-[0.14em] uppercase">
-                {brandName}
-              </span>
-            </div>
+            <Image
+              src="/images/novexabooks-logo.svg"
+              alt={brandName}
+              width={190}
+              height={38}
+              className="h-9 w-auto object-contain"
+            />
             <p className="text-sm text-zinc-600 dark:text-zinc-400 max-w-sm leading-relaxed">
-              Independent digital publishing house crafting high-leverage wealth
-              and execution playbooks for Indian operators and creators.
+              Independent Indian digital publishing &amp; partner growth platform
+              delivering high-leverage wealth e-books and video vaults.
             </p>
             <div className="flex items-center gap-4 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
               {socialLinks?.instagram && (
@@ -91,7 +91,8 @@ export function Footer({ brandName, socialLinks }: FooterProps) {
               Navigation
             </h4>
             <ul className="space-y-2 text-zinc-600 dark:text-zinc-400">
-              <li><Link href="/access" className="hover:text-gold">Access My Book</Link></li>
+              <li><Link href="/read?preview=1" className="hover:text-gold">Read 3 Pages Free</Link></li>
+              <li><Link href="/access" className="hover:text-gold">Member Login / Access Book</Link></li>
               <li><Link href="/about" className="hover:text-gold">About</Link></li>
               <li><Link href="/faq" className="hover:text-gold">FAQ</Link></li>
               <li><Link href="/contact" className="hover:text-gold">Contact Support</Link></li>

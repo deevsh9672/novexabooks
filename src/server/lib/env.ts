@@ -30,7 +30,7 @@ export const serverEnv = {
     return process.env.CRON_SECRET || "dev-cron-secret";
   },
   get adminEmail() {
-    return (process.env.ADMIN_EMAIL || "admin@sovereignpress.in").toLowerCase();
+    return (process.env.ADMIN_EMAIL || "admin@novexabooks.com").toLowerCase();
   },
   get adminPasscode() {
     return process.env.ADMIN_PASSCODE || "SovereignAdmin!2026";
@@ -69,10 +69,10 @@ export const serverEnv = {
     return process.env.BREVO_API_KEY || "";
   },
   get emailFromName() {
-    return process.env.EMAIL_FROM_NAME || "SOVEREIGN Press";
+    return process.env.EMAIL_FROM_NAME || "NOVEXABOOKS";
   },
   get emailFromAddress() {
-    return process.env.EMAIL_FROM_ADDRESS || "orders@sovereignpress.in";
+    return process.env.EMAIL_FROM_ADDRESS || "orders@novexabooks.com";
   },
   get storageDriver(): "local" | "r2" {
     return process.env.STORAGE_DRIVER === "r2" ? "r2" : "local";

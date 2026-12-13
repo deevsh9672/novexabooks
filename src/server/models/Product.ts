@@ -17,7 +17,9 @@ export interface IProduct extends Document {
   fileKey: string;
   pagesPrefix?: string;
   totalPages: number;
+  freePreviewPages: number;
   previewVideoId?: string;
+  secondaryVideoId?: string;
   bonusVideoIds: string[];
   language: "en" | "hi" | "bilingual";
   published: boolean;
@@ -46,8 +48,10 @@ const ProductSchema = new Schema<IProduct>(
     compareAtPrice: { type: Number, min: 0 },
     fileKey: { type: String, default: "" },
     pagesPrefix: { type: String },
-    totalPages: { type: Number, default: 12, min: 1 },
+    totalPages: { type: Number, default: 22, min: 1 },
+    freePreviewPages: { type: Number, default: 3, min: 1 },
     previewVideoId: { type: String, trim: true },
+    secondaryVideoId: { type: String, trim: true },
     bonusVideoIds: { type: [String], default: [] },
     language: {
       type: String,

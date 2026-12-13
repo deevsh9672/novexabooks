@@ -3,7 +3,7 @@ import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
 import { generateOpaqueToken, sha256 } from "@/server/lib/crypto";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
-import { AccessGrant, Order } from "@/server/models";
+import { AccessGrant, Order, User } from "@/server/models";
 import {
   createReaderSessionToken,
   READER_COOKIE_NAME,
@@ -34,6 +34,8 @@ export async function POST(req: Request) {
 
   const conn = await tryConnectDB();
   let grantId = "";
+  let hasPassword = false;
+  let userEmail = "";
 
   if (!conn) {
     const db = readDemoDb();
@@ -77,6 +79,9 @@ export async function POST(req: Request) {
     });
     writeDemoDb(db);
     grantId = grant._id;
+    const user = db.users.find((u) => u._id === grant.userId);
+    hasPassword = Boolean(user?.passwordHash);
+    userEmail = user?.email || "";
   } else {
     const grant = await AccessGrant.findOne({ tokenHash });
     if (!grant || grant.revoked) {
@@ -121,10 +126,19 @@ export async function POST(req: Request) {
     });
     await grant.save();
     grantId = String(grant._id);
+
+    const user = await User.findById(grant.userId).lean();
+    hasPassword = Boolean(user?.passwordHash);
+    userEmail = user?.email || "";
   }
 
   const cookieVal = createReaderSessionToken(grantId, sessionId);
-  const res = NextResponse.json({ ok: true, redirectTo: "/read" });
+  const res = NextResponse.json({
+    ok: true,
+    redirectTo: "/read",
+    hasPassword,
+    email: userEmail,
+  });
   res.cookies.set(READER_COOKIE_NAME, cookieVal, {
     httpOnly: true,
     sameSite: "lax",

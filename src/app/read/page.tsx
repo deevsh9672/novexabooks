@@ -4,11 +4,17 @@ import { SecureReader } from "@/components/SecureReader";
 
 export const dynamic = "force-dynamic";
 
-export default async function ReadPage() {
+export default async function ReadPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ preview?: string }>;
+}) {
+  const sp = await searchParams;
   const ctx = await getVerifiedReaderContext();
-  if (!ctx) {
+
+  if (!ctx && sp.preview !== "1") {
     redirect("/access");
   }
 
-  return <SecureReader />;
+  return <SecureReader previewMode={!ctx && sp.preview === "1"} />;
 }

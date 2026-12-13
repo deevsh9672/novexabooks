@@ -1,0 +1,185 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  BadgeCheck,
+  CheckCircle2,
+  CreditCard,
+  Loader2,
+  Phone,
+  ShieldCheck,
+  UserCheck,
+} from "lucide-react";
+import { useThemeLang } from "./providers/ThemeLangProvider";
+
+export function AgentPartnerForm() {
+  const { lang } = useThemeLang();
+  const [name, setName] = useState("");
+  const [aadhaarNumber, setAadhaarNumber] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [successMsg, setSuccessMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg("");
+    setSuccessMsg("");
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("/api/agent-leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, aadhaarNumber, phone, city }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Please check your details and try again.");
+        setSubmitting(false);
+        return;
+      }
+      setSuccessMsg(
+        lang === "hi"
+          ? "आवेदन प्राप्त हुआ! हमारी पार्टनर टीम जल्द ही आपसे संपर्क करेगी।"
+          : data.message
+      );
+      setName("");
+      setAadhaarNumber("");
+      setPhone("");
+      setCity("");
+    } catch {
+      setErrorMsg("Network error. Please retry.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div id="agent-partner" className="mt-14 max-w-3xl mx-auto">
+      <div className="glass-card rounded-3xl p-6 sm:p-10 border border-gold/35 shadow-2xl space-y-6">
+        <div className="space-y-2 text-center">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.2em] uppercase text-gold">
+            <BadgeCheck className="w-4 h-4" />
+            {lang === "hi"
+              ? "पार्टनर / इंश्योरेंस एजेंट आवेदन"
+              : "CERTIFIED PARTNER / INSURANCE AGENT"}
+          </span>
+          <h3 className="font-display text-2xl sm:text-3xl font-bold">
+            {lang === "hi"
+              ? "क्या आप इंश्योरेंस / पार्टनर एजेंट बनकर काम करना चाहते हैं?"
+              : "Want to Work as a Certified Insurance & Partner Agent?"}
+          </h3>
+          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-xl mx-auto">
+            {lang === "hi"
+              ? "सीधा यह फॉर्म भरें। अपना नाम, 12-अंकों का आधार नंबर और मोबाइल नंबर दर्ज करें — हमारी टीम 24 घंटे में ऑनबोर्डिंग कॉल करेगी।"
+              : "Fill out this quick onboarding form below with your Full Name, 12-digit Aadhaar Number, and Mobile Number to start earning recurring commissions."}
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              {lang === "hi" ? "पूरा नाम" : "Full Name"}
+            </label>
+            <div className="relative">
+              <UserCheck className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                required
+                minLength={2}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Rajesh Kumar"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              {lang === "hi" ? "मोबाइल नंबर" : "Mobile Number"}
+            </label>
+            <div className="relative">
+              <Phone className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="tel"
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="9876543210"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              {lang === "hi" ? "आधार नंबर (12 अंक)" : "Aadhaar Number (12 Digits)"}
+            </label>
+            <div className="relative">
+              <CreditCard className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                required
+                inputMode="numeric"
+                maxLength={14}
+                value={aadhaarNumber}
+                onChange={(e) => setAadhaarNumber(e.target.value)}
+                placeholder="1234 5678 9012"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm font-mono focus:border-gold focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              {lang === "hi" ? "शहर (वैकल्पिक)" : "City (Optional)"}
+            </label>
+            <input
+              type="text"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="e.g. Jaipur / Mumbai"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+            />
+          </div>
+
+          {errorMsg && (
+            <p className="sm:col-span-2 text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">
+              {errorMsg}
+            </p>
+          )}
+
+          {successMsg && (
+            <div className="sm:col-span-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="sm:col-span-2 py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm sm:text-base shadow-lg shadow-gold/20 hover:brightness-105 flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+            <span>
+              {lang === "hi"
+                ? "एजेंट आवेदन सबमिट करें"
+                : "Submit Agent Partner Application"}
+            </span>
+          </button>
+
+          <p className="sm:col-span-2 text-[11px] text-center text-zinc-500 flex items-center justify-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-gold" />
+            <span>
+              Your Aadhaar is masked &amp; SHA-256 encrypted for partner KYC verification only.
+            </span>
+          </p>
+        </form>
+      </div>
+    </div>
+  );
+}

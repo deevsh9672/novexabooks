@@ -6,3 +6,4 @@ export * from "./Coupon";
 export * from "./Review";
 export * from "./Subscriber";
 export * from "./SiteSetting";
+export * from "./AgentLead";

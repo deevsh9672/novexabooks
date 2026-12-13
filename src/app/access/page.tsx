@@ -2,37 +2,94 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { BookOpen, CheckCircle2, Mail, ArrowRight } from "lucide-react";
-import { brandConfig } from "@/config/brand";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  KeyRound,
+  Lock,
+  Mail,
+} from "lucide-react";
 
 export default function AccessMyBookPage() {
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const router = useRouter();
+  const [tab, setTab] = useState<"password" | "magic">("password");
 
-  async function handleSubmit(e: React.FormEvent) {
+  // Email + Password Login
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState("");
+  const [deviceLimitHit, setDeviceLimitHit] = useState(false);
+
+  // Magic Link Resend / Set Password
+  const [magicEmail, setMagicEmail] = useState("");
+  const [magicLoading, setMagicLoading] = useState(false);
+  const [magicMessage, setMagicMessage] = useState("");
+  const [magicError, setMagicError] = useState("");
+
+  async function handlePasswordLogin(e?: React.FormEvent, replaceOldest = false) {
+    if (e) e.preventDefault();
+    setLoginLoading(true);
+    setLoginError("");
+    setDeviceLimitHit(false);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: loginEmail,
+          password: loginPassword,
+          replaceOldest,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        router.replace(data.redirectTo || "/read");
+        return;
+      }
+      if (res.status === 409 && data.error === "DEVICE_LIMIT_REACHED") {
+        setDeviceLimitHit(true);
+        setLoginError(
+          `Device limit (${data.maxDevices}) reached. Click below to sign out your oldest device.`
+        );
+      } else {
+        setLoginError(data.error || "Invalid email or password.");
+      }
+    } catch {
+      setLoginError("Network error. Please try again.");
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  async function handleMagicSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
-    setError("");
-    setMessage("");
+    setMagicLoading(true);
+    setMagicError("");
+    setMagicMessage("");
     try {
       const res = await fetch("/api/access/resend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: magicEmail }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to send access link.");
+        setMagicError(data.error || "Unable to send access link.");
       } else {
-        setMessage(data.message);
-        setEmail("");
+        setMagicMessage(
+          data.message +
+            " Open the email link to read immediately and set/reset your password."
+        );
+        setMagicEmail("");
       }
     } catch {
-      setError("Network error. Please try again.");
+      setMagicError("Network error. Please try again.");
     } finally {
-      setLoading(false);
+      setMagicLoading(false);
     }
   }
 
@@ -40,61 +97,149 @@ export default function AccessMyBookPage() {
     <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-obsidian-radial">
       <div className="w-full max-w-md glass-card rounded-3xl p-8 border border-gold/30 space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-xl bg-gold/15 border border-gold/30 flex items-center justify-center mx-auto">
-            <BookOpen className="w-6 h-6 text-gold" />
-          </div>
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
-            {brandConfig.name} READER PORTAL
-          </p>
-          <h1 className="font-display text-3xl font-bold">Access My Book</h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            Enter the email you used at checkout. We&apos;ll send your instant
-            magic reading link — no password needed.
+          <Link href="/" className="inline-block">
+            <Image
+              src="/images/novexabooks-logo.svg"
+              alt="NOVEXABOOKS"
+              width={180}
+              height={36}
+              className="h-9 w-auto mx-auto"
+            />
+          </Link>
+          <h1 className="font-display text-3xl font-bold pt-2">Access My Book</h1>
+          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+            Sign in with your Email &amp; Password, or request a one-click Magic
+            Link to your inbox.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="relative">
-            <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@domain.com"
-              className="w-full pl-10 pr-4 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
-            />
-          </div>
-
+        {/* Mode Switch Tabs */}
+        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-zinc-100 dark:bg-obsidian-200 border border-zinc-200 dark:border-zinc-800">
           <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-60"
+            type="button"
+            onClick={() => setTab("password")}
+            className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+              tab === "password"
+                ? "bg-gold-gradient text-obsidian-900"
+                : "text-zinc-400 hover:text-ivory"
+            }`}
           >
-            <span>{loading ? "Sending Link..." : "Email My Access Link"}</span>
-            <ArrowRight className="w-4 h-4" />
+            <KeyRound className="w-3.5 h-3.5" />
+            <span>Email &amp; Password</span>
           </button>
-        </form>
+          <button
+            type="button"
+            onClick={() => setTab("magic")}
+            className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+              tab === "magic"
+                ? "bg-gold-gradient text-obsidian-900"
+                : "text-zinc-400 hover:text-ivory"
+            }`}
+          >
+            <Mail className="w-3.5 h-3.5" />
+            <span>Magic Link / Set Password</span>
+          </button>
+        </div>
 
-        {message && (
-          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 text-xs text-emerald-400 flex items-start gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{message}</span>
-          </div>
+        {tab === "password" ? (
+          <form onSubmit={(e) => handlePasswordLogin(e, false)} className="space-y-4">
+            <div className="relative">
+              <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="email"
+                required
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="you@domain.com"
+                className="w-full pl-10 pr-4 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              />
+            </div>
+
+            <div className="relative">
+              <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Your account password"
+                className="w-full pl-10 pr-4 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-60"
+            >
+              <span>{loginLoading ? "Signing In..." : "Sign In & Open Book"}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+
+            {loginError && (
+              <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-400 space-y-2">
+                <p>{loginError}</p>
+                {deviceLimitHit && (
+                  <button
+                    type="button"
+                    onClick={() => handlePasswordLogin(undefined, true)}
+                    className="w-full py-2 rounded-lg bg-gold text-obsidian-900 font-bold text-xs"
+                  >
+                    Sign Out Oldest Device &amp; Continue
+                  </button>
+                )}
+              </div>
+            )}
+          </form>
+        ) : (
+          <form onSubmit={handleMagicSubmit} className="space-y-4">
+            <div className="relative">
+              <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="email"
+                required
+                value={magicEmail}
+                onChange={(e) => setMagicEmail(e.target.value)}
+                placeholder="you@domain.com"
+                className="w-full pl-10 pr-4 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={magicLoading}
+              className="w-full py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-60"
+            >
+              <span>{magicLoading ? "Sending Link..." : "Email Magic Link & Set Password"}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+
+            {magicMessage && (
+              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 text-xs text-emerald-400 flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{magicMessage}</span>
+              </div>
+            )}
+
+            {magicError && (
+              <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-400">
+                {magicError}
+              </div>
+            )}
+          </form>
         )}
 
-        {error && (
-          <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-400">
-            {error}
-          </div>
-        )}
-
-        <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500">
+        <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
           <Link href="/" className="hover:text-gold">
             ← Back to Home
           </Link>
-          <Link href="/read" className="text-gold hover:underline">
-            Already signed in? Resume →
+          <Link
+            href="/read?preview=1"
+            className="text-gold hover:underline flex items-center gap-1"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Read 3 Pages Free →</span>
           </Link>
         </div>
       </div>

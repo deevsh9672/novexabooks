@@ -53,21 +53,25 @@ export default async function HomePage() {
   const product = data?.featuredProduct || {
     _id: "000000000000000000000000",
     type: "ebook" as const,
-    title: "The Sovereign Playbook",
-    titleHi: "द सॉवरेन प्लेबुक",
-    slug: "the-sovereign-playbook",
-    subtitle: "Asymmetrical Income Systems & Capital Compounding",
-    description: "India's premier blueprint on high-leverage digital income.",
+    title: "The Novexabooks Playbook",
+    titleHi: "द नोवेक्साबुक्स प्लेबुक",
+    slug: "the-novexabooks-playbook",
+    subtitle: "22-Page Master Edition: High-Leverage Income & Agency Systems",
+    description: "Read 3 pages free, then unlock all 22 pages + bonus video vault.",
     coverImage: "/images/book-cover.svg",
     price: 499,
     compareAtPrice: 1499,
-    totalPages: 8,
+    totalPages: 22,
     previewVideoId: "",
+    secondaryVideoId: "",
   };
 
   const reviews = data?.reviews || [];
   const previewPlayback = product.previewVideoId
     ? resolveVideoPlayback(product.previewVideoId, 3600)
+    : null;
+  const secondaryPlayback = product.secondaryVideoId
+    ? resolveVideoPlayback(product.secondaryVideoId, 3600)
     : null;
 
   const jsonLd = {
@@ -111,6 +115,7 @@ export default async function HomePage() {
         product={product}
         reviews={reviews}
         previewPlayback={previewPlayback}
+        secondaryPlayback={secondaryPlayback}
       />
     </>
   );

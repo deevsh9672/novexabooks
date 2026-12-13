@@ -16,33 +16,23 @@
       <stop offset="100%" stop-color="#1A1A22"/>
     </linearGradient>
   </defs>
-  <!-- Cover Base -->
   <rect width="600" height="840" rx="18" fill="url(#bg)"/>
-  <!-- Spine Highlight -->
   <rect x="0" y="0" width="38" height="840" rx="8" fill="url(#spine)"/>
   <line x1="38" y1="0" x2="38" y2="840" stroke="#D4AF37" stroke-opacity="0.35" stroke-width="1.5"/>
-  <!-- Outer Gold Frame -->
   <rect x="64" y="40" width="496" height="760" rx="8" fill="none" stroke="url(#gold)" stroke-width="1.5" stroke-opacity="0.6"/>
   <rect x="74" y="50" width="476" height="740" rx="4" fill="none" stroke="#D4AF37" stroke-width="0.6" stroke-opacity="0.3"/>
-  <!-- Sacred Geometry Emblem -->
-  <g transform="translate(312, 230)">
+  <g transform="translate(312, 225)">
     <circle cx="0" cy="0" r="88" fill="none" stroke="url(#gold)" stroke-width="1.2" stroke-opacity="0.45"/>
     <circle cx="0" cy="0" r="64" fill="none" stroke="url(#gold)" stroke-width="1.8"/>
-    <polygon points="0,-52 45,26 -45,26" fill="none" stroke="url(#gold)" stroke-width="1.5"/>
-    <polygon points="0,52 45,-26 -45,-26" fill="none" stroke="url(#gold)" stroke-width="1.2" stroke-opacity="0.7"/>
-    <circle cx="0" cy="0" r="8" fill="url(#gold)"/>
+    <path d="M-26 22V-18L0 14L26-18V22" fill="none" stroke="url(#gold)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="0" cy="-32" r="5" fill="url(#gold)"/>
   </g>
-  <!-- Top Edition Tag -->
-  <text x="312" y="100" text-anchor="middle" fill="#D4AF37" font-family="Georgia, serif" font-size="13" letter-spacing="6">SOVEREIGN PRESS • EDITION I</text>
-  <!-- Main Title -->
-  <text x="312" y="405" text-anchor="middle" fill="#FAF8F2" font-family="Georgia, serif" font-size="48" font-weight="bold" letter-spacing="3">THE</text>
-  <text x="312" y="468" text-anchor="middle" fill="url(#gold)" font-family="Georgia, serif" font-size="56" font-weight="bold" letter-spacing="4">SOVEREIGN</text>
-  <text x="312" y="528" text-anchor="middle" fill="#FAF8F2" font-family="Georgia, serif" font-size="44" font-weight="bold" letter-spacing="5">PLAYBOOK</text>
-  <!-- Divider -->
-  <line x1="180" y1="566" x2="444" y2="566" stroke="url(#gold)" stroke-width="1.5"/>
-  <!-- Subtitle -->
-  <text x="312" y="610" text-anchor="middle" fill="#C4C4CC" font-family="Arial, sans-serif" font-size="16" letter-spacing="1">ASYMMETRICAL INCOME SYSTEMS &amp;</text>
-  <text x="312" y="636" text-anchor="middle" fill="#C4C4CC" font-family="Arial, sans-serif" font-size="16" letter-spacing="1">CAPITAL COMPOUNDING IN INDIA</text>
-  <!-- Author -->
-  <text x="312" y="742" text-anchor="middle" fill="#D4AF37" font-family="Georgia, serif" font-size="18" letter-spacing="4">AARAV MALHOTRA</text>
+  <text x="312" y="96" text-anchor="middle" fill="#D4AF37" font-family="Georgia, serif" font-size="13" letter-spacing="5">NOVEXABOOKS • PREMIUM EDITION</text>
+  <text x="312" y="395" text-anchor="middle" fill="#FAF8F2" font-family="Georgia, serif" font-size="40" font-weight="bold" letter-spacing="3">THE</text>
+  <text x="312" y="458" text-anchor="middle" fill="url(#gold)" font-family="Georgia, serif" font-size="46" font-weight="bold" letter-spacing="3.5">NOVEXABOOKS</text>
+  <text x="312" y="518" text-anchor="middle" fill="#FAF8F2" font-family="Georgia, serif" font-size="42" font-weight="bold" letter-spacing="4">PLAYBOOK</text>
+  <line x1="170" y1="556" x2="454" y2="556" stroke="url(#gold)" stroke-width="1.5"/>
+  <text x="312" y="602" text-anchor="middle" fill="#C4C4CC" font-family="Arial, sans-serif" font-size="15" letter-spacing="1">22-PAGE WEALTH, AGENT &amp; INCOME</text>
+  <text x="312" y="628" text-anchor="middle" fill="#C4C4CC" font-family="Arial, sans-serif" font-size="15" letter-spacing="1">BLUEPRINT + PRIVATE VIDEO VAULT</text>
+  <text x="312" y="742" text-anchor="middle" fill="#D4AF37" font-family="Georgia, serif" font-size="17" letter-spacing="3.5">NOVEXABOOKS.COM</text>
 </svg>

@@ -81,6 +81,7 @@ interface LandingInteractiveProps {
   product: PublicProduct;
   reviews: PublicReview[];
   previewPlayback?: VideoPlaybackDescriptor | null;
+  secondaryPlayback?: VideoPlaybackDescriptor | null;
 }
 
 export function LandingInteractive({
@@ -88,6 +89,7 @@ export function LandingInteractive({
   product,
   reviews,
   previewPlayback,
+  secondaryPlayback,
 }: LandingInteractiveProps) {
   const { lang } = useThemeLang();
   const t = dictionary[lang];
@@ -249,8 +251,16 @@ export function LandingInteractive({
                     </button>
 
                     <a
+                      href="/read?preview=1"
+                      className="py-4 px-5 rounded-xl border border-gold/45 text-gold font-semibold text-sm flex items-center justify-center gap-2 hover:bg-gold/10 transition-colors"
+                    >
+                      <BookOpen className="w-4 h-4" />
+                      <span>{lang === "hi" ? "3 पेज मुफ्त पढ़ें" : "Read 3 Pages Free"}</span>
+                    </a>
+
+                    <a
                       href="#preview-video"
-                      className="py-4 px-5 rounded-xl border border-zinc-300 dark:border-gold/30 font-semibold text-sm flex items-center justify-center gap-2 hover:border-gold transition-colors"
+                      className="py-4 px-5 rounded-xl border border-zinc-300 dark:border-zinc-700 font-semibold text-sm flex items-center justify-center gap-2 hover:border-gold transition-colors"
                     >
                       <Play className="w-4 h-4 text-gold" />
                       <span>{t.hero.ctaSecondary}</span>
@@ -284,8 +294,11 @@ export function LandingInteractive({
           </div>
         </section>
 
-        {/* VIDEO DEMO SECTION */}
-        <VideoPreviewSection playback={previewPlayback} />
+        {/* VIDEO DEMO SECTION + AGENT ONBOARDING FORM */}
+        <VideoPreviewSection
+          playback={previewPlayback}
+          secondaryPlayback={secondaryPlayback}
+        />
 
         {/* PROBLEM / SOLUTION */}
         <section className="py-16 sm:py-24 border-y border-zinc-200/60 dark:border-zinc-900 bg-ivory-muted/40 dark:bg-obsidian-100/40">

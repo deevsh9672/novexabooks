@@ -20,6 +20,7 @@ import {
   Users,
   Check,
   Trash2,
+  UserCheck,
 } from "lucide-react";
 
 type Tab =
@@ -27,6 +28,7 @@ type Tab =
   | "products"
   | "orders"
   | "customers"
+  | "agents"
   | "subscribers"
   | "coupons"
   | "reviews"
@@ -98,6 +100,17 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
   >([]);
   const [subscribers, setSubscribers] = useState<
     Array<{ _id: string; email: string; source: string; createdAt: string }>
+  >([]);
+  const [agentLeads, setAgentLeads] = useState<
+    Array<{
+      _id: string;
+      name: string;
+      aadhaarMasked: string;
+      phone: string;
+      city?: string;
+      status: "new" | "contacted" | "approved";
+      createdAt: string;
+    }>
   >([]);
   const [coupons, setCoupons] = useState<
     Array<{
@@ -177,6 +190,9 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     } else if (activeTab === "customers") {
       const r = await fetch("/api/admin/customers");
       if (r.ok) setCustomers((await r.json()).customers || []);
+    } else if (activeTab === "agents") {
+      const r = await fetch("/api/admin/agent-leads");
+      if (r.ok) setAgentLeads((await r.json()).leads || []);
     } else if (activeTab === "subscribers") {
       const r = await fetch("/api/admin/subscribers");
       if (r.ok) setSubscribers((await r.json()).subscribers || []);
@@ -360,11 +376,27 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     router.replace("/admin/login");
   }
 
+  async function updateAgentStatus(
+    id: string,
+    status: "new" | "contacted" | "approved"
+  ) {
+    const res = await fetch("/api/admin/agent-leads", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status }),
+    });
+    if (res.ok) {
+      loadTabData("agents");
+      notify(`Agent status updated to ${status}`);
+    }
+  }
+
   const navItems: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
     { id: "overview", label: "Overview", icon: <BarChart3 className="w-4 h-4" /> },
     { id: "products", label: "Products", icon: <BookOpen className="w-4 h-4" /> },
     { id: "orders", label: "Orders", icon: <ShoppingBag className="w-4 h-4" /> },
     { id: "customers", label: "Customers", icon: <Users className="w-4 h-4" /> },
+    { id: "agents", label: "Agent Leads", icon: <UserCheck className="w-4 h-4" /> },
     { id: "subscribers", label: "Subscribers", icon: <Mail className="w-4 h-4" /> },
     { id: "coupons", label: "Coupons", icon: <Tag className="w-4 h-4" /> },
     { id: "reviews", label: "Reviews", icon: <MessageSquare className="w-4 h-4" /> },
@@ -381,7 +413,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
               <p className="text-[11px] font-bold tracking-[0.2em] text-gold">
                 ADMIN CONSOLE
               </p>
-              <p className="font-display text-lg font-bold">SOVEREIGN</p>
+              <p className="font-display text-lg font-bold">NOVEXABOOKS</p>
             </div>
             <Link
               href="/"
@@ -833,6 +865,56 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                       <td className="p-3.5">{c.paidOrders}</td>
                       <td className="p-3.5 text-gold font-semibold">
                         ₹{c.totalSpent.toLocaleString("en-IN")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* AGENT LEADS */}
+        {tab === "agents" && (
+          <div className="space-y-4">
+            <h1 className="font-display text-3xl font-bold">
+              Agent Partner Applications
+            </h1>
+            <div className="overflow-x-auto glass-card rounded-2xl border border-zinc-800">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="border-b border-zinc-800 text-zinc-400">
+                  <tr>
+                    <th className="p-3.5">Full Name</th>
+                    <th className="p-3.5">Aadhaar (Masked)</th>
+                    <th className="p-3.5">Mobile</th>
+                    <th className="p-3.5">City</th>
+                    <th className="p-3.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/70">
+                  {agentLeads.map((lead) => (
+                    <tr key={lead._id}>
+                      <td className="p-3.5 font-semibold">{lead.name}</td>
+                      <td className="p-3.5 font-mono text-xs text-gold">
+                        {lead.aadhaarMasked}
+                      </td>
+                      <td className="p-3.5">{lead.phone}</td>
+                      <td className="p-3.5">{lead.city || "—"}</td>
+                      <td className="p-3.5">
+                        <select
+                          value={lead.status}
+                          onChange={(e) =>
+                            updateAgentStatus(
+                              lead._id,
+                              e.target.value as "new" | "contacted" | "approved"
+                            )
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-obsidian-200 border border-zinc-700 text-xs"
+                        >
+                          <option value="new">New</option>
+                          <option value="contacted">Contacted</option>
+                          <option value="approved">Approved</option>
+                        </select>
                       </td>
                     </tr>
                   ))}

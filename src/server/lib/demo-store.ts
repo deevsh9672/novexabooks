@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { sha256 } from "./crypto";
+import { hashPassword } from "./password";
 
 const DEMO_DB_PATH = path.resolve(process.cwd(), "storage", "dev-demo-db.json");
 
@@ -21,7 +22,9 @@ export interface DemoProduct {
   fileKey: string;
   pagesPrefix?: string;
   totalPages: number;
+  freePreviewPages: number;
   previewVideoId?: string;
+  secondaryVideoId?: string;
   bonusVideoIds: string[];
   language: "en" | "hi" | "bilingual";
   published: boolean;
@@ -35,6 +38,7 @@ export interface DemoUser {
   email: string;
   phone: string;
   role: "customer" | "admin";
+  passwordHash?: string;
   createdAt: string;
 }
 
@@ -108,6 +112,17 @@ export interface DemoSubscriber {
   createdAt: string;
 }
 
+export interface DemoAgentLead {
+  _id: string;
+  name: string;
+  aadhaarMasked: string;
+  aadhaarHash: string;
+  phone: string;
+  city?: string;
+  status: "new" | "contacted" | "approved";
+  createdAt: string;
+}
+
 export interface DemoSiteSetting {
   _id: string;
   key: string;
@@ -143,6 +158,7 @@ export interface DemoDatabase {
   coupons: DemoCoupon[];
   reviews: DemoReview[];
   subscribers: DemoSubscriber[];
+  agentLeads: DemoAgentLead[];
   settings: DemoSiteSetting;
 }
 
@@ -174,28 +190,32 @@ export function createInitialDemoDatabase(): DemoDatabase {
   const o6Id = "675200000000000000000006";
   const oTestId = "675200000000000000000099";
 
+  const defaultTestPwdHash = hashPassword("TestUser@123");
+
   return {
     products: [
       {
         _id: p1Id,
         type: "ebook",
-        title: "The Sovereign Playbook",
-        titleHi: "द सॉवरेन प्लेबुक",
-        slug: "the-sovereign-playbook",
+        title: "The Novexabooks Playbook",
+        titleHi: "द नोवेक्साबुक्स प्लेबुक",
+        slug: "the-novexabooks-playbook",
         subtitle:
-          "How Indian Creators & Operators Build ₹1 Cr+ High-Leverage Income Systems Without Burnout",
+          "22-Page Master Edition: High-Leverage Income, Partner Agency Systems & Capital Compounding in India",
         subtitleHi:
-          "भारतीय क्रिएटर्स और ऑपरेटर्स बिना बर्नआउट के ₹1 करोड़+ हाई-लेवरेज इनकम सिस्टम कैसे बनाते हैं",
+          "22-पेज मास्टर एडिशन: भारत में हाई-लेवरेज इनकम, पार्टनर एजेंसी सिस्टम और कैपिटल कंपाउंडिंग",
         description:
-          "A brutal, zero-fluff blueprint built specifically for the Indian digital economy. Learn how to stack high-ticket skills, productize knowledge into 95%-margin digital assets, command premium pricing without discounts, and allocate surplus cash into compounding wealth.",
+          "A brutal, zero-fluff 22-page blueprint built specifically for India. Read the first 3 pages free, then unlock the complete 22-page digital edition + private video vault.",
         descriptionHi:
-          "भारतीय डिजिटल अर्थव्यवस्था के लिए विशेष रूप से तैयार एक व्यावहारिक ब्लूप्रिंट।",
+          "भारत के लिए विशेष रूप से तैयार 22-पेज का व्यावहारिक ब्लूप्रिंट। पहले 3 पेज मुफ्त पढ़ें, फिर पूरा 22-पेज एडिशन और वीडियो वॉल्ट अनलॉक करें।",
         coverImage: "/images/book-cover.svg",
         price: 499,
         compareAtPrice: 1499,
-        fileKey: "books/the-sovereign-playbook.pdf",
-        totalPages: 8,
+        fileKey: "books/novexabooks-master-edition.pdf",
+        totalPages: 22,
+        freePreviewPages: 3,
         previewVideoId: "demo:teaser",
+        secondaryVideoId: "demo:bonus-1",
         bonusVideoIds: ["demo:bonus-1", "demo:bonus-2"],
         language: "bilingual",
         published: true,
@@ -208,15 +228,17 @@ export function createInitialDemoDatabase(): DemoDatabase {
         title: "Asymmetric Pricing & High-Ticket Closing Vault",
         titleHi: "असिमेट्रिक प्राइसिंग और हाई-टिकट क्लोज़िंग वॉल्ट",
         slug: "asymmetric-pricing-vault",
-        subtitle: "3-Hour Deep-Dive Video Breakdown for Indian Consultants & Agencies",
+        subtitle: "Deep-Dive Video Breakdown for Indian Partners & Consultants",
         description:
-          "Watch live sales calls, proposal teardowns, and ₹50k–₹2.5L/month retainer structuring frameworks built for Indian B2B buyers.",
+          "Watch live sales calls, proposal teardowns, and ₹50k–₹2.5L/month retainer structuring frameworks.",
         coverImage: "/images/book-cover.svg",
         price: 1499,
         compareAtPrice: 3999,
         fileKey: "books/asymmetric-pricing-vault.pdf",
-        totalPages: 3,
+        totalPages: 6,
+        freePreviewPages: 2,
         previewVideoId: "demo:teaser",
+        secondaryVideoId: "demo:bonus-3",
         bonusVideoIds: ["demo:bonus-1", "demo:bonus-3"],
         language: "en",
         published: true,
@@ -231,13 +253,15 @@ export function createInitialDemoDatabase(): DemoDatabase {
         slug: "capital-distribution-cohort",
         subtitle: "Complete Systems Architecture for Solo Digital Founders",
         description:
-          "End-to-end course covering distribution loops, automated Razorpay funnels, and tax-efficient INR capital allocation.",
+          "End-to-end course covering distribution loops, automated Cashfree funnels, and tax-efficient INR capital allocation.",
         coverImage: "/images/book-cover.svg",
         price: 2999,
         compareAtPrice: 6999,
         fileKey: "books/capital-distribution-cohort.pdf",
-        totalPages: 3,
+        totalPages: 6,
+        freePreviewPages: 2,
         previewVideoId: "demo:teaser",
+        secondaryVideoId: "demo:bonus-2",
         bonusVideoIds: ["demo:bonus-2", "demo:bonus-3"],
         language: "bilingual",
         published: true,
@@ -252,6 +276,7 @@ export function createInitialDemoDatabase(): DemoDatabase {
         email: "rohan.deshmukh@example.in",
         phone: "9820112233",
         role: "customer",
+        passwordHash: defaultTestPwdHash,
         createdAt: hoursAgo(2),
       },
       {
@@ -289,9 +314,10 @@ export function createInitialDemoDatabase(): DemoDatabase {
       {
         _id: uTestId,
         name: "Test Reviewer",
-        email: "tester@sovereignpress.in",
+        email: "tester@novexabooks.com",
         phone: "9876543210",
         role: "customer",
+        passwordHash: defaultTestPwdHash,
         createdAt: hoursAgo(1),
       },
     ],
@@ -305,8 +331,10 @@ export function createInitialDemoDatabase(): DemoDatabase {
         discountAmount: 50,
         amount: 449,
         currency: "INR",
+        paymentGateway: "cashfree",
+        gatewayOrderId: "SOV-2026-10421",
         razorpayOrderId: "order_demo_10421",
-        paymentId: "pay_demo_10421",
+        paymentId: "cf_demo_10421",
         status: "paid",
         paidAt: hoursAgo(2),
         createdAt: hoursAgo(2),
@@ -319,8 +347,10 @@ export function createInitialDemoDatabase(): DemoDatabase {
         discountAmount: 0,
         amount: 499,
         currency: "INR",
+        paymentGateway: "cashfree",
+        gatewayOrderId: "SOV-2026-10422",
         razorpayOrderId: "order_demo_10422",
-        paymentId: "pay_demo_10422",
+        paymentId: "cf_demo_10422",
         status: "paid",
         paidAt: daysAgo(2),
         createdAt: daysAgo(2),
@@ -334,8 +364,10 @@ export function createInitialDemoDatabase(): DemoDatabase {
         discountAmount: 100,
         amount: 1399,
         currency: "INR",
+        paymentGateway: "cashfree",
+        gatewayOrderId: "SOV-2026-10423",
         razorpayOrderId: "order_demo_10423",
-        paymentId: "pay_demo_10423",
+        paymentId: "cf_demo_10423",
         status: "paid",
         paidAt: daysAgo(5),
         createdAt: daysAgo(5),
@@ -348,8 +380,10 @@ export function createInitialDemoDatabase(): DemoDatabase {
         discountAmount: 0,
         amount: 499,
         currency: "INR",
+        paymentGateway: "cashfree",
+        gatewayOrderId: "SOV-2026-10424",
         razorpayOrderId: "order_demo_10424",
-        paymentId: "pay_demo_10424",
+        paymentId: "cf_demo_10424",
         status: "paid",
         paidAt: daysAgo(11),
         createdAt: daysAgo(11),
@@ -362,6 +396,8 @@ export function createInitialDemoDatabase(): DemoDatabase {
         discountAmount: 0,
         amount: 499,
         currency: "INR",
+        paymentGateway: "cashfree",
+        gatewayOrderId: "SOV-2026-10425",
         razorpayOrderId: "order_demo_10425",
         status: "pending",
         createdAt: hoursAgo(3),
@@ -374,8 +410,10 @@ export function createInitialDemoDatabase(): DemoDatabase {
         discountAmount: 0,
         amount: 1499,
         currency: "INR",
+        paymentGateway: "cashfree",
+        gatewayOrderId: "SOV-2026-10426",
         razorpayOrderId: "order_demo_10426",
-        paymentId: "pay_demo_10426",
+        paymentId: "cf_demo_10426",
         status: "refunded",
         refundedAt: daysAgo(1),
         createdAt: daysAgo(3),
@@ -389,8 +427,10 @@ export function createInitialDemoDatabase(): DemoDatabase {
         discountAmount: 50,
         amount: 449,
         currency: "INR",
+        paymentGateway: "cashfree",
+        gatewayOrderId: "SOV-2026-TEST01",
         razorpayOrderId: "order_test_account_01",
-        paymentId: "pay_test_account_01",
+        paymentId: "cf_test_account_01",
         status: "paid",
         paidAt: hoursAgo(1),
         createdAt: hoursAgo(1),
@@ -417,7 +457,7 @@ export function createInitialDemoDatabase(): DemoDatabase {
         tokenHash: sha256("demo-reader-token"),
         activeSessions: [],
         maxDevices: 3,
-        lastPage: 2,
+        lastPage: 1,
         revoked: false,
         createdAt: hoursAgo(2),
       },
@@ -503,7 +543,7 @@ export function createInitialDemoDatabase(): DemoDatabase {
         name: "Meera Nair",
         city: "Kochi",
         rating: 5,
-        text: "Read it in two evenings. The bilingual summary and bonus video breakdown made execution ridiculously straightforward.",
+        text: "Read the 3 free pages first, immediately unlocked the full 22-page edition. Worth every rupee.",
         approved: true,
         createdAt: daysAgo(3),
       },
@@ -513,7 +553,7 @@ export function createInitialDemoDatabase(): DemoDatabase {
         name: "Siddharth Kulkarni",
         city: "Mumbai",
         rating: 5,
-        text: "Pending moderation sample: Loved the section on productizing B2B audits for Indian SMEs.",
+        text: "Pending moderation sample: Loved the section on recurring insurance & partner commissions.",
         approved: false,
         createdAt: hoursAgo(6),
       },
@@ -550,21 +590,33 @@ export function createInitialDemoDatabase(): DemoDatabase {
         createdAt: hoursAgo(2),
       },
     ],
+    agentLeads: [
+      {
+        _id: "675800000000000000000001",
+        name: "Ramesh Sharma",
+        aadhaarMasked: "XXXX-XXXX-4821",
+        aadhaarHash: sha256("123456784821"),
+        phone: "9820011223",
+        city: "Jaipur",
+        status: "new",
+        createdAt: hoursAgo(4),
+      },
+    ],
     settings: {
       _id: "675700000000000000000001",
       key: "default",
-      brandName: "SOVEREIGN",
+      brandName: "NOVEXABOOKS",
       announcementBar:
-        "LAUNCH EDITION: Instant Secure Access + Bonus Video Vault Included • Use code SOVEREIGN10",
+        "NOVEXABOOKS EDITION: Read 3 Pages Free • Unlock Full 22-Page Book & 2 Videos • Code SOVEREIGN10",
       announcementBarHi:
-        "लॉन्च एडिशन: तुरंत सुरक्षित एक्सेस + बोनस वीडियो वॉल्ट शामिल • कोड SOVEREIGN10 उपयोग करें",
+        "NOVEXABOOKS एडिशन: पहले 3 पेज मुफ्त पढ़ें • पूरा 22-पेज ई-बुक और वीडियो अनलॉक करें • कोड SOVEREIGN10",
       heroTitle: "Stop Trading Hours for Rupees. Build Sovereign Wealth.",
       heroTitleHi:
         "घंटों के बदले पैसे कमाना बंद करें। अपनी संप्रभु संपत्ति बनाएं।",
       heroSubtitle:
-        "The unfiltered Indian playbook on high-leverage skills, asymmetrical income systems, and compounding capital from zero to ₹1 Crore+.",
+        "Read the first 3 pages free. Unlock all 22 pages, private training videos, and partner agency blueprints on Novexabooks.",
       heroSubtitleHi:
-        "हाई-लेवरेज स्किल्स, स्केलेबल इनकम सिस्टम और शून्य से ₹1 करोड़+ तक पूंजी निर्माण की स्पष्ट भारतीय मार्गदर्शिका।",
+        "पहले 3 पेज मुफ्त पढ़ें। Novexabooks पर पूरी 22-पेज ई-बुक, प्राइवेट ट्रेनिंग वीडियो और पार्टनर एजेंसी ब्लूप्रिंट अनलॉक करें।",
       featuredProductId: p1Id,
       showShop: false,
       showBundles: false,
@@ -576,9 +628,9 @@ export function createInitialDemoDatabase(): DemoDatabase {
         linkedin: "https://linkedin.com",
       },
       seo: {
-        title: "The Sovereign Playbook — Build High-Leverage Income in India",
+        title: "NOVEXABOOKS — The 22-Page Wealth & Partner Playbook",
         description:
-          "Read the definitive Indian blueprint on high-leverage income, capital allocation, and digital execution.",
+          "Read 3 pages free, then unlock the 22-page Novexabooks digital playbook & private videos with Cashfree UPI checkout.",
         ogImage: "/images/book-cover.svg",
       },
     },
@@ -596,7 +648,9 @@ export function readDemoDb(): DemoDatabase {
     return initial;
   }
   const raw = fs.readFileSync(DEMO_DB_PATH, "utf8");
-  return JSON.parse(raw) as DemoDatabase;
+  const parsed = JSON.parse(raw) as DemoDatabase;
+  if (!parsed.agentLeads) parsed.agentLeads = [];
+  return parsed;
 }
 
 export function writeDemoDb(db: DemoDatabase): void {

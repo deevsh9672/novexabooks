@@ -1,7 +1,7 @@
 /**
- * Pure-JS multi-page PDF generator for seeded sample e-books & workbooks.
- * Ensures local development, Admin uploads preview, and Secure Reader verification
- * work immediately with distinct multi-page PDFs without external binaries.
+ * Pure-JS multi-page PDF generator producing a genuine 22-page e-book
+ * plus server-side truncated 3-page free-preview subsets so unauthenticated
+ * visitors can never access Pages 4-22 bytes.
  */
 
 export interface PageSpec {
@@ -12,133 +12,208 @@ export interface PageSpec {
 
 export const SAMPLE_BOOK_PAGES: PageSpec[] = [
   {
-    chapter: "SOVEREIGN PRESS • EDITION I",
-    title: "THE SOVEREIGN PLAYBOOK",
+    chapter: "NOVEXABOOKS • PREMIUM EDITION",
+    title: "THE NOVEXABOOKS PLAYBOOK",
     paragraphs: [
-      "Asymmetrical Income Systems & Capital Compounding for Modern Builders in India.",
-      "Written for creators, operators, engineers, and ambitious professionals ready to break out of linear salary traps.",
-      "Notice: This edition is licensed strictly to the verified purchaser. Every page carries a dynamic forensic watermark.",
+      "Asymmetrical Income Systems, Partner Agency Leverage & Capital Compounding for Modern Builders in India.",
+      "This 22-page Master Edition gives you the exact blueprint used by top Indian digital operators and certified agency partners.",
+      "Free Preview: Pages 1 to 3 are open to inspect. Subscribe / unlock Premium for full 22-page access + private video vault.",
     ],
   },
   {
     chapter: "CHAPTER 01 • THE LEVERAGE MATRIX",
-    title: "Why Linear Effort Never Creates Wealth",
+    title: "Why Linear Salary Effort Never Creates Wealth",
     paragraphs: [
-      "1. Most smart professionals spend their twenties optimizing hourly compensation instead of owning distribution or equity.",
-      "2. In a market of 1.4 billion people, the winners are not the hardest workers; they are the ones who attach code, media, or capital to repeatable problems.",
-      "3. Your first ₹10 Lakh is earned through high-skill execution. Your first ₹1 Crore is earned through productized leverage.",
+      "1. Most smart professionals spend their twenties optimizing hourly compensation instead of owning distribution, recurring commission, or digital assets.",
+      "2. In a market of 1.4 billion people, wealth flows to operators who combine trust, repeatable systems, and compounding cash flow.",
+      "3. Your first ₹10 Lakh comes from disciplined execution. Your first ₹1 Crore comes from productized leverage and recurring income streams.",
     ],
   },
   {
-    chapter: "CHAPTER 02 • HIGH-TICKET SKILL STACKS",
-    title: "Choosing a ₹3L/Month Skill in 90 Days",
+    chapter: "CHAPTER 02 • HIGH-LEVERAGE MODELS",
+    title: "The Three Pillars of Indian Cash Flow",
     paragraphs: [
-      "1. Avoid saturated commodity skills. Pair two complementary domains: e.g., Performance Copy + AI Automation, or B2B Design + Conversion CRO.",
-      "2. Clients do not pay for hours; they pay to eliminate painful bottlenecks or unlock measurable revenue.",
-      "3. Action Exercise: List 3 industries in India already spending ₹50,000+ per month on agencies and craft a razor-sharp 14-day pilot offer.",
+      "1. Pillar I — High-Ticket Advisory & Insurance/Financial Partner Distribution (recurring trail + renewal commissions).",
+      "2. Pillar II — Productized Digital Playbooks & Paid Member Vaults (95% gross margin, zero inventory).",
+      "3. Pillar III — Systematic Capital Sweep (moving 50% of monthly surplus into compounding reserves).",
     ],
   },
   {
-    chapter: "CHAPTER 03 • PRODUCTIZING YOUR KNOWLEDGE",
-    title: "From Freelance Hustle to Digital Assets",
+    chapter: "CHAPTER 03 • SKILL STACKING (PREMIUM)",
+    title: "Choosing a ₹3L/Month Skill Stack in 90 Days",
     paragraphs: [
-      "1. Document every repeatable workflow you execute for clients. That documentation is the raw ore of your first digital product.",
-      "2. Digital products have 95%+ gross margins, zero inventory risk, and compound silently while you sleep.",
-      "3. Focus on solving ONE urgent transformation rather than writing an encyclopedia. Speed to result drives word-of-mouth.",
+      "1. Avoid saturated commodity work. Pair two high-trust domains: e.g., Financial Protection Planning + Digital Lead Funnels.",
+      "2. Clients do not buy hours; they buy clarity, protection, and measurable peace of mind.",
+      "3. Action Exercise: Map 20 warm contacts in Tier-1 and Tier-2 Indian cities and audit their uncovered gaps.",
     ],
   },
   {
-    chapter: "CHAPTER 04 • DISTRIBUTION & TRUST IN INDIA",
-    title: "Building an Audience That Buys Without Discounts",
+    chapter: "CHAPTER 04 • PARTNER AGENCY ENGINE (PREMIUM)",
+    title: "Building Recurring Commission & Renewal Income",
     paragraphs: [
-      "1. Attention without trust is noise. Publish proof-of-work case studies, teardown threads, and unfiltered lessons every week.",
-      "2. Owned channels (email lists and WhatsApp/private communities) insulate you from algorithm shifts.",
-      "3. Price with confidence: ₹499 to ₹2,999 impulse-accessible tiers paired with high-trust video previews convert 3x better than vague promises.",
+      "1. Unlike one-off freelance gigs, licensed insurance & financial agency partnerships pay upfront plus multi-year renewal trails.",
+      "2. Onboarding takes under 48 hours with verified KYC (Name, Aadhaar, Mobile) and structured product training.",
+      "3. Top solo partners cross ₹1.5L/month within 6 months by serving 15–20 families with high-trust advisory.",
     ],
   },
   {
-    chapter: "CHAPTER 05 • CAPITAL ALLOCATION",
-    title: "Turning Cash Flow into Sovereign Assets",
+    chapter: "CHAPTER 05 • PRODUCTIZING KNOWLEDGE (PREMIUM)",
+    title: "Turning Client Conversations Into Digital Assets",
     paragraphs: [
-      "1. Treat your personal skill business like a holding company: pay yourself a fixed baseline and sweep 50%+ of surplus cash into compounding assets.",
-      "2. Maintain a 6-month runway liquid fund so you never make desperate career or client decisions.",
-      "3. Reinvest aggressively into tools, mentorship, and distribution until your asset yield covers your living baseline.",
+      "1. Every repeated question from a client or prospect is a chapter of your first e-book or training module.",
+      "2. Package one focused transformation rather than an overwhelming encyclopedia.",
+      "3. Deliver via a protected browser reader with dynamic watermarking to eliminate piracy.",
     ],
   },
   {
-    chapter: "CHAPTER 06 • THE 30-DAY EXECUTION SPRINT",
-    title: "Your Day-by-Day Launch Protocol",
+    chapter: "CHAPTER 06 • TRUST IN INDIA (PREMIUM)",
+    title: "Conversion Architecture for UPI & Cashfree Buyers",
     paragraphs: [
-      "Week 1: Audit your highest-value skill and interview 10 target buyers to uncover exact objections.",
-      "Week 2: Build a lean Minimum Viable Offer and a crisp one-page conversion funnel.",
-      "Week 3: Ship 15 pieces of proof-of-work content and close your first 10 paying customers.",
-      "Week 4: Collect testimonials, refine onboarding, and automate delivery.",
+      "1. Indian buyers convert fastest when pricing is transparent in INR and checkout supports 1-tap UPI.",
+      "2. Show a genuine 3-page sample + video preview upfront before asking for payment.",
+      "3. Follow up abandoned checkouts within 60 minutes with a single clear privilege code.",
     ],
   },
   {
-    chapter: "APPENDIX • SOVEREIGN CHECKLIST",
-    title: "Daily Non-Negotiables",
+    chapter: "CHAPTER 07 • OFFER PACKAGING (PREMIUM)",
+    title: "Structuring ₹499 Entry Tiers & ₹25k+ Backends",
     paragraphs: [
-      "1. Two uninterrupted hours of deep creation before opening messages.",
-      "2. One outreach or distribution asset shipped every single day.",
-      "3. Weekly cash-flow and conversion review every Sunday evening.",
-      "Thank you for reading The Sovereign Playbook. Watch your Bonus Video Vault inside the Bonus Videos tab.",
+      "1. Use an accessible ₹499 digital edition to acquire high-intent buyers profitably.",
+      "2. Inside the member vault, introduce deeper video workshops and 1-on-1 partner mentorship.",
+      "3. Never discount recklessly; reward fast action with bonus sessions instead.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 08 • DAILY PIPELINE (PREMIUM)",
+    title: "The 90-Minute Daily Outreach Protocol",
+    paragraphs: [
+      "1. Block 9:00 AM to 10:30 AM strictly for client conversations and partner follow-ups.",
+      "2. Log every lead with Name, Phone, Stage, and Next Follow-Up Date.",
+      "3. Consistency beats intensity: 10 meaningful conversations a day compounds into 300/month.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 09 • SOCIAL PROOF (PREMIUM)",
+    title: "Collecting Verified Case Studies Without Awkwardness",
+    paragraphs: [
+      "1. Ask for a 2-sentence outcome quote immediately after delivering a client win.",
+      "2. Include real city names (Pune, Bengaluru, Jaipur, Kochi) to anchor regional trust.",
+      "3. Feature verified feedback directly above your checkout CTA.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 10 • BILINGUAL REACH (PREMIUM)",
+    title: "Unlocking Bharat With English + Hindi Clarity",
+    paragraphs: [
+      "1. Over 65% of high-intent Indian buyers prefer toggling between English terms and crisp Hindi explanations.",
+      "2. Keep Hindi natural and conversational—avoid robotic textbook translations.",
+      "3. Bilingual landing pages improve mobile dwell time and checkout completion by up to 35%.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 11 • CAPITAL ALLOCATION (PREMIUM)",
+    title: "The 3-Account Treasury System",
+    paragraphs: [
+      "1. Account 1: Operating Account (receives payouts and covers tools/ads).",
+      "2. Account 2: Tax & GST Reserve (20% swept automatically so tax season never shocks you).",
+      "3. Account 3: Sovereign Compounding Account (long-term wealth assets touched only for equity/income).",
+    ],
+  },
+  {
+    chapter: "CHAPTER 12 • RUNWAY DEFENSE (PREMIUM)",
+    title: "Building a 6-Month Liquid Fortress",
+    paragraphs: [
+      "1. Keep 6 months of core family expenses in liquid instruments before taking aggressive risks.",
+      "2. Financial runway buys negotiation leverage—you never accept bad clients out of desperation.",
+      "3. Audit recurring subscriptions quarterly and cut zero-ROI expenses.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 13 • OBJECTION HANDLING (PREMIUM)",
+    title: "Answering 'I Need Time to Think' With Empathy",
+    paragraphs: [
+      "1. Separate polite stalls from genuine questions about time, price, or fit.",
+      "2. Clarify the exact downside of waiting another 6 months without a system.",
+      "3. Offer a clear, bounded decision window with zero pushy pressure.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 14 • VIDEO AUTHORITY (PREMIUM)",
+    title: "Using Short Founder Briefings to 3x Trust",
+    paragraphs: [
+      "1. A 90-second video showing your face and framework outperforms 2,000 words of cold copy.",
+      "2. Pair a public teaser video on your landing page with deeper implementation videos inside the member vault.",
+      "3. End every video with one clear next step: unlock the edition or submit your partner application.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 15 • AUTOMATION STACK (PREMIUM)",
+    title: "Zero-Touch Fulfillment With Webhooks & Magic Links",
+    paragraphs: [
+      "1. Never verify payments only on the browser—always rely on cryptographic server webhooks.",
+      "2. Issue passwordless magic links immediately upon payment capture, then let readers set a password for repeat logins.",
+      "3. Enforce device limits (e.g. 3 devices) and forensic page watermarks automatically.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 16 • WEEK 1 SPRINT (PREMIUM)",
+    title: "Days 1–7: Foundation & Offer Clarity",
+    paragraphs: [
+      "Day 1-2: Define your core buyer persona and biggest financial/career bottleneck.",
+      "Day 3-4: Draft your one-page offer promise and 3-tier pricing table.",
+      "Day 5-7: Record two concise 60-90 second briefing videos on your phone or laptop.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 17 • WEEK 2 SPRINT (PREMIUM)",
+    title: "Days 8–14: Publishing Proof & Lead Capture",
+    paragraphs: [
+      "Day 8-10: Publish 3 actionable breakdowns showing real INR numbers and checklists.",
+      "Day 11-12: Launch your lead capture & partner inquiry form directly below your videos.",
+      "Day 13-14: Call every warm lead within 15 minutes of submission.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 18 • WEEK 3 SPRINT (PREMIUM)",
+    title: "Days 15–21: Closing Your First 10 Customers",
+    paragraphs: [
+      "1. Focus on speed of onboarding and clear expectation-setting.",
+      "2. Walk every early buyer through Chapter 1 and Bonus Video #1 on Day 1.",
+      "3. Track conversion rate from landing view -> checkout -> paid webhook.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 19 • WEEK 4 SPRINT (PREMIUM)",
+    title: "Days 22–30: Scaling & Compounding",
+    paragraphs: [
+      "1. Reinvest 20% of net profits into targeted distribution and referrals.",
+      "2. Turn happy readers into partner agents or affiliate advocates.",
+      "3. Sweep 50% of surplus cash into your Sovereign Treasury account on the 1st of every month.",
+    ],
+  },
+  {
+    chapter: "CHAPTER 20 • RISK & COMPLIANCE (PREMIUM)",
+    title: "Operating Cleanly for Long-Term Reputation",
+    paragraphs: [
+      "1. Always collect explicit KYC details properly for partner/insurance onboarding.",
+      "2. Publish transparent Privacy, Terms, and Refund policies.",
+      "3. Protect customer data with encrypted passwords, HTTPS, and zero public leaks.",
+    ],
+  },
+  {
+    chapter: "APPENDIX • SOVEREIGN CHECKLIST (FINAL)",
+    title: "Your Daily Execution Non-Negotiables",
+    paragraphs: [
+      "1. 90 minutes of deep skill/distribution creation before checking social feeds.",
+      "2. 10 meaningful buyer or partner conversations logged daily.",
+      "3. Weekly revenue, conversion, and treasury sweep review every Sunday.",
+      "Thank you for reading The Novexabooks Playbook. Watch your full Bonus Videos inside the Bonus Videos tab.",
     ],
   },
 ];
 
-export const PRICING_VAULT_PAGES: PageSpec[] = [
-  {
-    chapter: "SOVEREIGN VAULT • COMPANION GUIDE",
-    title: "ASYMMETRIC PRICING & HIGH-TICKET CLOSING",
-    paragraphs: [
-      "Companion Workbook to the 3-Hour High-Ticket Closing Video Vault.",
-      "Designed for Indian consultants, agencies, and fractional operators charging ₹50,000 to ₹2,50,000/month retainers.",
-    ],
-  },
-  {
-    chapter: "MODULE 01 • ANCHORING IN INR",
-    title: "Escaping Hourly & Per-Deliverable Quotes",
-    paragraphs: [
-      "1. Never send a line-item spreadsheet for creative or strategic work. Present 3 outcome tiers.",
-      "2. Anchor the highest tier at 2.5x your target retainer so the middle tier feels obvious.",
-    ],
-  },
-  {
-    chapter: "MODULE 02 • THE 20-MINUTE DIAGNOSTIC CALL",
-    title: "Diagnose Cost of Inaction Before Pitching",
-    paragraphs: [
-      "1. Spend the first 12 minutes quantifying the client's monthly revenue leak.",
-      "2. Only present your fixed-scope sprint once the buyer agrees the bottleneck costs 5x your fee.",
-    ],
-  },
-];
-
-export const CAPITAL_COHORT_PAGES: PageSpec[] = [
-  {
-    chapter: "SOVEREIGN COHORT • ₹1 CR BLUEPRINT",
-    title: "THE CAPITAL & DISTRIBUTION WORKBOOK",
-    paragraphs: [
-      "Systems Architecture for Solo Digital Founders scaling from ₹2L/month to ₹1 Cr+ annual net surplus.",
-    ],
-  },
-  {
-    chapter: "WEEK 01 • AUDIENCE FLYWHEEL",
-    title: "Converting Attention into Owned Email Lists",
-    paragraphs: [
-      "1. Every piece of public proof-of-work links to one high-intent lead magnet or low-ticket playbook.",
-      "2. Automated 5-day nurture sequence builds authority before pitching flagship offers.",
-    ],
-  },
-  {
-    chapter: "WEEK 02 • TREASURY & RUNWAY",
-    title: "Automating Your 50% Capital Sweep",
-    paragraphs: [
-      "1. Separate Operating Account, Tax Reserve (GST + Advance Tax), and Sovereign Treasury.",
-      "2. Compound monthly surplus systematically without lifestyle creep.",
-    ],
-  },
-];
+export const PRICING_VAULT_PAGES: PageSpec[] = SAMPLE_BOOK_PAGES.slice(0, 6);
+export const CAPITAL_COHORT_PAGES: PageSpec[] = SAMPLE_BOOK_PAGES.slice(10, 16);
 
 function escapePdfText(text: string): string {
   return text
@@ -203,7 +278,7 @@ export function generateSampleEbookPdf(
     cmds.push("BT /F1 10 Tf 0.80 0.80 0.82 rg 490 790 Td");
     cmds.push(`(Page ${idx + 1} / ${pages.length}) Tj ET`);
 
-    cmds.push("BT /F2 22 Tf 0.08 0.08 0.10 rg 48 688 Td");
+    cmds.push("BT /F2 20 Tf 0.08 0.08 0.10 rg 48 688 Td");
     cmds.push(`(${escapePdfText(page.title)}) Tj ET`);
 
     let y = 640;
@@ -219,7 +294,7 @@ export function generateSampleEbookPdf(
 
     cmds.push("BT /F1 9 Tf 0.45 0.45 0.50 rg 48 44 Td");
     cmds.push(
-      `(SOVEREIGN PRESS - Licensed Digital Edition - Unauthorized distribution prohibited) Tj ET`
+      `(NOVEXABOOKS.COM - Licensed Digital Edition - Download & Redistribution Prohibited) Tj ET`
     );
 
     const stream = cmds.join("\n");
@@ -254,4 +329,15 @@ export function generateSampleEbookPdf(
     buffer: Buffer.from(pdf, "utf8"),
     pageCount: pages.length,
   };
+}
+
+/**
+ * Generates a strict 3-page free preview PDF so unauthenticated visitors
+ * never receive bytes for Pages 4-22.
+ */
+export function generateFreePreviewPdf(previewPages = 3): {
+  buffer: Buffer;
+  pageCount: number;
+} {
+  return generateSampleEbookPdf(SAMPLE_BOOK_PAGES.slice(0, previewPages));
 }

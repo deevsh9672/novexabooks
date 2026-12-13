@@ -2,20 +2,25 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
   EyeOff,
+  KeyRound,
   Laptop,
   Loader2,
+  Lock,
+  LogOut,
   Moon,
   PlayCircle,
   Rocket,
   ShieldCheck,
   Sun,
+  X,
   ZoomIn,
   ZoomOut,
-  LogOut,
 } from "lucide-react";
 import { DemoBriefingPlayer } from "./DemoBriefingPlayer";
 
@@ -29,6 +34,8 @@ interface BonusVideo {
 }
 
 interface ReaderManifest {
+  isPreview?: boolean;
+  freePreviewPages?: number;
   productTitle: string;
   productSubtitle?: string;
   orderNumber: string;
@@ -42,9 +49,13 @@ interface ReaderManifest {
   maxDevices: number;
   bonusVideos: BonusVideo[];
   enableStartWorkingModule: boolean;
+  hasPassword?: boolean;
+  userEmail?: string;
+  priceInr?: number;
 }
 
-export function SecureReader() {
+export function SecureReader({ previewMode = false }: { previewMode?: boolean }) {
+  const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pdfDocRef = useRef<any>(null);
@@ -62,6 +73,13 @@ export function SecureReader() {
     "book"
   );
   const [revokingOthers, setRevokingOthers] = useState(false);
+  const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [pwdStatus, setPwdStatus] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const freeLimit = manifest?.freePreviewPages || 3;
+  const isLockedPreviewPage = Boolean(manifest?.isPreview && currentPage > freeLimit);
 
   const stampWatermarkOnCanvas = useCallback(
     (ctx: CanvasRenderingContext2D, width: number, height: number, text: string) => {
@@ -82,13 +100,15 @@ export function SecureReader() {
     []
   );
 
-  // Load manifest + document
   useEffect(() => {
     let cancelled = false;
 
     async function init() {
       try {
-        const res = await fetch("/api/reader/manifest", { cache: "no-store" });
+        const url = previewMode
+          ? "/api/reader/manifest?preview=1"
+          : "/api/reader/manifest";
+        const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) {
           setError("Your reading session expired or was revoked.");
           setLoading(false);
@@ -98,8 +118,8 @@ export function SecureReader() {
         if (cancelled) return;
 
         setManifest(data);
-        setCurrentPage(data.lastPage || 1);
-        setNumPages(data.totalPages || 1);
+        setCurrentPage(data.isPreview ? 1 : data.lastPage || 1);
+        setNumPages(data.totalPages || 22);
 
         if (data.mode === "pdf") {
           const pdfjs = await import("pdfjs-dist");
@@ -117,9 +137,9 @@ export function SecureReader() {
           const pdf = await loadingTask.promise;
           if (cancelled) return;
           pdfDocRef.current = pdf;
-          setNumPages(pdf.numPages);
-          if (data.lastPage > pdf.numPages) {
-            setCurrentPage(1);
+          if (!data.isPreview) {
+            setNumPages(pdf.numPages);
+            if (data.lastPage > pdf.numPages) setCurrentPage(1);
           }
         }
       } catch (err) {
@@ -137,11 +157,10 @@ export function SecureReader() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [previewMode]);
 
-  // Render active page onto canvas
   useEffect(() => {
-    if (!manifest || activeTab !== "book" || loading) return;
+    if (!manifest || activeTab !== "book" || loading || isLockedPreviewPage) return;
     let cancelled = false;
 
     async function renderPage() {
@@ -214,11 +233,18 @@ export function SecureReader() {
     return () => {
       cancelled = true;
     };
-  }, [manifest, currentPage, zoom, activeTab, loading, stampWatermarkOnCanvas]);
+  }, [
+    manifest,
+    currentPage,
+    zoom,
+    activeTab,
+    loading,
+    isLockedPreviewPage,
+    stampWatermarkOnCanvas,
+  ]);
 
-  // Persist reading progress
   useEffect(() => {
-    if (!manifest || loading) return;
+    if (!manifest || loading || manifest.isPreview) return;
     const timer = setTimeout(() => {
       fetch("/api/reader/progress", {
         method: "POST",
@@ -229,7 +255,6 @@ export function SecureReader() {
     return () => clearTimeout(timer);
   }, [currentPage, manifest, loading]);
 
-  // Deterrents: keyboard shortcuts, tab blur, devtools resize heuristic
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -238,7 +263,10 @@ export function SecureReader() {
       ) {
         e.preventDefault();
       }
-      if (e.key === "F12" || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "i")) {
+      if (
+        e.key === "F12" ||
+        (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "i")
+      ) {
         e.preventDefault();
         setObscured(true);
       }
@@ -249,9 +277,7 @@ export function SecureReader() {
       }
     };
 
-    const onVisibility = () => {
-      setObscured(document.hidden);
-    };
+    const onVisibility = () => setObscured(document.hidden);
     const onBlur = () => setObscured(true);
     const onFocus = () => setObscured(false);
     const onResize = () => {
@@ -291,11 +317,44 @@ export function SecureReader() {
     }
   }
 
+  async function handleSavePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwdStatus("Saving...");
+    try {
+      const res = await fetch("/api/auth/set-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPwdStatus(data.error || "Failed to save password");
+        return;
+      }
+      setPwdStatus("Password saved! You can now log in anytime with Email + Password.");
+      setNewPassword("");
+      if (manifest) setManifest({ ...manifest, hasPassword: true });
+      setTimeout(() => {
+        setPwdModalOpen(false);
+        setPwdStatus("");
+      }, 1500);
+    } catch {
+      setPwdStatus("Network error.");
+    }
+  }
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/access");
+    router.refresh();
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-obsidian text-ivory">
         <Loader2 className="w-8 h-8 text-gold animate-spin" />
-        <p className="text-sm text-zinc-400">Loading Secure Reader...</p>
+        <p className="text-sm text-zinc-400">Loading Novexabooks Secure Reader...</p>
       </div>
     );
   }
@@ -306,14 +365,22 @@ export function SecureReader() {
         <div className="max-w-md glass-card rounded-2xl p-8 border border-gold/30 text-center space-y-4">
           <h1 className="font-display text-2xl font-bold">Session Expired</h1>
           <p className="text-sm text-zinc-400">
-            {error || "Please request a new magic reading link."}
+            {error || "Please sign in or request a new magic reading link."}
           </p>
-          <Link
-            href="/access"
-            className="inline-block px-6 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
-          >
-            Access My Book
-          </Link>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link
+              href="/access"
+              className="px-6 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
+            >
+              Sign In / Access Book
+            </Link>
+            <Link
+              href="/read?preview=1"
+              className="px-6 py-3 rounded-xl border border-gold/40 text-gold font-semibold text-sm"
+            >
+              Read 3 Pages Free
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -324,27 +391,32 @@ export function SecureReader() {
       onContextMenu={(e) => e.preventDefault()}
       className={`no-print-reader select-none min-h-screen flex flex-col transition-colors ${
         readerTheme === "dark"
-          ? "bg-obsidian text-ivory"
+          ? "dark bg-obsidian text-ivory"
           : "bg-ivory text-obsidian-900"
       }`}
     >
       {/* Top Reader Toolbar */}
-      <header className="sticky top-0 z-30 border-b border-gold/20 backdrop-blur-md bg-obsidian-100/90 text-ivory px-4 py-3">
+      <header className="sticky top-0 z-30 border-b border-gold/20 backdrop-blur-md bg-obsidian-100/95 text-ivory px-4 py-3">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="text-xs font-bold tracking-widest uppercase text-gold hover:underline"
-            >
-              SOVEREIGN
+            <Link href="/" className="shrink-0">
+              <Image
+                src="/images/novexabooks-logo.svg"
+                alt="NOVEXABOOKS"
+                width={145}
+                height={30}
+                className="h-7 w-auto object-contain"
+              />
             </Link>
-            <span className="text-zinc-600">/</span>
+            <span className="text-zinc-600 hidden sm:inline">/</span>
             <div>
-              <h1 className="text-sm font-bold leading-tight">
+              <h1 className="text-xs sm:text-sm font-bold leading-tight">
                 {manifest.productTitle}
               </h1>
               <p className="text-[11px] text-zinc-400">
-                Order #{manifest.orderNumber} • Watermarked Edition
+                {manifest.isPreview
+                  ? `Free Preview (${freeLimit} of ${numPages} Pages Open)`
+                  : `Order #${manifest.orderNumber} • Full 22-Page Watermarked Edition`}
               </p>
             </div>
           </div>
@@ -370,10 +442,14 @@ export function SecureReader() {
                   : "border border-zinc-700 text-zinc-300"
               }`}
             >
-              <PlayCircle className="w-3.5 h-3.5" />
+              {manifest.isPreview ? (
+                <Lock className="w-3.5 h-3.5" />
+              ) : (
+                <PlayCircle className="w-3.5 h-3.5" />
+              )}
               <span>Bonus Videos</span>
             </button>
-            {manifest.enableStartWorkingModule && (
+            {manifest.enableStartWorkingModule && !manifest.isPreview && (
               <button
                 type="button"
                 onClick={() => setActiveTab("action")}
@@ -390,40 +466,79 @@ export function SecureReader() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="hidden sm:flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-obsidian-200 border border-zinc-800 text-zinc-300">
-              <Laptop className="w-3.5 h-3.5 text-gold" />
-              <span>
-                {manifest.activeSessionsCount}/{manifest.maxDevices} Devices
-              </span>
-              {manifest.activeSessionsCount > 1 && (
+            {!manifest.isPreview && (
+              <>
+                <div className="hidden lg:flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-obsidian-200 border border-zinc-800 text-zinc-300">
+                  <Laptop className="w-3.5 h-3.5 text-gold" />
+                  <span>
+                    {manifest.activeSessionsCount}/{manifest.maxDevices} Devices
+                  </span>
+                  {manifest.activeSessionsCount > 1 && (
+                    <button
+                      type="button"
+                      onClick={revokeOtherDevices}
+                      disabled={revokingOthers}
+                      title="Sign out other devices"
+                      className="ml-1 text-gold hover:underline flex items-center gap-0.5"
+                    >
+                      <LogOut className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
                 <button
                   type="button"
-                  onClick={revokeOtherDevices}
-                  disabled={revokingOthers}
-                  title="Sign out other devices"
-                  className="ml-1 text-gold hover:underline flex items-center gap-0.5"
+                  onClick={() => setPwdModalOpen(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gold/35 text-gold text-xs font-semibold hover:bg-gold/10"
                 >
-                  <LogOut className="w-3 h-3" />
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">
+                    {manifest.hasPassword ? "Password" : "Set Password"}
+                  </span>
                 </button>
-              )}
-            </div>
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-500/35 text-rose-400 text-xs font-semibold hover:bg-rose-500/10"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Log Out</span>
+                </button>
+              </>
+            )}
+
+            {manifest.isPreview && (
+              <Link
+                href="/checkout"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gold-gradient text-obsidian-900 font-bold text-xs"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Unlock All {numPages} Pages</span>
+              </Link>
+            )}
 
             {activeTab === "book" && (
               <>
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
+                  onClick={() =>
+                    setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))
+                  }
                   aria-label="Zoom out"
                   className="p-2 rounded-lg border border-zinc-700 hover:border-gold"
                 >
                   <ZoomOut className="w-4 h-4" />
                 </button>
-                <span className="text-xs font-mono w-11 text-center">
+                <span className="text-xs font-mono w-10 text-center hidden sm:inline">
                   {Math.round(zoom * 100)}%
                 </span>
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.min(1.9, Number((z + 0.15).toFixed(2))))}
+                  onClick={() =>
+                    setZoom((z) => Math.min(1.9, Number((z + 0.15).toFixed(2))))
+                  }
                   aria-label="Zoom in"
                   className="p-2 rounded-lg border border-zinc-700 hover:border-gold"
                 >
@@ -454,41 +569,74 @@ export function SecureReader() {
       <main className="flex-1 flex flex-col items-center py-8 px-4 relative">
         {activeTab === "book" && (
           <>
-            <div className="relative overflow-auto max-w-full rounded-xl shadow-2xl border border-gold/25 bg-white">
-              <canvas
-                ref={canvasRef}
-                className={`block transition-all duration-200 ${
-                  obscured ? "blur-xl opacity-15" : ""
-                }`}
-              />
-
-              {renderingPage && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                  <Loader2 className="w-6 h-6 text-gold animate-spin" />
+            {isLockedPreviewPage ? (
+              <div className="w-full max-w-xl glass-card rounded-3xl p-8 sm:p-10 border border-gold/40 text-center space-y-5 my-8 shadow-2xl">
+                <div className="w-14 h-14 rounded-2xl bg-gold/15 border border-gold/35 flex items-center justify-center mx-auto">
+                  <Lock className="w-7 h-7 text-gold" />
                 </div>
-              )}
-
-              {obscured && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-obsidian/80 text-ivory">
-                  <EyeOff className="w-8 h-8 text-gold mb-2" />
-                  <p className="font-display text-xl font-bold">
-                    Protected View Paused
-                  </p>
-                  <p className="text-xs text-zinc-400 mt-1 max-w-xs">
-                    Content hides automatically when the window loses focus or
-                    developer tools are detected. Click inside the page to
-                    resume.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setObscured(false)}
-                    className="mt-4 px-4 py-2 rounded-lg bg-gold text-obsidian-900 font-bold text-xs"
+                <span className="text-xs font-bold tracking-[0.2em] uppercase text-gold block">
+                  PREMIUM SUBSCRIPTION REQUIRED
+                </span>
+                <h2 className="font-display text-3xl font-bold">
+                  You&apos;ve Reached Page {currentPage} of {numPages}
+                </h2>
+                <p className="text-sm text-zinc-400 leading-relaxed">
+                  Pages 1 to {freeLimit} are included in the free preview.
+                  Subscribe &amp; unlock all {numPages} pages plus the complete
+                  private Video Vault—readable online with zero downloads.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                  <Link
+                    href="/checkout"
+                    className="flex-1 py-3.5 px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-xl shadow-gold/20"
                   >
-                    Resume Reading
-                  </button>
+                    Unlock Full 22 Pages • ₹{manifest.priceInr || 499}
+                  </Link>
+                  <Link
+                    href="/access"
+                    className="py-3.5 px-5 rounded-xl border border-gold/35 text-gold font-semibold text-sm hover:bg-gold/10"
+                  >
+                    Already Purchased? Sign In
+                  </Link>
                 </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className="relative overflow-auto max-w-full rounded-xl shadow-2xl border border-gold/25 bg-white">
+                <canvas
+                  ref={canvasRef}
+                  className={`block transition-all duration-200 ${
+                    obscured ? "blur-xl opacity-15" : ""
+                  }`}
+                />
+
+                {renderingPage && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                    <Loader2 className="w-6 h-6 text-gold animate-spin" />
+                  </div>
+                )}
+
+                {obscured && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-obsidian/80 text-ivory">
+                    <EyeOff className="w-8 h-8 text-gold mb-2" />
+                    <p className="font-display text-xl font-bold">
+                      Protected View Paused
+                    </p>
+                    <p className="text-xs text-zinc-400 mt-1 max-w-xs">
+                      Content hides automatically when the window loses focus or
+                      developer tools are detected. Click inside the page to
+                      resume.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setObscured(false)}
+                      className="mt-4 px-4 py-2 rounded-lg bg-gold text-obsidian-900 font-bold text-xs"
+                    >
+                      Resume Reading
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Pagination Footer */}
             <div className="mt-6 flex items-center gap-4 glass-card px-5 py-2.5 rounded-2xl border border-gold/25">
@@ -497,6 +645,7 @@ export function SecureReader() {
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 className="p-2 rounded-lg hover:bg-gold/10 disabled:opacity-35"
+                aria-label="Previous Page"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -506,12 +655,18 @@ export function SecureReader() {
                   {currentPage}
                 </span>{" "}
                 of {numPages}
+                {manifest.isPreview && (
+                  <span className="ml-2 text-[11px] text-zinc-400">
+                    ({freeLimit} Free)
+                  </span>
+                )}
               </div>
               <button
                 type="button"
                 disabled={currentPage >= numPages}
                 onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
                 className="p-2 rounded-lg hover:bg-gold/10 disabled:opacity-35"
+                aria-label="Next Page"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
@@ -519,82 +674,94 @@ export function SecureReader() {
 
             <p className="mt-4 text-[11px] text-zinc-500 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-gold" />
-              <span>
-                Licensed exclusively to {manifest.watermarkText} • No downloads
-              </span>
+              <span>{manifest.watermarkText} • In-Browser Only (No Download)</span>
             </p>
           </>
         )}
 
         {activeTab === "videos" && (
           <div className="w-full max-w-4xl space-y-6">
-            <div className="space-y-1">
-              <p className="text-xs font-bold uppercase tracking-widest text-gold">
-                BUYER VIDEO VAULT
-              </p>
-              <h2 className="font-display text-3xl font-bold">
-                Bonus Implementation Briefings
-              </h2>
-            </div>
-
-            {manifest.bonusVideos.length > 0 ? (
-              <div className="grid grid-cols-1 gap-6">
-                {manifest.bonusVideos.map((vid) => (
-                  <div
-                    key={vid.videoId}
-                    className="glass-card rounded-2xl p-3 border border-gold/25 space-y-2"
-                  >
-                    <p className="text-xs font-semibold text-gold px-2">
-                      Bonus Session #{vid.index} •{" "}
-                      {vid.provider === "demo"
-                        ? "Demo Video Briefing"
-                        : vid.provider === "local"
-                          ? "Uploaded Video Stream"
-                          : vid.provider === "cloudinary"
-                            ? vid.signed
-                              ? "Signed Cloudinary Stream"
-                              : "Cloudinary Stream"
-                            : "Signed Bunny Stream"}
-                    </p>
-                    <div className="aspect-video rounded-xl overflow-hidden bg-black">
-                      {vid.kind === "demo" ? (
-                        <DemoBriefingPlayer videoRefKey={vid.embedUrl} />
-                      ) : vid.kind === "video" ? (
-                        <video
-                          src={vid.embedUrl}
-                          controls
-                          playsInline
-                          controlsList="nodownload"
-                          disablePictureInPicture
-                          className="w-full h-full object-contain"
-                        />
-                      ) : (
-                        <iframe
-                          src={vid.embedUrl}
-                          className="w-full h-full border-0"
-                          allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-                          allowFullScreen
-                          title={`Bonus Video ${vid.index}`}
-                        />
-                      )}
-                    </div>
-                  </div>
-                ))}
+            {manifest.isPreview ? (
+              <div className="glass-card rounded-3xl p-8 border border-gold/35 text-center space-y-4">
+                <Lock className="w-10 h-10 text-gold mx-auto" />
+                <h2 className="font-display text-2xl font-bold">
+                  Bonus Videos Require Premium Subscription
+                </h2>
+                <p className="text-sm text-zinc-400 max-w-md mx-auto">
+                  Unlock the full 22-page Novexabooks Playbook and private Bonus
+                  Video Vault in one instant UPI/Card checkout.
+                </p>
+                <Link
+                  href="/checkout"
+                  className="inline-block px-6 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
+                >
+                  Unlock Full Edition • ₹{manifest.priceInr || 499}
+                </Link>
               </div>
             ) : (
-              <div className="glass-card rounded-2xl p-8 border border-gold/25 text-center space-y-2">
-                <PlayCircle className="w-10 h-10 text-gold mx-auto" />
-                <p className="font-semibold">
-                  Bonus Video Vault Ready for Bunny Stream IDs
-                </p>
-                <p className="text-xs text-zinc-400 max-w-md mx-auto">
-                  Add Bunny Stream video IDs to this product in{" "}
-                  <code>/admin</code> and configure{" "}
-                  <code>BUNNY_STREAM_LIBRARY_ID</code> +{" "}
-                  <code>BUNNY_STREAM_TOKEN_KEY</code> to stream protected bonus
-                  videos here.
-                </p>
-              </div>
+              <>
+                <div className="space-y-1">
+                  <p className="text-xs font-bold uppercase tracking-widest text-gold">
+                    BUYER VIDEO VAULT
+                  </p>
+                  <h2 className="font-display text-3xl font-bold">
+                    Bonus Implementation Briefings
+                  </h2>
+                </div>
+
+                {manifest.bonusVideos.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-6">
+                    {manifest.bonusVideos.map((vid) => (
+                      <div
+                        key={vid.videoId}
+                        className="glass-card rounded-2xl p-3 border border-gold/25 space-y-2"
+                      >
+                        <p className="text-xs font-semibold text-gold px-2">
+                          Bonus Session #{vid.index} •{" "}
+                          {vid.provider === "demo"
+                            ? "Demo Video Briefing"
+                            : vid.provider === "local"
+                              ? "Uploaded Video Stream"
+                              : vid.provider === "cloudinary"
+                                ? vid.signed
+                                  ? "Signed Cloudinary Stream"
+                                  : "Cloudinary Stream"
+                                : "Signed Bunny Stream"}
+                        </p>
+                        <div className="aspect-video rounded-xl overflow-hidden bg-black">
+                          {vid.kind === "demo" ? (
+                            <DemoBriefingPlayer videoRefKey={vid.embedUrl} />
+                          ) : vid.kind === "video" ? (
+                            <video
+                              src={vid.embedUrl}
+                              controls
+                              playsInline
+                              controlsList="nodownload"
+                              disablePictureInPicture
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <iframe
+                              src={vid.embedUrl}
+                              className="w-full h-full border-0"
+                              allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+                              allowFullScreen
+                              title={`Bonus Video ${vid.index}`}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="glass-card rounded-2xl p-8 border border-gold/25 text-center space-y-2">
+                    <PlayCircle className="w-10 h-10 text-gold mx-auto" />
+                    <p className="font-semibold">
+                      Bonus Video Vault Ready
+                    </p>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -625,6 +792,52 @@ export function SecureReader() {
           </div>
         )}
       </main>
+
+      {/* SET / UPDATE PASSWORD MODAL */}
+      {pwdModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-md glass-card bg-obsidian-100 rounded-2xl p-6 border border-gold/35 space-y-4">
+            <button
+              type="button"
+              onClick={() => setPwdModalOpen(false)}
+              className="absolute top-4 right-4 text-zinc-400 hover:text-gold"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <h3 className="font-display text-2xl font-bold">
+              {manifest.hasPassword ? "Update Account Password" : "Set Account Password"}
+            </h3>
+            <p className="text-xs text-zinc-400">
+              Account: <strong>{manifest.userEmail}</strong>. After logging out,
+              you can sign back in anytime using your email and this password.
+            </p>
+            <form onSubmit={handleSavePassword} className="space-y-3">
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Choose a password (min 6 chars)"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
+              >
+                Save Password
+              </button>
+              {pwdStatus && (
+                <p className="text-xs text-gold text-center">{pwdStatus}</p>
+              )}
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

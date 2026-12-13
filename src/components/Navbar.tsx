@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { BookOpen, Globe, Moon, Sun, ArrowUpRight } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
 import { dictionary } from "@/lib/i18n";
@@ -39,38 +40,31 @@ export function Navbar({
             href="/"
             className="flex items-center gap-2.5 group focus:outline-none"
           >
-            <span className="w-8 h-8 rounded-lg bg-gold-gradient flex items-center justify-center text-obsidian-900 font-display font-bold text-lg shadow-sm">
-              {brandName.slice(0, 1)}
-            </span>
-            <span className="font-display text-lg sm:text-xl font-bold tracking-[0.14em] uppercase">
-              {brandName}
-            </span>
+            <Image
+              src="/images/novexabooks-logo.svg"
+              alt={brandName}
+              width={180}
+              height={36}
+              priority
+              className="h-9 w-auto object-contain"
+            />
           </Link>
 
           <div className="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-600 dark:text-zinc-300">
-            <a
-              href="/#inside"
-              className="hover:text-gold transition-colors"
-            >
+            <a href="/#inside" className="hover:text-gold transition-colors">
               {t.inside}
             </a>
-            <a
-              href="/#reviews"
-              className="hover:text-gold transition-colors"
-            >
+            <a href="/#agent-partner" className="hover:text-gold transition-colors">
+              {lang === "hi" ? "एजेंट बनें" : "Partner Agent"}
+            </a>
+            <a href="/#reviews" className="hover:text-gold transition-colors">
               {t.reviews}
             </a>
-            <a
-              href="/#faq"
-              className="hover:text-gold transition-colors"
-            >
+            <a href="/#faq" className="hover:text-gold transition-colors">
               {t.faq}
             </a>
             {showShop && (
-              <Link
-                href="/shop"
-                className="hover:text-gold transition-colors"
-              >
+              <Link href="/shop" className="hover:text-gold transition-colors">
                 {t.shop}
               </Link>
             )}

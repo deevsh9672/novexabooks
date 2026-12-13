@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 48" width="248" height="48">
+  <defs>
+    <linearGradient id="nxGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F7E39C"/>
+      <stop offset="50%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9E7E1E"/>
+    </linearGradient>
+    <linearGradient id="nxDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1A1A22"/>
+      <stop offset="100%" stop-color="#09090D"/>
+    </linearGradient>
+  </defs>
+  <!-- Sleek pill container ensures crisp contrast on both dark & light themes -->
+  <rect x="1" y="2" width="246" height="44" rx="12" fill="#0A0A0D" stroke="url(#nxGold)" stroke-opacity="0.45" stroke-width="1.2"/>
+  <!-- Emblem Box -->
+  <rect x="6" y="6" width="36" height="36" rx="9" fill="url(#nxDark)" stroke="url(#nxGold)" stroke-width="1.4"/>
+  <!-- Stylized Open Book + N Monogram -->
+  <path d="M15 31V18l9 11 9-11v13" fill="none" stroke="url(#nxGold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M13 34c3.5-1.8 7.5-1.8 11 0 3.5-1.8 7.5-1.8 11 0" fill="none" stroke="#F3D97E" stroke-width="1.4" stroke-linecap="round"/>
+  <circle cx="24" cy="14" r="1.8" fill="url(#nxGold)"/>
+  <!-- Wordmark -->
+  <text x="54" y="27" fill="#FAF8F2" font-family="Georgia, serif" font-size="18.5" font-weight="bold" letter-spacing="2">NOVEXA</text>
+  <text x="150" y="27" fill="url(#nxGold)" font-family="Georgia, serif" font-size="18.5" font-weight="bold" letter-spacing="2">BOOKS</text>
+  <text x="55" y="38" fill="#A1A1AA" font-family="Arial, sans-serif" font-size="7" letter-spacing="3">DIGITAL PRESS • INDIA</text>
+</svg>

@@ -78,6 +78,43 @@ export const adminLoginSchema = z.object({
   password: z.string().min(4),
 });
 
+export const customerLoginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address")
+    .transform((v) => v.toLowerCase()),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export const setPasswordSchema = z.object({
+  password: z
+    .string()
+    .min(6, "Password must be at least 6 characters")
+    .max(100, "Password is too long"),
+});
+
+export const agentLeadSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Please enter your full name")
+    .max(100),
+  aadhaarNumber: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/[\s-]/g, ""))
+    .refine((v) => /^\d{12}$/.test(v), "Enter a valid 12-digit Aadhaar number"),
+  phone: z
+    .string()
+    .trim()
+    .regex(
+      /^(\+?\d{1,3}[\s-]?)?[6-9]\d{9}$|^\+?\d{10,15}$/,
+      "Please enter a valid 10-digit mobile number"
+    ),
+  city: z.string().trim().max(60).optional(),
+});
+
 export const productUpsertSchema = z.object({
   type: z.enum(["ebook", "video", "course"]).default("ebook"),
   title: z.string().trim().min(2).max(160),
@@ -97,8 +134,10 @@ export const productUpsertSchema = z.object({
   compareAtPrice: z.coerce.number().min(0).max(1000000).optional(),
   fileKey: z.string().trim().default(""),
   pagesPrefix: z.string().trim().optional(),
-  totalPages: z.coerce.number().int().min(1).max(2000).default(12),
+  totalPages: z.coerce.number().int().min(1).max(2000).default(22),
+  freePreviewPages: z.coerce.number().int().min(1).max(20).default(3),
   previewVideoId: z.string().trim().optional(),
+  secondaryVideoId: z.string().trim().optional(),
   bonusVideoIds: z.array(z.string().trim()).optional(),
   language: z.enum(["en", "hi", "bilingual"]).default("bilingual"),
   published: z.boolean().default(true),

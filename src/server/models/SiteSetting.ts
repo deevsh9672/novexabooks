@@ -30,10 +30,10 @@ export interface ISiteSetting extends Document {
 const SiteSettingSchema = new Schema<ISiteSetting>(
   {
     key: { type: String, default: "default", unique: true },
-    brandName: { type: String, default: "SOVEREIGN" },
+    brandName: { type: String, default: "NOVEXABOOKS" },
     announcementBar: {
       type: String,
-      default: "LAUNCH EDITION: Instant Secure Access + Bonus Video Vault Included • Use code SOVEREIGN10",
+      default: "NOVEXABOOKS EDITION: Read 3 Pages Free • Unlock Full 22-Page Book & Video Vault • Code SOVEREIGN10",
     },
     announcementBarHi: {
       type: String,

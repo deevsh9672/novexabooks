@@ -5,6 +5,7 @@ import { tryConnectDB } from "../lib/db";
 import { resetDemoDb } from "../lib/demo-store";
 import {
   AccessGrant,
+  AgentLead,
   Coupon,
   Order,
   Product,
@@ -21,12 +22,13 @@ import {
 } from "../services/pdf-sample.service";
 import { putPrivateObject } from "../services/storage.service";
 import { sha256 } from "../lib/crypto";
+import { hashPassword } from "../lib/password";
 
 async function seed() {
-  console.log("Generating 3 sample private e-book/workbook PDFs...");
+  console.log("Generating 22-page Master E-Book PDF + companion PDFs...");
   const mainBook = generateSampleEbookPdf(SAMPLE_BOOK_PAGES);
   const fileKey = await putPrivateObject(
-    "books/the-sovereign-playbook.pdf",
+    "books/novexabooks-master-edition.pdf",
     mainBook.buffer,
     "application/pdf"
   );
@@ -44,46 +46,46 @@ async function seed() {
   );
   const pageCount = mainBook.pageCount;
 
-  console.log("Seeding local dummy demo dataset (storage/dev-demo-db.json)...");
+  console.log("Seeding local demo dataset (storage/dev-demo-db.json)...");
   const demoDb = resetDemoDb();
   console.log(
-    `Demo store seeded: ${demoDb.products.length} products, ${demoDb.orders.length} orders, ${demoDb.users.length} customers, ${demoDb.coupons.length} coupons, ${demoDb.reviews.length} reviews, ${demoDb.subscribers.length} subscribers`
+    `Demo store seeded: ${demoDb.products.length} products (${pageCount}-page main book), ${demoDb.orders.length} orders, ${demoDb.users.length} customers, ${demoDb.agentLeads.length} agent leads`
   );
 
   const conn = await tryConnectDB();
   if (!conn) {
     console.log(
-      "MongoDB is not running locally; demo store fallback is active (ALLOW_DEMO_FALLBACK=true)."
+      "MongoDB unreachable locally; demo store fallback is active (ALLOW_DEMO_FALLBACK=true)."
     );
-    console.log("Demo Reader Magic URL: /access/demo-reader-token");
+    console.log("Test Customer Login: tester@novexabooks.com / TestUser@123");
+    console.log("Demo Magic Link: /access/test-account-token");
     process.exit(0);
   }
 
   console.log("Connected to MongoDB — seeding live MongoDB collections...");
 
   const product = await Product.findOneAndUpdate(
-    { slug: "the-sovereign-playbook" },
+    { slug: "the-novexabooks-playbook" },
     {
       $set: {
         type: "ebook",
-        title: "The Sovereign Playbook",
-        titleHi: "द सॉवरेन प्लेबुक",
-        slug: "the-sovereign-playbook",
+        title: "The Novexabooks Playbook",
+        titleHi: "द नोवेक्साबुक्स प्लेबुक",
+        slug: "the-novexabooks-playbook",
         subtitle:
-          "How Indian Creators & Operators Build ₹1 Cr+ High-Leverage Income Systems Without Burnout",
+          "22-Page Master Edition: High-Leverage Income, Partner Agency Systems & Capital Compounding in India",
         subtitleHi:
-          "भारतीय क्रिएटर्स और ऑपरेटर्स बिना बर्नआउट के ₹1 करोड़+ हाई-लेवरेज इनकम सिस्टम कैसे बनाते हैं",
+          "22-पेज मास्टर एडिशन: भारत में हाई-लेवरेज इनकम, पार्टनर एजेंसी सिस्टम और कैपिटल कंपाउंडिंग",
         description:
-          "A brutal, zero-fluff blueprint built specifically for the Indian digital economy. Learn how to stack high-ticket skills, productize knowledge into 95%-margin digital assets, command premium pricing without discounts, and allocate surplus cash into compounding wealth.",
+          "A brutal, zero-fluff 22-page blueprint built specifically for India. Read the first 3 pages free, then unlock the complete 22-page digital edition + private video vault.",
         descriptionHi:
-          "भारतीय डिजिटल अर्थव्यवस्था के लिए विशेष रूप से तैयार एक व्यावहारिक ब्लूप्रिंट।",
+          "भारत के लिए विशेष रूप से तैयार 22-पेज का व्यावहारिक ब्लूप्रिंट। पहले 3 पेज मुफ्त पढ़ें, फिर पूरा 22-पेज एडिशन अनलॉक करें।",
         coverImage: "/images/book-cover.svg",
         price: 499,
         compareAtPrice: 1499,
         fileKey,
         totalPages: pageCount,
-        previewVideoId: "",
-        bonusVideoIds: [],
+        freePreviewPages: 3,
         language: "bilingual",
         published: true,
         featured: true,
@@ -92,36 +94,15 @@ async function seed() {
     { upsert: true, new: true }
   );
 
-  await Product.findOneAndUpdate(
-    { slug: "asymmetric-pricing-vault" },
-    {
-      $setOnInsert: {
-        type: "video",
-        title: "Asymmetric Pricing & High-Ticket Closing Vault",
-        slug: "asymmetric-pricing-vault",
-        subtitle: "3-Hour Deep-Dive Video Breakdown for Indian Consultants & Agencies",
-        description:
-          "Watch live sales calls, proposal teardowns, and retainer structuring frameworks built for Indian B2B buyers.",
-        coverImage: "/images/book-cover.svg",
-        price: 1499,
-        compareAtPrice: 3999,
-        fileKey,
-        totalPages: pageCount,
-        language: "en",
-        published: true,
-        featured: false,
-      },
-    },
-    { upsert: true, new: true }
-  );
-
   await SiteSetting.findOneAndUpdate(
     { key: "default" },
     {
+      $set: {
+        brandName: "NOVEXABOOKS",
+        featuredProductId: product._id,
+      },
       $setOnInsert: {
         key: "default",
-        brandName: "SOVEREIGN",
-        featuredProductId: product._id,
         showShop: false,
         showBundles: false,
         enableStartWorkingModule: false,
@@ -154,32 +135,38 @@ async function seed() {
     );
   }
 
-  const demoUser = await User.findOneAndUpdate(
-    { email: "rohan.deshmukh@example.in" },
+  const testPwd = hashPassword("TestUser@123");
+  const testUser = await User.findOneAndUpdate(
+    { email: "tester@novexabooks.com" },
     {
+      $set: {
+        name: "Test Reviewer",
+        phone: "9876543210",
+        passwordHash: testPwd,
+      },
       $setOnInsert: {
-        name: "Rohan Deshmukh",
-        email: "rohan.deshmukh@example.in",
-        phone: "9820112233",
+        email: "tester@novexabooks.com",
         role: "customer",
       },
     },
     { upsert: true, new: true }
   );
 
-  const demoOrder = await Order.findOneAndUpdate(
-    { orderNumber: "SOV-2026-10421" },
+  const testOrder = await Order.findOneAndUpdate(
+    { orderNumber: "SOV-2026-TEST01" },
     {
       $setOnInsert: {
-        orderNumber: "SOV-2026-10421",
-        user: demoUser._id,
+        orderNumber: "SOV-2026-TEST01",
+        user: testUser._id,
         productId: product._id,
         couponCode: "SOVEREIGN10",
         discountAmount: 50,
         amount: 449,
         currency: "INR",
-        razorpayOrderId: "order_demo_10421",
-        paymentId: "pay_demo_10421",
+        paymentGateway: "cashfree",
+        gatewayOrderId: "SOV-2026-TEST01",
+        razorpayOrderId: "order_test_account_01",
+        paymentId: "cf_test_account_01",
         status: "paid",
         paidAt: new Date(),
       },
@@ -188,19 +175,36 @@ async function seed() {
   );
 
   await AccessGrant.findOneAndUpdate(
-    { orderId: demoOrder._id },
+    { orderId: testOrder._id },
     {
-      $setOnInsert: {
-        userId: demoUser._id,
-        productId: product._id,
-        orderId: demoOrder._id,
-        tokenHash: sha256("demo-reader-token"),
-        maxDevices: 3,
-        lastPage: 1,
+      $set: {
+        tokenHash: sha256("test-account-token"),
         revoked: false,
+        maxDevices: 5,
+      },
+      $setOnInsert: {
+        userId: testUser._id,
+        productId: product._id,
+        orderId: testOrder._id,
+        lastPage: 1,
       },
     },
     { upsert: true, new: true }
+  );
+
+  await AgentLead.findOneAndUpdate(
+    { aadhaarHash: sha256("123456784821") },
+    {
+      $setOnInsert: {
+        name: "Ramesh Sharma",
+        aadhaarMasked: "XXXX-XXXX-4821",
+        aadhaarHash: sha256("123456784821"),
+        phone: "9820011223",
+        city: "Jaipur",
+        status: "new",
+      },
+    },
+    { upsert: true }
   );
 
   const existingReviews = await Review.countDocuments({ productId: product._id });

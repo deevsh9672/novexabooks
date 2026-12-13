@@ -1,9 +1,9 @@
 export const brandConfig = {
-  name: process.env.NEXT_PUBLIC_BRAND_NAME || "SOVEREIGN",
-  domain: process.env.NEXT_PUBLIC_BRAND_DOMAIN || "sovereignpress.in",
+  name: process.env.NEXT_PUBLIC_BRAND_NAME || "NOVEXABOOKS",
+  domain: process.env.NEXT_PUBLIC_BRAND_DOMAIN || "novexabooks.com",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
   supportEmail:
-    process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@sovereignpress.in",
+    process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@novexabooks.com",
   colors: {
     primary: process.env.NEXT_PUBLIC_PRIMARY_HEX || "#0A0A0D",
     accent: process.env.NEXT_PUBLIC_ACCENT_HEX || "#D4AF37",
@@ -14,7 +14,7 @@ export const brandConfig = {
   },
   author: {
     name: "Aarav Malhotra",
-    title: "Founder, Sovereign Press • Capital & Leverage Strategist",
-    titleHi: "संस्थापक, सॉवरेन प्रेस • पूंजी और लेवरेज रणनीतिकार",
+    title: "Founder, Novexabooks • Capital & Partner Growth Strategist",
+    titleHi: "संस्थापक, Novexabooks • पूंजी और पार्टनर ग्रोथ रणनीतिकार",
   },
 } as const;
