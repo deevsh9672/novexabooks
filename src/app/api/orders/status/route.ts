@@ -3,8 +3,9 @@ import { NextResponse } from "next/server";
 import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb } from "@/server/lib/demo-store";
 import { verifySignedPayload } from "@/server/lib/crypto";
-import { serverEnv } from "@/server/lib/env";
+import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
 import { Order, Product } from "@/server/models";
+import { reconcilePendingCashfreeOrder } from "@/server/services/order.service";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -13,6 +14,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Missing orderId" }, { status: 400 });
   }
 
+  const { siteUrl } = resolveSiteOrigin(req);
   const cookieStore = await cookies();
   const pendingCookie = cookieStore.get("sovereign_pending_order")?.value;
   const verifiedPending = pendingCookie
@@ -27,8 +29,8 @@ export async function GET(req: Request) {
 
   const conn = await tryConnectDB();
   if (!conn) {
-    const db = readDemoDb();
-    const order = db.orders.find(
+    let db = readDemoDb();
+    let order = db.orders.find(
       (o) =>
         o.gatewayOrderId === orderId ||
         o.razorpayOrderId === orderId ||
@@ -36,6 +38,17 @@ export async function GET(req: Request) {
     );
     if (!order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+    if (order.status === "pending") {
+      await reconcilePendingCashfreeOrder(orderId, siteUrl);
+      db = readDemoDb();
+      order =
+        db.orders.find(
+          (o) =>
+            o.gatewayOrderId === orderId ||
+            o.razorpayOrderId === orderId ||
+            o.orderNumber === orderId
+        ) || order;
     }
     const product = db.products.find((p) => p._id === order.productId);
     const resolvedGatewayId = order.gatewayOrderId || order.razorpayOrderId;
@@ -51,7 +64,7 @@ export async function GET(req: Request) {
     });
   }
 
-  const order = await Order.findOne({
+  let order = await Order.findOne({
     $or: [
       { gatewayOrderId: orderId },
       { razorpayOrderId: orderId },
@@ -60,6 +73,14 @@ export async function GET(req: Request) {
   }).lean();
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  }
+
+  if (order.status === "pending") {
+    const reconciled = await reconcilePendingCashfreeOrder(orderId, siteUrl);
+    if (reconciled.checked && reconciled.status !== "pending") {
+      order =
+        (await Order.findById(order._id).lean()) || order;
+    }
   }
 
   const product = await Product.findById(order.productId).lean();

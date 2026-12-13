@@ -62,6 +62,7 @@ export async function createCashfreeOrder(params: {
   customerEmail: string;
   customerPhone: string;
   note?: string;
+  siteUrl?: string;
 }): Promise<{
   gatewayOrderId: string;
   paymentSessionId: string;
@@ -82,7 +83,7 @@ export async function createCashfreeOrder(params: {
     };
   }
 
-  const baseSite = brandConfig.siteUrl.replace(/\/+$/, "");
+  const baseSite = (params.siteUrl || brandConfig.siteUrl).replace(/\/+$/, "");
   // Cashfree requires phone digits (10 digits for India)
   const digits = params.customerPhone.replace(/\D/g, "");
   const cleanPhone = digits.length >= 10 ? digits.slice(-10) : "9999999999";
@@ -165,4 +166,90 @@ export async function createCashfreeRefund(params: {
   }
 
   return response.json();
+}
+
+export interface CashfreeOrderVerification {
+  ok: boolean;
+  orderStatus?: string;
+  orderAmount?: number;
+  paymentId?: string;
+}
+
+/**
+ * Queries Cashfree Orders + Payments API server-to-server using secret keys.
+ * Used as a verified fallback when webhooks cannot reach localhost or are delayed.
+ */
+export async function fetchCashfreeOrderStatus(
+  gatewayOrderId: string
+): Promise<CashfreeOrderVerification> {
+  if (!isCashfreeConfigured() || !gatewayOrderId) {
+    return { ok: false };
+  }
+
+  try {
+    const headers = {
+      "x-api-version": CASHFREE_API_VERSION,
+      "x-client-id": serverEnv.cashfreeAppId,
+      "x-client-secret": serverEnv.cashfreeSecretKey,
+    };
+
+    const orderRes = await fetch(
+      `${getCashfreeBaseUrl()}/orders/${encodeURIComponent(gatewayOrderId)}`,
+      {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+
+    if (!orderRes.ok) {
+      return { ok: false };
+    }
+
+    const orderData = (await orderRes.json()) as {
+      order_status?: string;
+      order_amount?: number;
+    };
+
+    let paymentId: string | undefined;
+    if (orderData.order_status === "PAID") {
+      try {
+        const payRes = await fetch(
+          `${getCashfreeBaseUrl()}/orders/${encodeURIComponent(gatewayOrderId)}/payments`,
+          {
+            method: "GET",
+            headers,
+            signal: AbortSignal.timeout(8000),
+          }
+        );
+        if (payRes.ok) {
+          const payments = (await payRes.json()) as Array<{
+            cf_payment_id?: string | number;
+            payment_status?: string;
+            is_captured?: boolean;
+          }>;
+          if (Array.isArray(payments)) {
+            const successPay =
+              payments.find(
+                (p) => p.payment_status === "SUCCESS" && p.is_captured
+              ) || payments.find((p) => p.payment_status === "SUCCESS");
+            if (successPay?.cf_payment_id) {
+              paymentId = String(successPay.cf_payment_id);
+            }
+          }
+        }
+      } catch {
+        // Payment ID fallback handled below
+      }
+    }
+
+    return {
+      ok: true,
+      orderStatus: orderData.order_status,
+      orderAmount: Number(orderData.order_amount ?? 0),
+      paymentId: paymentId || `cf_${gatewayOrderId}`,
+    };
+  } catch {
+    return { ok: false };
+  }
 }

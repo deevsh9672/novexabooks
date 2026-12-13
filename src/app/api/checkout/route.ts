@@ -3,7 +3,7 @@ import { checkoutSchema } from "@/server/lib/validation";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { createCheckoutOrder } from "@/server/services/order.service";
 import { signPayload } from "@/server/lib/crypto";
-import { serverEnv } from "@/server/lib/env";
+import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
 
 export async function POST(req: Request) {
   try {
@@ -25,10 +25,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await createCheckoutOrder(parsed.data);
+    const { siteUrl, isHttps } = resolveSiteOrigin(req);
+    const result = await createCheckoutOrder({ ...parsed.data, siteUrl });
 
     // Bind a short-lived HttpOnly nonce cookie to this browser session so
-    // /thank-you can auto-open the reader ONLY after the server webhook marks it paid.
+    // /thank-you can auto-open the reader ONLY after server payment verification.
     const pendingToken = signPayload(
       { gatewayOrderId: result.gatewayOrderId },
       serverEnv.appSecret,
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
     res.cookies.set("sovereign_pending_order", pendingToken, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttps,
       path: "/",
       maxAge: 3600,
     });

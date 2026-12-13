@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import crypto from "crypto";
 import {
   createCashfreeOrder,
+  fetchCashfreeOrderStatus,
   getCashfreeBaseUrl,
   isCashfreeConfigured,
   verifyCashfreeWebhookSignature,
@@ -99,5 +100,48 @@ describe("Cashfree PG v3 service & webhook verification", () => {
     expect(payload.order_currency).toBe("INR");
     expect(payload.customer_details.customer_phone).toBe("9876543210");
     expect(payload.order_meta.notify_url).toContain("/api/webhooks/cashfree");
+  });
+
+  it("verifies Cashfree PAID status + captured payment ID server-to-server", async () => {
+    process.env.CASHFREE_APP_ID = "TEST_APP_ID_123";
+    process.env.CASHFREE_SECRET_KEY = "cfsk_ma_test_live_unit";
+    process.env.CASHFREE_ENV = "sandbox";
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          order_id: "SOV-2026-48854",
+          order_status: "PAID",
+          order_amount: 499,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          {
+            cf_payment_id: "1485721473279788032",
+            payment_status: "SUCCESS",
+            is_captured: true,
+          },
+        ],
+      });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const verified = await fetchCashfreeOrderStatus("SOV-2026-48854");
+    expect(verified).toEqual({
+      ok: true,
+      orderStatus: "PAID",
+      orderAmount: 499,
+      paymentId: "1485721473279788032",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://sandbox.cashfree.com/pg/orders/SOV-2026-48854"
+    );
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "https://sandbox.cashfree.com/pg/orders/SOV-2026-48854/payments"
+    );
   });
 });

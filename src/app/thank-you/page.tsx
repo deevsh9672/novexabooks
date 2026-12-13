@@ -19,7 +19,7 @@ function ThankYouInner() {
   const gatewayOrderId = searchParams.get("orderId") || "";
 
   const [status, setStatus] = useState<
-    "loading" | "pending" | "paid" | "failed" | "refunded" | "not_found"
+    "loading" | "pending" | "paid" | "failed" | "refunded" | "not_found" | "timeout"
   >("loading");
   const [info, setInfo] = useState<{
     orderNumber?: string;
@@ -28,7 +28,35 @@ function ThankYouInner() {
     canAutoEnter?: boolean;
   }>({});
   const [claiming, setClaiming] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [showManualCheck, setShowManualCheck] = useState(false);
   const trackedRef = useRef(false);
+
+  async function checkOrderOnce(): Promise<string | null> {
+    if (!gatewayOrderId) return null;
+    const res = await fetch(
+      `/api/orders/status?orderId=${encodeURIComponent(gatewayOrderId)}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) {
+      setStatus("not_found");
+      return "not_found";
+    }
+    const data = await res.json();
+    setInfo({
+      orderNumber: data.orderNumber,
+      amountInr: data.amountInr,
+      productTitle: data.productTitle,
+      canAutoEnter: data.canAutoEnter,
+    });
+    setStatus(data.status);
+
+    if (data.status === "paid" && !trackedRef.current) {
+      trackedRef.current = true;
+      trackPurchaseEvent(data.amountInr || 0, data.orderNumber || "");
+    }
+    return data.status as string;
+  }
 
   useEffect(() => {
     if (!gatewayOrderId) {
@@ -58,22 +86,35 @@ function ThankYouInner() {
           productTitle: data.productTitle,
           canAutoEnter: data.canAutoEnter,
         });
-        setStatus(data.status);
 
         if (data.status === "paid" && !trackedRef.current) {
           trackedRef.current = true;
+          setStatus("paid");
           trackPurchaseEvent(data.amountInr || 0, data.orderNumber || "");
           return;
         }
 
-        if (data.status === "pending" && attempts < 20) {
-          attempts += 1;
-          setTimeout(poll, 2000);
+        if (data.status === "pending") {
+          if (attempts >= 2) {
+            setShowManualCheck(true);
+          }
+          if (attempts < 20) {
+            setStatus("pending");
+            attempts += 1;
+            setTimeout(poll, 2000);
+          } else {
+            setStatus("timeout");
+          }
+          return;
         }
+
+        setStatus(data.status);
       } catch {
         if (!cancelled && attempts < 10) {
           attempts += 1;
           setTimeout(poll, 2500);
+        } else if (!cancelled) {
+          setStatus("timeout");
         }
       }
     }
@@ -83,6 +124,20 @@ function ThankYouInner() {
       cancelled = true;
     };
   }, [gatewayOrderId]);
+
+  async function handleManualVerify() {
+    setRetrying(true);
+    try {
+      const next = await checkOrderOnce();
+      if (next === "pending") {
+        setShowManualCheck(true);
+      }
+    } catch {
+      // Keep current state cleanly
+    } finally {
+      setRetrying(false);
+    }
+  }
 
   async function handleOpenReader() {
     setClaiming(true);
@@ -114,12 +169,58 @@ function ThankYouInner() {
               Confirming Your Payment...
             </h1>
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Waiting for Cashfree&apos;s verified server webhook confirmation.
-              This usually takes 2–5 seconds.
+              Verifying directly with Cashfree&apos;s server. This usually
+              takes 2–5 seconds.
             </p>
             <div className="inline-flex items-center gap-2 text-xs text-gold">
               <Clock className="w-3.5 h-3.5" />
               <span>Order Ref: {info.orderNumber || gatewayOrderId}</span>
+            </div>
+            {showManualCheck && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={handleManualVerify}
+                  disabled={retrying}
+                  className="px-5 py-2.5 rounded-xl border border-gold/40 text-xs font-semibold text-gold hover:bg-gold/10 transition-colors"
+                >
+                  {retrying ? "Checking Cashfree..." : "Verify Payment Status Now"}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+
+        {status === "timeout" && (
+          <>
+            <div className="w-16 h-16 rounded-full bg-gold/15 border border-gold/30 flex items-center justify-center mx-auto">
+              <Clock className="w-8 h-8 text-gold" />
+            </div>
+            <h1 className="font-display text-3xl font-bold">
+              Still Awaiting Confirmation
+            </h1>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              If your payment succeeded, click below to re-check Cashfree or
+              request your book link via email.
+            </p>
+            <p className="text-xs text-gold">
+              Order Ref: {info.orderNumber || gatewayOrderId}
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                onClick={handleManualVerify}
+                disabled={retrying}
+                className="flex-1 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
+              >
+                {retrying ? "Checking..." : "Verify Payment Status"}
+              </button>
+              <Link
+                href="/access"
+                className="flex-1 py-3 rounded-xl border border-zinc-700 text-sm font-semibold"
+              >
+                Access via Email
+              </Link>
             </div>
           </>
         )}

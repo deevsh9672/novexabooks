@@ -103,3 +103,45 @@ export const serverEnv = {
     return Number.isFinite(parsed) && parsed >= 30 ? parsed : 120;
   },
 };
+
+/**
+ * Resolves the canonical public origin for Cashfree URLs and email magic links,
+ * handling reverse-proxied Hostinger/Nginx requests cleanly.
+ */
+export function resolveSiteOrigin(req: Request): {
+  siteUrl: string;
+  isHttps: boolean;
+} {
+  const configured = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
+  const protoHeader = (req.headers.get("x-forwarded-proto") || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const hostHeader = (
+    req.headers.get("x-forwarded-host") ||
+    req.headers.get("host") ||
+    ""
+  )
+    .split(",")[0]
+    .trim();
+
+  const urlObj = new URL(req.url);
+  const proto = protoHeader === "https" || urlObj.protocol === "https:" ? "https" : "http";
+  const isHttps = proto === "https";
+
+  if (configured && !/localhost|127\.0\.0\.1/i.test(configured)) {
+    return {
+      siteUrl: configured,
+      isHttps: isHttps || configured.startsWith("https://"),
+    };
+  }
+
+  if (hostHeader && /^[a-zA-Z0-9.-]+(:\d+)?$/.test(hostHeader)) {
+    return { siteUrl: `${proto}://${hostHeader}`, isHttps };
+  }
+
+  return {
+    siteUrl: configured || urlObj.origin,
+    isHttps,
+  };
+}

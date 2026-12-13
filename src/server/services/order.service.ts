@@ -12,6 +12,7 @@ import { validateCouponForPrice } from "./coupon.service";
 import {
   createCashfreeOrder,
   createCashfreeRefund,
+  fetchCashfreeOrderStatus,
   isCashfreeConfigured,
   verifyCashfreeWebhookSignature,
 } from "./cashfree.service";
@@ -33,6 +34,7 @@ export async function createCheckoutOrder(input: {
   email: string;
   phone: string;
   couponCode?: string;
+  siteUrl?: string;
 }) {
   const conn = await tryConnectDB();
 
@@ -86,6 +88,7 @@ export async function createCheckoutOrder(input: {
       customerEmail: user.email,
       customerPhone: user.phone,
       note: product.title,
+      siteUrl: input.siteUrl,
     });
 
     const order = {
@@ -168,6 +171,7 @@ export async function createCheckoutOrder(input: {
     customerEmail: user.email,
     customerPhone: user.phone,
     note: product.title,
+    siteUrl: input.siteUrl,
   });
 
   const order = await Order.create({
@@ -208,7 +212,11 @@ export async function createCheckoutOrder(input: {
 /**
  * Shared idempotent settlement helper called ONLY after server-side webhook verification.
  */
-async function settleOrderPaid(gatewayOrderId: string, paymentId: string) {
+async function settleOrderPaid(
+  gatewayOrderId: string,
+  paymentId: string,
+  siteUrl?: string
+) {
   const conn = await tryConnectDB();
 
   if (!conn) {
@@ -265,7 +273,8 @@ async function settleOrderPaid(gatewayOrderId: string, paymentId: string) {
     const user = db.users.find((u) => u._id === order.user);
     const product = db.products.find((p) => p._id === order.productId);
     if (user && product) {
-      const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawMagicToken}`;
+      const baseSite = (siteUrl || brandConfig.siteUrl).replace(/\/+$/, "");
+      const accessUrl = `${baseSite}/access/${rawMagicToken}`;
       await sendOrderConfirmationEmail({
         to: user.email,
         customerName: user.name,
@@ -348,7 +357,8 @@ async function settleOrderPaid(gatewayOrderId: string, paymentId: string) {
   ]);
 
   if (user && product) {
-    const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawMagicToken}`;
+    const baseSite = (siteUrl || brandConfig.siteUrl).replace(/\/+$/, "");
+    const accessUrl = `${baseSite}/access/${rawMagicToken}`;
     await sendOrderConfirmationEmail({
       to: user.email,
       customerName: user.name,
@@ -513,6 +523,90 @@ export async function processCashfreeWebhook(
   }
 
   return { ok: true, status: `ignored_${eventType}` };
+}
+
+/**
+ * Verifies a pending Cashfree order directly against Cashfree's server-to-server
+ * Orders API (`GET /pg/orders/{order_id}`) and settles it idempotently if PAID.
+ */
+export async function reconcilePendingCashfreeOrder(
+  orderRef: string,
+  siteUrl?: string
+): Promise<{
+  checked: boolean;
+  status: "pending" | "paid" | "failed" | "refunded" | "not_found";
+}> {
+  if (!orderRef || !isCashfreeConfigured()) {
+    return { checked: false, status: "pending" };
+  }
+
+  const conn = await tryConnectDB();
+  let orderGatewayId = "";
+  let orderAmount = 0;
+  let currentStatus: "pending" | "paid" | "failed" | "refunded" = "pending";
+  let gatewayName: string = "cashfree";
+
+  if (!conn) {
+    const db = readDemoDb();
+    const order = db.orders.find(
+      (o) =>
+        o.gatewayOrderId === orderRef ||
+        o.razorpayOrderId === orderRef ||
+        o.orderNumber === orderRef
+    );
+    if (!order) return { checked: false, status: "not_found" };
+    currentStatus = order.status;
+    gatewayName = order.paymentGateway || "cashfree";
+    orderGatewayId = order.gatewayOrderId || order.orderNumber;
+    orderAmount = order.amount;
+  } else {
+    const order = await Order.findOne({
+      $or: [
+        { gatewayOrderId: orderRef },
+        { razorpayOrderId: orderRef },
+        { orderNumber: orderRef },
+      ],
+    }).lean();
+    if (!order) return { checked: false, status: "not_found" };
+    currentStatus = order.status;
+    gatewayName = order.paymentGateway || "cashfree";
+    orderGatewayId = order.gatewayOrderId || order.orderNumber;
+    orderAmount = order.amount;
+  }
+
+  if (currentStatus !== "pending") {
+    return { checked: false, status: currentStatus };
+  }
+  if (gatewayName !== "cashfree" || !orderGatewayId) {
+    return { checked: false, status: "pending" };
+  }
+
+  const cfStatus = await fetchCashfreeOrderStatus(orderGatewayId);
+  if (!cfStatus.ok) {
+    return { checked: false, status: "pending" };
+  }
+
+  if (
+    cfStatus.orderStatus === "PAID" &&
+    Number(cfStatus.orderAmount ?? 0) >= Number(orderAmount) - 0.01
+  ) {
+    await settleOrderPaid(
+      orderGatewayId,
+      cfStatus.paymentId || `cf_${orderGatewayId}`,
+      siteUrl
+    );
+    return { checked: true, status: "paid" };
+  }
+
+  if (
+    cfStatus.orderStatus === "EXPIRED" ||
+    cfStatus.orderStatus === "TERMINATED"
+  ) {
+    await markOrderFailed(orderGatewayId);
+    return { checked: true, status: "failed" };
+  }
+
+  return { checked: true, status: "pending" };
 }
 
 interface RazorpayWebhookPayload {
