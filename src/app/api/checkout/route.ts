@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     // Bind a short-lived HttpOnly nonce cookie to this browser session so
     // /thank-you can auto-open the reader ONLY after the server webhook marks it paid.
     const pendingToken = signPayload(
-      { razorpayOrderId: result.razorpayOrderId },
+      { gatewayOrderId: result.gatewayOrderId },
       serverEnv.appSecret,
       60 * 60
     );

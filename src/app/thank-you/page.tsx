@@ -16,7 +16,7 @@ import { trackPurchaseEvent } from "@/components/AnalyticsScripts";
 function ThankYouInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const razorpayOrderId = searchParams.get("orderId") || "";
+  const gatewayOrderId = searchParams.get("orderId") || "";
 
   const [status, setStatus] = useState<
     "loading" | "pending" | "paid" | "failed" | "refunded" | "not_found"
@@ -31,7 +31,7 @@ function ThankYouInner() {
   const trackedRef = useRef(false);
 
   useEffect(() => {
-    if (!razorpayOrderId) {
+    if (!gatewayOrderId) {
       setStatus("not_found");
       return;
     }
@@ -42,7 +42,7 @@ function ThankYouInner() {
     async function poll() {
       try {
         const res = await fetch(
-          `/api/orders/status?orderId=${encodeURIComponent(razorpayOrderId)}`,
+          `/api/orders/status?orderId=${encodeURIComponent(gatewayOrderId)}`,
           { cache: "no-store" }
         );
         if (!res.ok) {
@@ -82,7 +82,7 @@ function ThankYouInner() {
     return () => {
       cancelled = true;
     };
-  }, [razorpayOrderId]);
+  }, [gatewayOrderId]);
 
   async function handleOpenReader() {
     setClaiming(true);
@@ -90,7 +90,7 @@ function ThankYouInner() {
       const res = await fetch("/api/orders/claim-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ razorpayOrderId }),
+        body: JSON.stringify({ gatewayOrderId }),
       });
       if (res.ok) {
         router.push("/read");
@@ -114,12 +114,12 @@ function ThankYouInner() {
               Confirming Your Payment...
             </h1>
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Waiting for Razorpay&apos;s verified server webhook confirmation.
+              Waiting for Cashfree&apos;s verified server webhook confirmation.
               This usually takes 2–5 seconds.
             </p>
             <div className="inline-flex items-center gap-2 text-xs text-gold">
               <Clock className="w-3.5 h-3.5" />
-              <span>Order Ref: {info.orderNumber || razorpayOrderId}</span>
+              <span>Order Ref: {info.orderNumber || gatewayOrderId}</span>
             </div>
           </>
         )}

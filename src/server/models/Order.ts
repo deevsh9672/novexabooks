@@ -1,6 +1,7 @@
 import mongoose, { Schema, type Document, type Model, type Types } from "mongoose";
 
 export type OrderStatus = "pending" | "paid" | "failed" | "refunded";
+export type PaymentGateway = "cashfree" | "razorpay";
 
 export interface IOrder extends Document {
   orderNumber: string;
@@ -10,7 +11,10 @@ export interface IOrder extends Document {
   discountAmount: number;
   amount: number;
   currency: string;
-  razorpayOrderId: string;
+  paymentGateway: PaymentGateway;
+  gatewayOrderId: string;
+  paymentSessionId?: string;
+  razorpayOrderId?: string;
   paymentId?: string;
   status: OrderStatus;
   abandonedEmailSentAt?: Date;
@@ -34,7 +38,14 @@ const OrderSchema = new Schema<IOrder>(
     discountAmount: { type: Number, default: 0 },
     amount: { type: Number, required: true, min: 0 },
     currency: { type: String, default: "INR" },
-    razorpayOrderId: { type: String, required: true, unique: true, index: true },
+    paymentGateway: {
+      type: String,
+      enum: ["cashfree", "razorpay"],
+      default: "cashfree",
+    },
+    gatewayOrderId: { type: String, required: true, unique: true, index: true },
+    paymentSessionId: { type: String },
+    razorpayOrderId: { type: String, sparse: true, index: true },
     paymentId: { type: String, index: true },
     status: {
       type: String,

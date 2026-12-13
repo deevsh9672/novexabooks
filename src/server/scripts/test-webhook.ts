@@ -3,59 +3,62 @@ import { loadLocalEnv } from "../lib/load-env";
 loadLocalEnv();
 
 /**
- * Signs and dispatches a genuine Razorpay `payment.captured` webhook locally
- * to test signature verification, idempotency, AccessGrant creation, and email dispatch.
+ * Signs and dispatches a genuine Cashfree `PAYMENT_SUCCESS_WEBHOOK` locally
+ * to test signature verification, idempotency, AccessGrant creation, and Brevo email dispatch.
  *
  * Usage:
- *   npx tsx src/server/scripts/test-webhook.ts <razorpayOrderId> [url]
+ *   npx tsx src/server/scripts/test-webhook.ts <gatewayOrderId> [url]
  */
 async function main() {
-  const razorpayOrderId = process.argv[2];
+  const gatewayOrderId = process.argv[2];
   const endpoint =
-    process.argv[3] || "http://localhost:3000/api/webhooks/razorpay";
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET || "dev-webhook-secret";
+    process.argv[3] || "http://localhost:3000/api/webhooks/cashfree";
+  const secret =
+    process.env.CASHFREE_WEBHOOK_SECRET ||
+    process.env.CASHFREE_SECRET_KEY ||
+    "dev_local_cashfree_webhook_secret";
 
-  if (!razorpayOrderId) {
+  if (!gatewayOrderId) {
     console.error(
-      "Usage: npx tsx src/server/scripts/test-webhook.ts <razorpayOrderId> [endpoint]"
+      "Usage: npx tsx src/server/scripts/test-webhook.ts <gatewayOrderId> [endpoint]"
     );
     process.exit(1);
   }
 
+  const timestamp = String(Date.now());
   const payload = JSON.stringify({
-    entity: "event",
-    account_id: "acc_test",
-    event: "payment.captured",
-    contains: ["payment"],
-    payload: {
+    type: "PAYMENT_SUCCESS_WEBHOOK",
+    event_time: new Date().toISOString(),
+    data: {
+      order: {
+        order_id: gatewayOrderId,
+        order_currency: "INR",
+      },
       payment: {
-        entity: {
-          id: `pay_test_${Date.now()}`,
-          order_id: razorpayOrderId,
-          status: "captured",
-          method: "upi",
-        },
+        cf_payment_id: `cf_test_${Date.now()}`,
+        payment_status: "SUCCESS",
+        payment_group: "upi",
       },
     },
-    created_at: Math.floor(Date.now() / 1000),
   });
 
   const signature = crypto
     .createHmac("sha256", secret)
-    .update(payload, "utf8")
-    .digest("hex");
+    .update(`${timestamp}${payload}`, "utf8")
+    .digest("base64");
 
   const res = await fetch(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-razorpay-signature": signature,
+      "x-webhook-timestamp": timestamp,
+      "x-webhook-signature": signature,
     },
     body: payload,
   });
 
   const json = await res.json();
-  console.log("Webhook Response:", res.status, json);
+  console.log("Cashfree Webhook Response:", res.status, json);
 }
 
 main().catch((err) => {

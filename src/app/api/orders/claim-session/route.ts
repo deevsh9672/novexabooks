@@ -16,21 +16,26 @@ import {
 } from "@/server/services/auth.service";
 
 export async function POST(req: Request) {
-  const { razorpayOrderId } = (await req.json()) as { razorpayOrderId?: string };
-  if (!razorpayOrderId) {
+  const { gatewayOrderId, razorpayOrderId } = (await req.json()) as {
+    gatewayOrderId?: string;
+    razorpayOrderId?: string;
+  };
+  const orderRef = gatewayOrderId || razorpayOrderId || "";
+  if (!orderRef) {
     return NextResponse.json({ error: "Missing orderId" }, { status: 400 });
   }
 
   const cookieStore = await cookies();
   const pendingCookie = cookieStore.get("sovereign_pending_order")?.value;
   const verified = pendingCookie
-    ? verifySignedPayload<{ razorpayOrderId: string }>(
+    ? verifySignedPayload<{ gatewayOrderId?: string; razorpayOrderId?: string }>(
         pendingCookie,
         serverEnv.appSecret
       )
     : null;
 
-  if (!verified || verified.razorpayOrderId !== razorpayOrderId) {
+  const pendingMatchId = verified?.gatewayOrderId || verified?.razorpayOrderId;
+  if (!pendingMatchId || pendingMatchId !== orderRef) {
     return NextResponse.json({ error: "Session mismatch" }, { status: 403 });
   }
 
@@ -43,7 +48,12 @@ export async function POST(req: Request) {
 
   if (!conn) {
     const db = readDemoDb();
-    const order = db.orders.find((o) => o.razorpayOrderId === razorpayOrderId);
+    const order = db.orders.find(
+      (o) =>
+        o.gatewayOrderId === orderRef ||
+        o.razorpayOrderId === orderRef ||
+        o.orderNumber === orderRef
+    );
     if (!order || order.status !== "paid") {
       return NextResponse.json(
         { error: "Order is not verified as paid yet" },
@@ -69,7 +79,13 @@ export async function POST(req: Request) {
     writeDemoDb(db);
     grantId = grant._id;
   } else {
-    const order = await Order.findOne({ razorpayOrderId });
+    const order = await Order.findOne({
+      $or: [
+        { gatewayOrderId: orderRef },
+        { razorpayOrderId: orderRef },
+        { orderNumber: orderRef },
+      ],
+    });
     if (!order || order.status !== "paid") {
       return NextResponse.json(
         { error: "Order is not verified as paid yet" },

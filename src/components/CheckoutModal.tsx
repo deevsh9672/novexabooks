@@ -16,8 +16,11 @@ import { dictionary } from "@/lib/i18n";
 
 declare global {
   interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => {
-      open: () => void;
+    Cashfree?: (options: { mode: "sandbox" | "production" }) => {
+      checkout: (opts: {
+        paymentSessionId: string;
+        redirectTarget?: "_modal" | "_self" | "_blank";
+      }) => Promise<{ error?: { message?: string }; redirect?: boolean; paymentDetails?: unknown }>;
     };
   }
 }
@@ -37,12 +40,12 @@ interface CheckoutFormProps {
   isModal?: boolean;
 }
 
-function loadRazorpayScript(): Promise<boolean> {
+function loadCashfreeScript(): Promise<boolean> {
   return new Promise((resolve) => {
     if (typeof window === "undefined") return resolve(false);
-    if (window.Razorpay) return resolve(true);
+    if (window.Cashfree) return resolve(true);
     const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
     script.async = true;
     script.onload = () => resolve(true);
     script.onerror = () => resolve(false);
@@ -75,7 +78,7 @@ export function CheckoutForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [devOrder, setDevOrder] = useState<{
-    razorpayOrderId: string;
+    gatewayOrderId: string;
     orderNumber: string;
     amountInr: number;
   } | null>(null);
@@ -144,7 +147,7 @@ export function CheckoutForm({
 
       if (data.isMockGateway) {
         setDevOrder({
-          razorpayOrderId: data.razorpayOrderId,
+          gatewayOrderId: data.gatewayOrderId,
           orderNumber: data.orderNumber,
           amountInr: data.amountInr,
         });
@@ -152,42 +155,34 @@ export function CheckoutForm({
         return;
       }
 
-      const loaded = await loadRazorpayScript();
-      if (!loaded || !window.Razorpay) {
-        setError("Failed to load Razorpay payment gateway. Please retry.");
+      const loaded = await loadCashfreeScript();
+      if (!loaded || !window.Cashfree) {
+        setError("Failed to load Cashfree payment gateway. Please retry.");
         setSubmitting(false);
         return;
       }
 
-      const rzp = new window.Razorpay({
-        key: data.keyId,
-        amount: data.amountPaise,
-        currency: data.currency,
-        name: displayTitle,
-        description: `Order #${data.orderNumber}`,
-        order_id: data.razorpayOrderId,
-        prefill: {
-          name: data.customer.name,
-          email: data.customer.email,
-          contact: data.customer.phone,
-        },
-        theme: { color: "#D4AF37" },
-        handler: () => {
-          // Never grant access from client callback alone;
-          // navigate to /thank-you which polls server webhook status.
-          if (onClose) onClose();
-          router.push(
-            `/thank-you?orderId=${encodeURIComponent(data.razorpayOrderId)}`
-          );
-        },
-        modal: {
-          ondismiss: () => {
-            setSubmitting(false);
-          },
-        },
+      const cashfree = window.Cashfree({
+        mode: data.cashfreeEnv === "production" ? "production" : "sandbox",
       });
 
-      rzp.open();
+      const result = await cashfree.checkout({
+        paymentSessionId: data.paymentSessionId,
+        redirectTarget: "_modal",
+      });
+
+      if (result.error) {
+        setError(result.error.message || "Payment was cancelled or failed.");
+        setSubmitting(false);
+        return;
+      }
+
+      // Never grant access from client callback alone;
+      // navigate to /thank-you which polls server webhook status.
+      if (onClose) onClose();
+      router.push(
+        `/thank-you?orderId=${encodeURIComponent(data.gatewayOrderId)}`
+      );
     } catch {
       setError("Connection error. Please try again.");
       setSubmitting(false);
@@ -201,7 +196,7 @@ export function CheckoutForm({
       const res = await fetch("/api/dev/simulate-webhook", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ razorpayOrderId: devOrder.razorpayOrderId }),
+        body: JSON.stringify({ gatewayOrderId: devOrder.gatewayOrderId }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -211,7 +206,7 @@ export function CheckoutForm({
       }
       if (onClose) onClose();
       router.push(
-        `/thank-you?orderId=${encodeURIComponent(devOrder.razorpayOrderId)}`
+        `/thank-you?orderId=${encodeURIComponent(devOrder.gatewayOrderId)}`
       );
     } catch {
       setError("Failed to dispatch test webhook.");
@@ -254,16 +249,16 @@ export function CheckoutForm({
       {devOrder ? (
         <div className="space-y-4 rounded-xl border border-gold/40 bg-gold/10 p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-gold">
-            Local Dev Sandbox Mode (Razorpay Test Keys Not Set)
+            Local Dev Sandbox Mode (Cashfree Keys Not Set)
           </p>
           <p className="text-sm">
             Pending order <strong>#{devOrder.orderNumber}</strong> created for{" "}
             <strong>₹{devOrder.amountInr.toLocaleString("en-IN")}</strong>.
           </p>
           <p className="text-xs text-zinc-400">
-            Click below to dispatch a signed HMAC-SHA256{" "}
-            <code>payment.captured</code> webhook to{" "}
-            <code>/api/webhooks/razorpay</code> and test the real verification
+            Click below to dispatch a signed Base64 HMAC-SHA256{" "}
+            <code>PAYMENT_SUCCESS_WEBHOOK</code> to{" "}
+            <code>/api/webhooks/cashfree</code> and test the full verification
             flow.
           </p>
           <button
@@ -272,7 +267,9 @@ export function CheckoutForm({
             onClick={triggerDevWebhook}
             className="w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm hover:brightness-105 disabled:opacity-60"
           >
-            {submitting ? "Verifying Webhook..." : "Simulate Signed Razorpay Payment"}
+            {submitting
+              ? "Verifying Cashfree Webhook..."
+              : "Simulate Signed Cashfree Payment"}
           </button>
         </div>
       ) : (

@@ -10,10 +10,12 @@ import {
 import { AccessGrant, Coupon, Order, Product, User } from "../models";
 import { validateCouponForPrice } from "./coupon.service";
 import {
-  createRazorpayOrder,
-  getRazorpayClient,
-  isRazorpayConfigured,
-} from "./razorpay.service";
+  createCashfreeOrder,
+  createCashfreeRefund,
+  isCashfreeConfigured,
+  verifyCashfreeWebhookSignature,
+} from "./cashfree.service";
+import { getRazorpayClient, isRazorpayConfigured } from "./razorpay.service";
 import {
   sendOrderConfirmationEmail,
   sendRefundNoticeEmail,
@@ -76,14 +78,14 @@ export async function createCheckoutOrder(input: {
     }
 
     const orderNumber = generateOrderNumber();
-    const rpOrder = await createRazorpayOrder({
+    const cfOrder = await createCashfreeOrder({
+      orderNumber,
       amountInr: finalAmount,
-      receipt: orderNumber,
-      notes: {
-        orderNumber,
-        productId: product._id,
-        customerEmail: user.email,
-      },
+      customerId: user._id,
+      customerName: user.name,
+      customerEmail: user.email,
+      customerPhone: user.phone,
+      note: product.title,
     });
 
     const order = {
@@ -95,7 +97,10 @@ export async function createCheckoutOrder(input: {
       discountAmount,
       amount: finalAmount,
       currency: "INR",
-      razorpayOrderId: rpOrder.id,
+      paymentGateway: "cashfree" as const,
+      gatewayOrderId: cfOrder.gatewayOrderId,
+      paymentSessionId: cfOrder.paymentSessionId,
+      razorpayOrderId: cfOrder.gatewayOrderId,
       status: "pending" as const,
       createdAt: new Date().toISOString(),
     };
@@ -105,13 +110,14 @@ export async function createCheckoutOrder(input: {
     return {
       orderId: order._id,
       orderNumber: order.orderNumber,
-      razorpayOrderId: order.razorpayOrderId,
+      gateway: "cashfree" as const,
+      gatewayOrderId: cfOrder.gatewayOrderId,
+      paymentSessionId: cfOrder.paymentSessionId,
+      cashfreeEnv: cfOrder.env,
       amountInr: order.amount,
-      amountPaise: rpOrder.amountPaise,
       discountAmount,
       currency: "INR",
-      keyId: serverEnv.razorpayKeyId,
-      isMockGateway: rpOrder.isMock,
+      isMockGateway: cfOrder.isMock,
       productTitle: product.title,
       customer: {
         name: user.name,
@@ -154,14 +160,14 @@ export async function createCheckoutOrder(input: {
 
   const orderNumber = generateOrderNumber();
 
-  const rpOrder = await createRazorpayOrder({
+  const cfOrder = await createCashfreeOrder({
+    orderNumber,
     amountInr: finalAmount,
-    receipt: orderNumber,
-    notes: {
-      orderNumber,
-      productId: String(product._id),
-      customerEmail: user.email,
-    },
+    customerId: String(user._id),
+    customerName: user.name,
+    customerEmail: user.email,
+    customerPhone: user.phone,
+    note: product.title,
   });
 
   const order = await Order.create({
@@ -172,20 +178,24 @@ export async function createCheckoutOrder(input: {
     discountAmount,
     amount: finalAmount,
     currency: "INR",
-    razorpayOrderId: rpOrder.id,
+    paymentGateway: "cashfree",
+    gatewayOrderId: cfOrder.gatewayOrderId,
+    paymentSessionId: cfOrder.paymentSessionId,
+    razorpayOrderId: cfOrder.gatewayOrderId,
     status: "pending",
   });
 
   return {
     orderId: String(order._id),
     orderNumber: order.orderNumber,
-    razorpayOrderId: order.razorpayOrderId,
+    gateway: "cashfree" as const,
+    gatewayOrderId: cfOrder.gatewayOrderId,
+    paymentSessionId: cfOrder.paymentSessionId,
+    cashfreeEnv: cfOrder.env,
     amountInr: order.amount,
-    amountPaise: rpOrder.amountPaise,
     discountAmount,
     currency: "INR",
-    keyId: serverEnv.razorpayKeyId,
-    isMockGateway: rpOrder.isMock,
+    isMockGateway: cfOrder.isMock,
     productTitle: product.title,
     customer: {
       name: user.name,
@@ -195,28 +205,324 @@ export async function createCheckoutOrder(input: {
   };
 }
 
+/**
+ * Shared idempotent settlement helper called ONLY after server-side webhook verification.
+ */
+async function settleOrderPaid(gatewayOrderId: string, paymentId: string) {
+  const conn = await tryConnectDB();
+
+  if (!conn) {
+    const db = readDemoDb();
+    const order = db.orders.find(
+      (o) =>
+        o.gatewayOrderId === gatewayOrderId ||
+        o.razorpayOrderId === gatewayOrderId ||
+        o.orderNumber === gatewayOrderId
+    );
+    if (!order) return { ok: true, status: "order_not_found_or_refunded" };
+    if (order.status === "paid") {
+      return {
+        ok: true,
+        status: "already_paid_idempotent",
+        orderNumber: order.orderNumber,
+      };
+    }
+    if (order.status !== "pending" && order.status !== "failed") {
+      return { ok: true, status: "order_not_found_or_refunded" };
+    }
+
+    order.status = "paid";
+    order.paymentId = paymentId;
+    order.paidAt = new Date().toISOString();
+
+    if (order.couponCode) {
+      const coupon = db.coupons.find((c) => c.code === order.couponCode);
+      if (coupon) coupon.usedCount += 1;
+    }
+
+    const rawMagicToken = generateOpaqueToken(32);
+    const tokenHash = sha256(rawMagicToken);
+    const existingGrant = db.accessGrants.find((g) => g.orderId === order._id);
+    if (!existingGrant) {
+      db.accessGrants.push({
+        _id: newDemoId(),
+        userId: order.user,
+        productId: order.productId,
+        orderId: order._id,
+        tokenHash,
+        activeSessions: [],
+        maxDevices: serverEnv.maxDevicesPerOrder,
+        lastPage: 1,
+        revoked: false,
+        createdAt: new Date().toISOString(),
+      });
+    } else {
+      existingGrant.tokenHash = tokenHash;
+      existingGrant.revoked = false;
+    }
+    writeDemoDb(db);
+
+    const user = db.users.find((u) => u._id === order.user);
+    const product = db.products.find((p) => p._id === order.productId);
+    if (user && product) {
+      const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawMagicToken}`;
+      await sendOrderConfirmationEmail({
+        to: user.email,
+        customerName: user.name,
+        productTitle: product.title,
+        orderNumber: order.orderNumber,
+        amountInr: order.amount,
+        accessUrl,
+      }).catch((err) => console.error("Confirmation email failed:", err));
+    }
+
+    return {
+      ok: true,
+      status: "paid_and_granted",
+      orderNumber: order.orderNumber,
+    };
+  }
+
+  const updatedOrder = await Order.findOneAndUpdate(
+    {
+      $or: [{ gatewayOrderId }, { razorpayOrderId: gatewayOrderId }],
+      status: { $in: ["pending", "failed"] },
+    },
+    {
+      $set: {
+        status: "paid",
+        paymentId,
+        paidAt: new Date(),
+      },
+    },
+    { new: true }
+  );
+
+  if (!updatedOrder) {
+    const existing = await Order.findOne({
+      $or: [{ gatewayOrderId }, { razorpayOrderId: gatewayOrderId }],
+    });
+    if (existing?.status === "paid") {
+      return {
+        ok: true,
+        status: "already_paid_idempotent",
+        orderNumber: existing.orderNumber,
+      };
+    }
+    return { ok: true, status: "order_not_found_or_refunded" };
+  }
+
+  if (updatedOrder.couponCode) {
+    await Coupon.updateOne(
+      { code: updatedOrder.couponCode },
+      { $inc: { usedCount: 1 } }
+    );
+  }
+
+  const rawMagicToken = generateOpaqueToken(32);
+  const tokenHash = sha256(rawMagicToken);
+
+  const existingGrant = await AccessGrant.findOne({
+    orderId: updatedOrder._id,
+  });
+
+  if (!existingGrant) {
+    await AccessGrant.create({
+      userId: updatedOrder.user,
+      productId: updatedOrder.productId,
+      orderId: updatedOrder._id,
+      tokenHash,
+      maxDevices: serverEnv.maxDevicesPerOrder,
+      lastPage: 1,
+      revoked: false,
+    });
+  } else {
+    existingGrant.tokenHash = tokenHash;
+    existingGrant.revoked = false;
+    await existingGrant.save();
+  }
+
+  const [user, product] = await Promise.all([
+    User.findById(updatedOrder.user),
+    Product.findById(updatedOrder.productId),
+  ]);
+
+  if (user && product) {
+    const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawMagicToken}`;
+    await sendOrderConfirmationEmail({
+      to: user.email,
+      customerName: user.name,
+      productTitle: product.title,
+      orderNumber: updatedOrder.orderNumber,
+      amountInr: updatedOrder.amount,
+      accessUrl,
+    }).catch((err) => console.error("Confirmation email failed:", err));
+  }
+
+  return {
+    ok: true,
+    status: "paid_and_granted",
+    orderNumber: updatedOrder.orderNumber,
+  };
+}
+
+async function markOrderFailed(gatewayOrderId: string) {
+  const conn = await tryConnectDB();
+  if (!conn) {
+    const db = readDemoDb();
+    const order = db.orders.find(
+      (o) =>
+        (o.gatewayOrderId === gatewayOrderId ||
+          o.razorpayOrderId === gatewayOrderId) &&
+        o.status === "pending"
+    );
+    if (order) {
+      order.status = "failed";
+      writeDemoDb(db);
+    }
+    return { ok: true, status: "marked_failed" };
+  }
+
+  await Order.updateOne(
+    {
+      $or: [{ gatewayOrderId }, { razorpayOrderId: gatewayOrderId }],
+      status: "pending",
+    },
+    { $set: { status: "failed" } }
+  );
+  return { ok: true, status: "marked_failed" };
+}
+
+async function markOrderRefundedByGateway(gatewayOrderId: string) {
+  const conn = await tryConnectDB();
+  if (!conn) {
+    const db = readDemoDb();
+    const order = db.orders.find(
+      (o) =>
+        (o.gatewayOrderId === gatewayOrderId ||
+          o.razorpayOrderId === gatewayOrderId ||
+          o.paymentId === gatewayOrderId) &&
+        o.status === "paid"
+    );
+    if (order) {
+      order.status = "refunded";
+      order.refundedAt = new Date().toISOString();
+      const grant = db.accessGrants.find((g) => g.orderId === order._id);
+      if (grant) {
+        grant.revoked = true;
+        grant.activeSessions = [];
+      }
+      writeDemoDb(db);
+    }
+    return { ok: true, status: "refund_processed" };
+  }
+
+  const order = await Order.findOneAndUpdate(
+    {
+      $or: [
+        { gatewayOrderId },
+        { razorpayOrderId: gatewayOrderId },
+        { paymentId: gatewayOrderId },
+      ],
+      status: "paid",
+    },
+    { $set: { status: "refunded", refundedAt: new Date() } },
+    { new: true }
+  );
+  if (order) {
+    await revokeAccessForOrder(String(order._id));
+  }
+  return { ok: true, status: "refund_processed" };
+}
+
+interface CashfreeWebhookPayload {
+  type?: string;
+  data?: {
+    order?: {
+      order_id?: string;
+      order_amount?: number;
+    };
+    payment?: {
+      cf_payment_id?: string | number;
+      payment_status?: string;
+    };
+    refund?: {
+      cf_refund_id?: string | number;
+      refund_status?: string;
+      order_id?: string;
+    };
+  };
+}
+
+/**
+ * Processes Cashfree PG v3 webhooks idempotently.
+ * ONLY source of truth for marking Cashfree orders as "paid".
+ */
+export async function processCashfreeWebhook(
+  rawBody: string,
+  timestamp: string,
+  signature: string
+): Promise<{ ok: boolean; status: string; orderNumber?: string }> {
+  if (!verifyCashfreeWebhookSignature(rawBody, timestamp, signature)) {
+    throw new Error("INVALID_WEBHOOK_SIGNATURE");
+  }
+
+  let body: CashfreeWebhookPayload;
+  try {
+    body = JSON.parse(rawBody) as CashfreeWebhookPayload;
+  } catch {
+    throw new Error("INVALID_WEBHOOK_JSON");
+  }
+
+  const eventType = body.type || "";
+  const gatewayOrderId =
+    body.data?.order?.order_id || body.data?.refund?.order_id || "";
+  const paymentId = body.data?.payment?.cf_payment_id
+    ? String(body.data.payment.cf_payment_id)
+    : `cf_pay_${Date.now()}`;
+
+  if (
+    eventType === "PAYMENT_SUCCESS_WEBHOOK" &&
+    (!body.data?.payment?.payment_status ||
+      body.data.payment.payment_status === "SUCCESS")
+  ) {
+    if (!gatewayOrderId) {
+      return { ok: true, status: "ignored_missing_order_id" };
+    }
+    return settleOrderPaid(gatewayOrderId, paymentId);
+  }
+
+  if (
+    eventType === "PAYMENT_FAILED_WEBHOOK" ||
+    eventType === "PAYMENT_USER_DROPPED_WEBHOOK"
+  ) {
+    if (gatewayOrderId) {
+      return markOrderFailed(gatewayOrderId);
+    }
+    return { ok: true, status: "marked_failed" };
+  }
+
+  if (
+    eventType === "REFUND_STATUS_WEBHOOK" &&
+    body.data?.refund?.refund_status === "SUCCESS"
+  ) {
+    if (gatewayOrderId) {
+      return markOrderRefundedByGateway(gatewayOrderId);
+    }
+    return { ok: true, status: "refund_processed" };
+  }
+
+  return { ok: true, status: `ignored_${eventType}` };
+}
+
 interface RazorpayWebhookPayload {
   event: string;
   payload?: {
     payment?: {
-      entity?: {
-        id?: string;
-        order_id?: string;
-        amount?: number;
-        status?: string;
-      };
+      entity?: { id?: string; order_id?: string };
     };
-    order?: {
-      entity?: {
-        id?: string;
-      };
-    };
-    refund?: {
-      entity?: {
-        id?: string;
-        payment_id?: string;
-      };
-    };
+    order?: { entity?: { id?: string } };
+    refund?: { entity?: { payment_id?: string } };
   };
 }
 
@@ -235,230 +541,27 @@ export async function processRazorpayWebhook(
     throw new Error("INVALID_WEBHOOK_JSON");
   }
 
-  const conn = await tryConnectDB();
   const event = body.event;
   const paymentEntity = body.payload?.payment?.entity;
   const orderEntity = body.payload?.order?.entity;
   const refundEntity = body.payload?.refund?.entity;
 
-  if (!conn) {
-    const db = readDemoDb();
-    if (event === "payment.captured" || event === "order.paid") {
-      const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id;
-      const paymentId = paymentEntity?.id || `pay_webhook_${Date.now()}`;
-      if (!razorpayOrderId) {
-        return { ok: true, status: "ignored_missing_order_id" };
-      }
-      const order = db.orders.find((o) => o.razorpayOrderId === razorpayOrderId);
-      if (!order) {
-        return { ok: true, status: "order_not_found_or_refunded" };
-      }
-      if (order.status === "paid") {
-        return {
-          ok: true,
-          status: "already_paid_idempotent",
-          orderNumber: order.orderNumber,
-        };
-      }
-      if (order.status !== "pending" && order.status !== "failed") {
-        return { ok: true, status: "order_not_found_or_refunded" };
-      }
-
-      order.status = "paid";
-      order.paymentId = paymentId;
-      order.paidAt = new Date().toISOString();
-
-      if (order.couponCode) {
-        const coupon = db.coupons.find((c) => c.code === order.couponCode);
-        if (coupon) coupon.usedCount += 1;
-      }
-
-      const rawMagicToken = generateOpaqueToken(32);
-      const tokenHash = sha256(rawMagicToken);
-      const existingGrant = db.accessGrants.find((g) => g.orderId === order._id);
-      if (!existingGrant) {
-        db.accessGrants.push({
-          _id: newDemoId(),
-          userId: order.user,
-          productId: order.productId,
-          orderId: order._id,
-          tokenHash,
-          activeSessions: [],
-          maxDevices: serverEnv.maxDevicesPerOrder,
-          lastPage: 1,
-          revoked: false,
-          createdAt: new Date().toISOString(),
-        });
-      } else {
-        existingGrant.tokenHash = tokenHash;
-        existingGrant.revoked = false;
-      }
-
-      writeDemoDb(db);
-
-      const user = db.users.find((u) => u._id === order.user);
-      const product = db.products.find((p) => p._id === order.productId);
-      if (user && product) {
-        const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawMagicToken}`;
-        await sendOrderConfirmationEmail({
-          to: user.email,
-          customerName: user.name,
-          productTitle: product.title,
-          orderNumber: order.orderNumber,
-          amountInr: order.amount,
-          accessUrl,
-        }).catch((err) => console.error("Confirmation email failed:", err));
-      }
-
-      return {
-        ok: true,
-        status: "paid_and_granted",
-        orderNumber: order.orderNumber,
-      };
-    }
-
-    if (event === "payment.failed") {
-      const razorpayOrderId = paymentEntity?.order_id;
-      const order = db.orders.find(
-        (o) => o.razorpayOrderId === razorpayOrderId && o.status === "pending"
-      );
-      if (order) {
-        order.status = "failed";
-        writeDemoDb(db);
-      }
-      return { ok: true, status: "marked_failed" };
-    }
-
-    if (event === "refund.created" || event === "refund.processed") {
-      const paymentId = refundEntity?.payment_id || paymentEntity?.id;
-      const order = db.orders.find(
-        (o) => o.paymentId === paymentId && o.status === "paid"
-      );
-      if (order) {
-        order.status = "refunded";
-        order.refundedAt = new Date().toISOString();
-        const grant = db.accessGrants.find((g) => g.orderId === order._id);
-        if (grant) {
-          grant.revoked = true;
-          grant.activeSessions = [];
-        }
-        writeDemoDb(db);
-      }
-      return { ok: true, status: "refund_processed" };
-    }
-
-    return { ok: true, status: `ignored_${event}` };
-  }
-
   if (event === "payment.captured" || event === "order.paid") {
-    const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id;
+    const gatewayOrderId = paymentEntity?.order_id || orderEntity?.id;
     const paymentId = paymentEntity?.id || `pay_webhook_${Date.now()}`;
-
-    if (!razorpayOrderId) {
-      return { ok: true, status: "ignored_missing_order_id" };
-    }
-
-    const updatedOrder = await Order.findOneAndUpdate(
-      { razorpayOrderId, status: { $in: ["pending", "failed"] } },
-      {
-        $set: {
-          status: "paid",
-          paymentId,
-          paidAt: new Date(),
-        },
-      },
-      { new: true }
-    );
-
-    if (!updatedOrder) {
-      const existing = await Order.findOne({ razorpayOrderId });
-      if (existing?.status === "paid") {
-        return {
-          ok: true,
-          status: "already_paid_idempotent",
-          orderNumber: existing.orderNumber,
-        };
-      }
-      return { ok: true, status: "order_not_found_or_refunded" };
-    }
-
-    if (updatedOrder.couponCode) {
-      await Coupon.updateOne(
-        { code: updatedOrder.couponCode },
-        { $inc: { usedCount: 1 } }
-      );
-    }
-
-    const rawMagicToken = generateOpaqueToken(32);
-    const tokenHash = sha256(rawMagicToken);
-
-    const existingGrant = await AccessGrant.findOne({
-      orderId: updatedOrder._id,
-    });
-
-    if (!existingGrant) {
-      await AccessGrant.create({
-        userId: updatedOrder.user,
-        productId: updatedOrder.productId,
-        orderId: updatedOrder._id,
-        tokenHash,
-        maxDevices: serverEnv.maxDevicesPerOrder,
-        lastPage: 1,
-        revoked: false,
-      });
-    } else {
-      existingGrant.tokenHash = tokenHash;
-      existingGrant.revoked = false;
-      await existingGrant.save();
-    }
-
-    const [user, product] = await Promise.all([
-      User.findById(updatedOrder.user),
-      Product.findById(updatedOrder.productId),
-    ]);
-
-    if (user && product) {
-      const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawMagicToken}`;
-      await sendOrderConfirmationEmail({
-        to: user.email,
-        customerName: user.name,
-        productTitle: product.title,
-        orderNumber: updatedOrder.orderNumber,
-        amountInr: updatedOrder.amount,
-        accessUrl,
-      }).catch((err) => console.error("Confirmation email failed:", err));
-    }
-
-    return {
-      ok: true,
-      status: "paid_and_granted",
-      orderNumber: updatedOrder.orderNumber,
-    };
+    if (!gatewayOrderId) return { ok: true, status: "ignored_missing_order_id" };
+    return settleOrderPaid(gatewayOrderId, paymentId);
   }
 
   if (event === "payment.failed") {
-    const razorpayOrderId = paymentEntity?.order_id;
-    if (razorpayOrderId) {
-      await Order.updateOne(
-        { razorpayOrderId, status: "pending" },
-        { $set: { status: "failed" } }
-      );
-    }
+    const gatewayOrderId = paymentEntity?.order_id;
+    if (gatewayOrderId) return markOrderFailed(gatewayOrderId);
     return { ok: true, status: "marked_failed" };
   }
 
   if (event === "refund.created" || event === "refund.processed") {
     const paymentId = refundEntity?.payment_id || paymentEntity?.id;
-    if (paymentId) {
-      const order = await Order.findOneAndUpdate(
-        { paymentId, status: "paid" },
-        { $set: { status: "refunded", refundedAt: new Date() } },
-        { new: true }
-      );
-      if (order) {
-        await revokeAccessForOrder(String(order._id));
-      }
-    }
+    if (paymentId) return markOrderRefundedByGateway(paymentId);
     return { ok: true, status: "refund_processed" };
   }
 
@@ -506,7 +609,17 @@ export async function markOrderRefundedByAdmin(orderId: string) {
   if (!order) throw new Error("ORDER_NOT_FOUND");
   if (order.status === "refunded") return order;
 
-  if (
+  if (order.paymentGateway === "cashfree" && isCashfreeConfigured()) {
+    try {
+      await createCashfreeRefund({
+        gatewayOrderId: order.gatewayOrderId,
+        refundAmountInr: order.amount,
+        refundId: `ref_${order.orderNumber}_${Date.now()}`,
+      });
+    } catch (err) {
+      console.error("Cashfree refund API warning:", err);
+    }
+  } else if (
     order.paymentId &&
     isRazorpayConfigured() &&
     !order.paymentId.startsWith("pay_mock")

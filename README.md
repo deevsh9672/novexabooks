@@ -34,18 +34,18 @@ Open `http://localhost:3000` (landing), `http://localhost:3000/admin` (admin con
 
 ---
 
-## 2. Razorpay + Webhook Setup
+## 2. Cashfree Payments + Webhook Setup
 
-1. Create a Razorpay account and enable **UPI, Cards, NetBanking, Wallets**.
-2. Set `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `RAZORPAY_KEY_ID`, and `RAZORPAY_KEY_SECRET` in `.env`.
-3. In **Razorpay Dashboard → Webhooks**, add:
-   - **Webhook URL:** `https://yourdomain.com/api/webhooks/razorpay`
-   - **Active Events:** `payment.captured`, `order.paid`, `payment.failed`, `refund.created`, `refund.processed`
-   - **Secret:** Copy into `RAZORPAY_WEBHOOK_SECRET`.
-4. **Never trust client callbacks alone:** `/api/webhooks/razorpay` validates `x-razorpay-signature` via HMAC-SHA256, transitions the order idempotently to `paid`, creates an `AccessGrant` with a SHA-256 hashed magic token, and sends the confirmation email.
+1. Create a Cashfree Payments account and enable **UPI, Cards, NetBanking, Wallets**.
+2. Set `NEXT_PUBLIC_CASHFREE_ENV`, `CASHFREE_ENV` (`sandbox` or `production`), `CASHFREE_APP_ID`, and `CASHFREE_SECRET_KEY` in `.env`.
+3. In **Cashfree Merchant Dashboard → Developers → Webhooks**, add:
+   - **Webhook URL:** `https://yourdomain.com/api/webhooks/cashfree`
+   - **Active Events:** `PAYMENT_SUCCESS_WEBHOOK`, `PAYMENT_FAILED_WEBHOOK`, `PAYMENT_USER_DROPPED_WEBHOOK`, `REFUND_STATUS_WEBHOOK`
+   - **Secret:** Uses `CASHFREE_WEBHOOK_SECRET` (or `CASHFREE_SECRET_KEY`).
+4. **Never trust client callbacks alone:** `/api/webhooks/cashfree` validates `x-webhook-signature` (`Base64(HMAC-SHA256(secret, timestamp + rawBody))`), transitions the order idempotently to `paid`, creates an `AccessGrant` with a SHA-256 hashed magic token, and sends the confirmation email via Brevo.
 5. **Local testing without ngrok:**
-   - When Razorpay keys are left as placeholder, the checkout modal provides a local sandbox trigger that calls `POST /api/dev/simulate-webhook` (which signs a genuine `payment.captured` payload with `x-razorpay-signature` and executes `processRazorpayWebhook`).
-   - Or run: `npm run test:webhook <razorpayOrderId>`
+   - When Cashfree keys are left as placeholder, the checkout modal provides a local sandbox trigger that calls `POST /api/dev/simulate-webhook` (which signs a genuine `PAYMENT_SUCCESS_WEBHOOK` payload with `x-webhook-signature` + `x-webhook-timestamp` and executes `processCashfreeWebhook`).
+   - Or run: `npm run test:webhook <gatewayOrderId>`
 
 ---
 

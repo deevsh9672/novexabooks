@@ -38,6 +38,21 @@ export const serverEnv = {
   get adminPasswordSha256() {
     return process.env.ADMIN_PASSWORD_SHA256 || "";
   },
+  get cashfreeEnv(): "sandbox" | "production" {
+    return process.env.CASHFREE_ENV === "production" ||
+      process.env.NEXT_PUBLIC_CASHFREE_ENV === "production"
+      ? "production"
+      : "sandbox";
+  },
+  get cashfreeAppId() {
+    return process.env.CASHFREE_APP_ID || "";
+  },
+  get cashfreeSecretKey() {
+    return process.env.CASHFREE_SECRET_KEY || "";
+  },
+  get cashfreeWebhookSecret() {
+    return process.env.CASHFREE_WEBHOOK_SECRET || process.env.CASHFREE_SECRET_KEY || "";
+  },
   get razorpayKeyId() {
     return process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
   },

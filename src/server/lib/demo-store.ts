@@ -47,6 +47,9 @@ export interface DemoOrder {
   discountAmount: number;
   amount: number;
   currency: string;
+  paymentGateway?: "cashfree" | "razorpay";
+  gatewayOrderId?: string;
+  paymentSessionId?: string;
   razorpayOrderId: string;
   paymentId?: string;
   status: "pending" | "paid" | "failed" | "refunded";

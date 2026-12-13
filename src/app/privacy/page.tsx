@@ -12,8 +12,8 @@ export default function PrivacyPage() {
         address, and phone number.
       </p>
       <p>
-        Payments are processed securely by Razorpay. We never store raw card,
-        UPI PIN, or bank credentials on our servers.
+        Payments are processed securely by Cashfree Payments. We never store raw
+        card, UPI PIN, or bank credentials on our servers.
       </p>
       <p>
         Reader sessions store minimal anonymized device metadata solely to

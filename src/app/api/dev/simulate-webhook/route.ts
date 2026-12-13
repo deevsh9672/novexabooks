@@ -2,59 +2,68 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { serverEnv } from "@/server/lib/env";
 import { isDemoFallbackEnabled } from "@/server/lib/demo-store";
-import { isRazorpayConfigured } from "@/server/services/razorpay.service";
-import { processRazorpayWebhook } from "@/server/services/order.service";
+import { isCashfreeConfigured } from "@/server/services/cashfree.service";
+import { processCashfreeWebhook } from "@/server/services/order.service";
 
 /**
- * Local development / demo helper ONLY: signs a Razorpay `payment.captured` payload
- * with the configured RAZORPAY_WEBHOOK_SECRET and invokes the exact same
- * signature-verified `processRazorpayWebhook` path. Disabled unless non-prod or ALLOW_DEMO_FALLBACK=true.
+ * Local development / demo helper ONLY: signs a Cashfree `PAYMENT_SUCCESS_WEBHOOK`
+ * payload (`Base64(HMAC-SHA256(secret, timestamp + rawBody))`) and invokes the exact
+ * same signature-verified `processCashfreeWebhook` path.
  */
 export async function POST(req: Request) {
   const allowDevOrDemo =
     process.env.NODE_ENV !== "production" || isDemoFallbackEnabled();
-  if (!allowDevOrDemo || isRazorpayConfigured()) {
+  if (!allowDevOrDemo || isCashfreeConfigured()) {
     return NextResponse.json({ error: "Not available" }, { status: 404 });
   }
 
-  const { razorpayOrderId } = (await req.json()) as { razorpayOrderId?: string };
-  if (!razorpayOrderId) {
+  const body = (await req.json()) as {
+    gatewayOrderId?: string;
+    razorpayOrderId?: string;
+  };
+  const orderId = body.gatewayOrderId || body.razorpayOrderId;
+  if (!orderId) {
     return NextResponse.json(
-      { error: "razorpayOrderId required" },
+      { error: "gatewayOrderId required" },
       { status: 400 }
     );
   }
 
   const secret =
-    serverEnv.razorpayWebhookSecret &&
-    !serverEnv.razorpayWebhookSecret.includes("xxxx")
-      ? serverEnv.razorpayWebhookSecret
-      : "dev_local_webhook_secret";
+    serverEnv.cashfreeWebhookSecret &&
+    !serverEnv.cashfreeWebhookSecret.includes("xxxx")
+      ? serverEnv.cashfreeWebhookSecret
+      : "dev_local_cashfree_webhook_secret";
 
-  // Ensure local env uses matching secret during dev simulation
-  if (!process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_WEBHOOK_SECRET.includes("xxxx")) {
-    process.env.RAZORPAY_WEBHOOK_SECRET = secret;
+  if (
+    !process.env.CASHFREE_WEBHOOK_SECRET ||
+    process.env.CASHFREE_WEBHOOK_SECRET.includes("xxxx")
+  ) {
+    process.env.CASHFREE_WEBHOOK_SECRET = secret;
   }
 
+  const timestamp = String(Date.now());
   const payload = JSON.stringify({
-    entity: "event",
-    event: "payment.captured",
-    payload: {
+    type: "PAYMENT_SUCCESS_WEBHOOK",
+    event_time: new Date().toISOString(),
+    data: {
+      order: {
+        order_id: orderId,
+        order_currency: "INR",
+      },
       payment: {
-        entity: {
-          id: `pay_mock_${Date.now()}`,
-          order_id: razorpayOrderId,
-          status: "captured",
-        },
+        cf_payment_id: `cf_mock_${Date.now()}`,
+        payment_status: "SUCCESS",
+        payment_group: "upi",
       },
     },
   });
 
   const signature = crypto
     .createHmac("sha256", secret)
-    .update(payload, "utf8")
-    .digest("hex");
+    .update(`${timestamp}${payload}`, "utf8")
+    .digest("base64");
 
-  const result = await processRazorpayWebhook(payload, signature);
+  const result = await processCashfreeWebhook(payload, timestamp, signature);
   return NextResponse.json(result);
 }
