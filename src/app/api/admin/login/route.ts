@@ -1,0 +1,46 @@
+import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
+import { adminLoginSchema } from "@/server/lib/validation";
+import {
+  ADMIN_COOKIE_NAME,
+  createAdminSessionToken,
+  verifyAdminCredentials,
+} from "@/server/services/auth.service";
+
+export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`admin-login:${ip}`, 8, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many login attempts. Try again later." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
+  const body = await req.json();
+  const parsed = adminLoginSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid credentials format" },
+      { status: 400 }
+    );
+  }
+
+  if (!verifyAdminCredentials(parsed.data.email, parsed.data.password)) {
+    return NextResponse.json(
+      { error: "Invalid email or password" },
+      { status: 401 }
+    );
+  }
+
+  const token = createAdminSessionToken(parsed.data.email);
+  const res = NextResponse.json({ ok: true });
+  res.cookies.set(ADMIN_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 12,
+  });
+  return res;
+}

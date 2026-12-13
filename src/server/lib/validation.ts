@@ -1,0 +1,148 @@
+import { z } from "zod";
+
+export const checkoutSchema = z.object({
+  productId: z.string().min(1, "Product is required"),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Please enter your full name")
+    .max(100, "Name is too long"),
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address")
+    .max(160)
+    .transform((v) => v.toLowerCase()),
+  phone: z
+    .string()
+    .trim()
+    .regex(
+      /^(\+?\d{1,3}[\s-]?)?[6-9]\d{9}$|^\+?\d{10,15}$/,
+      "Please enter a valid 10-digit Indian mobile number"
+    ),
+  couponCode: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .transform((v) => (v ? v.toUpperCase() : undefined)),
+});
+
+export const validateCouponSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2, "Enter a coupon code")
+    .max(40)
+    .transform((v) => v.toUpperCase()),
+  productId: z.string().min(1),
+});
+
+export const resendAccessSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address")
+    .transform((v) => v.toLowerCase()),
+});
+
+export const subscriberSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address")
+    .transform((v) => v.toLowerCase()),
+  source: z
+    .enum(["exit-intent", "footer", "lead-magnet", "checkout"])
+    .default("footer"),
+});
+
+export const reviewSubmitSchema = z.object({
+  productId: z.string().min(1),
+  name: z.string().trim().min(2).max(80),
+  city: z.string().trim().max(60).optional(),
+  rating: z.number().int().min(1).max(5),
+  text: z.string().trim().min(10, "Review must be at least 10 characters").max(600),
+});
+
+export const readerProgressSchema = z.object({
+  lastPage: z.number().int().min(1).max(2000),
+});
+
+export const adminLoginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email()
+    .transform((v) => v.toLowerCase()),
+  password: z.string().min(4),
+});
+
+export const productUpsertSchema = z.object({
+  type: z.enum(["ebook", "video", "course"]).default("ebook"),
+  title: z.string().trim().min(2).max(160),
+  titleHi: z.string().trim().max(200).optional(),
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(120)
+    .regex(/^[a-z0-9-]+$/, "Slug must be lowercase alphanumeric with hyphens"),
+  subtitle: z.string().trim().max(260).optional(),
+  subtitleHi: z.string().trim().max(300).optional(),
+  description: z.string().trim().min(10).max(5000),
+  descriptionHi: z.string().trim().max(5000).optional(),
+  coverImage: z.string().trim().min(1),
+  price: z.coerce.number().min(1).max(1000000),
+  compareAtPrice: z.coerce.number().min(0).max(1000000).optional(),
+  fileKey: z.string().trim().default(""),
+  pagesPrefix: z.string().trim().optional(),
+  totalPages: z.coerce.number().int().min(1).max(2000).default(12),
+  previewVideoId: z.string().trim().optional(),
+  bonusVideoIds: z.array(z.string().trim()).optional(),
+  language: z.enum(["en", "hi", "bilingual"]).default("bilingual"),
+  published: z.boolean().default(true),
+  featured: z.boolean().default(false),
+});
+
+export const couponCreateSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2)
+    .max(32)
+    .transform((v) => v.toUpperCase()),
+  type: z.enum(["percent", "flat"]),
+  value: z.coerce.number().min(1),
+  expiry: z.string().optional(),
+  usageLimit: z.coerce.number().int().min(1).max(100000).default(500),
+  active: z.boolean().default(true),
+});
+
+export const siteSettingSchema = z.object({
+  brandName: z.string().trim().min(1).max(80),
+  announcementBar: z.string().trim().max(240).optional(),
+  announcementBarHi: z.string().trim().max(280).optional(),
+  heroTitle: z.string().trim().min(2).max(200),
+  heroTitleHi: z.string().trim().max(240).optional(),
+  heroSubtitle: z.string().trim().max(400),
+  heroSubtitleHi: z.string().trim().max(450).optional(),
+  showShop: z.boolean().default(false),
+  showBundles: z.boolean().default(false),
+  enableStartWorkingModule: z.boolean().default(false),
+  socialLinks: z
+    .object({
+      instagram: z.string().optional(),
+      youtube: z.string().optional(),
+      twitter: z.string().optional(),
+      linkedin: z.string().optional(),
+    })
+    .optional(),
+  seo: z
+    .object({
+      title: z.string().optional(),
+      description: z.string().optional(),
+      ogImage: z.string().optional(),
+    })
+    .optional(),
+});

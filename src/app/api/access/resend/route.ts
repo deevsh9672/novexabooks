@@ -1,0 +1,132 @@
+import { NextResponse } from "next/server";
+import { tryConnectDB } from "@/server/lib/db";
+import { newDemoId, readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
+import { resendAccessSchema } from "@/server/lib/validation";
+import { Order, Product, User, AccessGrant } from "@/server/models";
+import { generateOpaqueToken, sha256 } from "@/server/lib/crypto";
+import { serverEnv } from "@/server/lib/env";
+import { brandConfig } from "@/config/brand";
+import { sendAccessResendEmail } from "@/server/services/email.service";
+
+export async function POST(req: Request) {
+  try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`resend:${ip}`, 5, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many access requests. Please wait 15 minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    const body = await req.json();
+    const parsed = resendAccessSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid email" },
+        { status: 400 }
+      );
+    }
+
+    const conn = await tryConnectDB();
+    if (!conn) {
+      const db = readDemoDb();
+      const user = db.users.find((u) => u.email === parsed.data.email);
+      if (user) {
+        const paidOrder = db.orders.find(
+          (o) => o.user === user._id && o.status === "paid"
+        );
+        if (paidOrder) {
+          const product = db.products.find((p) => p._id === paidOrder.productId);
+          const rawToken = generateOpaqueToken(32);
+          const tokenHash = sha256(rawToken);
+          let grant = db.accessGrants.find((g) => g.orderId === paidOrder._id);
+          if (!grant) {
+            db.accessGrants.push({
+              _id: newDemoId(),
+              userId: user._id,
+              productId: paidOrder.productId,
+              orderId: paidOrder._id,
+              tokenHash,
+              activeSessions: [],
+              maxDevices: serverEnv.maxDevicesPerOrder,
+              lastPage: 1,
+              revoked: false,
+              createdAt: new Date().toISOString(),
+            });
+          } else {
+            grant.tokenHash = tokenHash;
+            grant.revoked = false;
+          }
+          writeDemoDb(db);
+          if (product) {
+            const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawToken}`;
+            await sendAccessResendEmail({
+              to: user.email,
+              customerName: user.name,
+              productTitle: product.title,
+              orderNumber: paidOrder.orderNumber,
+              accessUrl,
+            }).catch((err) => console.error("Resend access email failed:", err));
+          }
+        }
+      }
+      return NextResponse.json({
+        ok: true,
+        message:
+          "If a verified purchase exists for that email, a fresh private reader link has been sent.",
+      });
+    }
+
+    const user = await User.findOne({ email: parsed.data.email });
+    if (user) {
+      const paidOrder = await Order.findOne({
+        user: user._id,
+        status: "paid",
+      }).sort({ createdAt: -1 });
+
+      if (paidOrder) {
+        const product = await Product.findById(paidOrder.productId);
+        const rawToken = generateOpaqueToken(32);
+        const tokenHash = sha256(rawToken);
+
+        await AccessGrant.findOneAndUpdate(
+          { orderId: paidOrder._id },
+          {
+            $set: { tokenHash, revoked: false },
+            $setOnInsert: {
+              userId: user._id,
+              productId: paidOrder.productId,
+              maxDevices: serverEnv.maxDevicesPerOrder,
+              lastPage: 1,
+            },
+          },
+          { upsert: true }
+        );
+
+        if (product) {
+          const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawToken}`;
+          await sendAccessResendEmail({
+            to: user.email,
+            customerName: user.name,
+            productTitle: product.title,
+            orderNumber: paidOrder.orderNumber,
+            accessUrl,
+          }).catch((err) => console.error("Resend access email failed:", err));
+        }
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      message:
+        "If a verified purchase exists for that email, a fresh private reader link has been sent.",
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to process request" },
+      { status: 500 }
+    );
+  }
+}

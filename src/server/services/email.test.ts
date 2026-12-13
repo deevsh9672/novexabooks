@@ -1,0 +1,120 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  isBrevoConfigured,
+  resolveEmailProvider,
+  sendOrderConfirmationEmail,
+  sendViaBrevo,
+} from "./email.service";
+
+describe("Brevo transactional email service", () => {
+  const origEnv = { ...process.env };
+  const origFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    process.env = { ...origEnv };
+  });
+
+  afterEach(() => {
+    process.env = origEnv;
+    globalThis.fetch = origFetch;
+    vi.restoreAllMocks();
+  });
+
+  it("resolves Brevo as primary email provider when BREVO_API_KEY is configured", () => {
+    process.env.EMAIL_PROVIDER = "brevo";
+    process.env.BREVO_API_KEY = "xkeysib-real-test-key-123456";
+    expect(isBrevoConfigured()).toBe(true);
+    expect(resolveEmailProvider()).toBe("brevo");
+  });
+
+  it("falls back to dev console logger when API keys are placeholders", () => {
+    process.env.EMAIL_PROVIDER = "brevo";
+    process.env.BREVO_API_KEY = "xkeysib-xxxxxxxxxxxxxxxxxxxx";
+    process.env.RESEND_API_KEY = "";
+    expect(isBrevoConfigured()).toBe(false);
+    expect(resolveEmailProvider()).toBe("dev");
+  });
+
+  it("dispatches Brevo v3 SMTP API request with proper headers and payload", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ messageId: "<brevo-msg-123>" }),
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const result = await sendViaBrevo({
+      to: "reader@example.in",
+      toName: "Aarav",
+      subject: "Order Confirmed",
+      htmlContent: "<h1>Welcome</h1>",
+      apiKey: "xkeysib-live-unit-test",
+      senderName: "SOVEREIGN Press",
+      senderEmail: "orders@sovereignpress.in",
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      provider: "brevo",
+      messageId: "<brevo-msg-123>",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.brevo.com/v3/smtp/email");
+    expect(init.method).toBe("POST");
+    expect(init.headers["api-key"]).toBe("xkeysib-live-unit-test");
+
+    const parsedBody = JSON.parse(init.body);
+    expect(parsedBody.sender).toEqual({
+      name: "SOVEREIGN Press",
+      email: "orders@sovereignpress.in",
+    });
+    expect(parsedBody.to).toEqual([{ email: "reader@example.in", name: "Aarav" }]);
+    expect(parsedBody.htmlContent).toBe("<h1>Welcome</h1>");
+  });
+
+  it("renders React Email template to HTML and sends via Brevo", async () => {
+    process.env.EMAIL_PROVIDER = "brevo";
+    process.env.BREVO_API_KEY = "xkeysib-live-unit-test";
+    process.env.EMAIL_FROM_NAME = "SOVEREIGN Press";
+    process.env.EMAIL_FROM_ADDRESS = "orders@sovereignpress.in";
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ messageId: "<brevo-rendered-1>" }),
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const res = await sendOrderConfirmationEmail({
+      to: "buyer@india.in",
+      customerName: "Rohan",
+      productTitle: "The Sovereign Playbook",
+      orderNumber: "SOV-2026-99999",
+      amountInr: 499,
+      accessUrl: "https://sovereignpress.in/access/tok123",
+    });
+
+    expect(res).toMatchObject({ ok: true, provider: "brevo" });
+    const parsedBody = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(parsedBody.htmlContent).toContain("SOV-2026-99999");
+    expect(parsedBody.htmlContent).toContain("https://sovereignpress.in/access/tok123");
+    expect(parsedBody.htmlContent).toContain("Open My Book Now");
+  });
+
+  it("throws descriptive error when Brevo returns non-2xx", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      text: async () => '{"message":"Key not found"}',
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await expect(
+      sendViaBrevo({
+        to: "a@b.com",
+        subject: "Test",
+        htmlContent: "<p>Hi</p>",
+        apiKey: "bad-key",
+      })
+    ).rejects.toThrow("Brevo API error (401)");
+  });
+});

@@ -1,0 +1,414 @@
+"use client";
+
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  CheckCircle2,
+  Lock,
+  ShieldCheck,
+  Tag,
+  X,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
+import { useThemeLang } from "./providers/ThemeLangProvider";
+import { dictionary } from "@/lib/i18n";
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => {
+      open: () => void;
+    };
+  }
+}
+
+export interface CheckoutProductInfo {
+  _id: string;
+  title: string;
+  titleHi?: string;
+  price: number;
+  compareAtPrice?: number;
+}
+
+interface CheckoutFormProps {
+  product: CheckoutProductInfo;
+  initialCoupon?: string;
+  onClose?: () => void;
+  isModal?: boolean;
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") return resolve(false);
+    if (window.Razorpay) return resolve(true);
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
+export function CheckoutForm({
+  product,
+  initialCoupon = "",
+  onClose,
+  isModal = false,
+}: CheckoutFormProps) {
+  const router = useRouter();
+  const { lang } = useThemeLang();
+  const t = dictionary[lang].checkout;
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [couponCode, setCouponCode] = useState(initialCoupon);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountAmount: number;
+    finalAmount: number;
+  } | null>(null);
+  const [couponMsg, setCouponMsg] = useState("");
+  const [couponLoading, setCouponLoading] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [devOrder, setDevOrder] = useState<{
+    razorpayOrderId: string;
+    orderNumber: string;
+    amountInr: number;
+  } | null>(null);
+
+  const displayTitle =
+    lang === "hi" && product.titleHi ? product.titleHi : product.title;
+  const payableAmount = appliedCoupon ? appliedCoupon.finalAmount : product.price;
+
+  async function handleApplyCoupon() {
+    if (!couponCode.trim()) return;
+    setCouponLoading(true);
+    setCouponMsg("");
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: couponCode.trim().toUpperCase(),
+          productId: product._id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.valid) {
+        setAppliedCoupon(null);
+        setCouponMsg(data.reason || data.error || "Invalid coupon code");
+      } else {
+        setAppliedCoupon({
+          code: data.code,
+          discountAmount: data.discountAmount,
+          finalAmount: data.finalAmount,
+        });
+        setCouponMsg(
+          `Applied! You save ₹${data.discountAmount.toLocaleString("en-IN")}`
+        );
+      }
+    } catch {
+      setCouponMsg("Unable to validate coupon right now.");
+    } finally {
+      setCouponLoading(false);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: product._id,
+          name,
+          email,
+          phone,
+          couponCode: appliedCoupon?.code || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Please check your details and try again.");
+        setSubmitting(false);
+        return;
+      }
+
+      if (data.isMockGateway) {
+        setDevOrder({
+          razorpayOrderId: data.razorpayOrderId,
+          orderNumber: data.orderNumber,
+          amountInr: data.amountInr,
+        });
+        setSubmitting(false);
+        return;
+      }
+
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        setError("Failed to load Razorpay payment gateway. Please retry.");
+        setSubmitting(false);
+        return;
+      }
+
+      const rzp = new window.Razorpay({
+        key: data.keyId,
+        amount: data.amountPaise,
+        currency: data.currency,
+        name: displayTitle,
+        description: `Order #${data.orderNumber}`,
+        order_id: data.razorpayOrderId,
+        prefill: {
+          name: data.customer.name,
+          email: data.customer.email,
+          contact: data.customer.phone,
+        },
+        theme: { color: "#D4AF37" },
+        handler: () => {
+          // Never grant access from client callback alone;
+          // navigate to /thank-you which polls server webhook status.
+          if (onClose) onClose();
+          router.push(
+            `/thank-you?orderId=${encodeURIComponent(data.razorpayOrderId)}`
+          );
+        },
+        modal: {
+          ondismiss: () => {
+            setSubmitting(false);
+          },
+        },
+      });
+
+      rzp.open();
+    } catch {
+      setError("Connection error. Please try again.");
+      setSubmitting(false);
+    }
+  }
+
+  async function triggerDevWebhook() {
+    if (!devOrder) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/dev/simulate-webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ razorpayOrderId: devOrder.razorpayOrderId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to simulate webhook.");
+        setSubmitting(false);
+        return;
+      }
+      if (onClose) onClose();
+      router.push(
+        `/thank-you?orderId=${encodeURIComponent(devOrder.razorpayOrderId)}`
+      );
+    } catch {
+      setError("Failed to dispatch test webhook.");
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      className={
+        isModal
+          ? "relative w-full max-w-lg rounded-2xl glass-card bg-white dark:bg-obsidian-100 border border-gold/30 p-6 sm:p-8 shadow-2xl"
+          : "w-full rounded-2xl glass-card bg-white dark:bg-obsidian-100 border border-gold/30 p-6 sm:p-8 shadow-2xl"
+      }
+    >
+      {isModal && onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close checkout"
+          className="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-gold transition-colors"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      )}
+
+      <div className="mb-6">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase text-gold">
+          <Sparkles className="w-3.5 h-3.5" />
+          INSTANT DIGITAL DELIVERY
+        </span>
+        <h3 className="font-display text-2xl sm:text-3xl font-bold mt-1">
+          {t.title}
+        </h3>
+        <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1">
+          {t.subtitle}
+        </p>
+      </div>
+
+      {devOrder ? (
+        <div className="space-y-4 rounded-xl border border-gold/40 bg-gold/10 p-5">
+          <p className="text-xs font-bold uppercase tracking-wider text-gold">
+            Local Dev Sandbox Mode (Razorpay Test Keys Not Set)
+          </p>
+          <p className="text-sm">
+            Pending order <strong>#{devOrder.orderNumber}</strong> created for{" "}
+            <strong>₹{devOrder.amountInr.toLocaleString("en-IN")}</strong>.
+          </p>
+          <p className="text-xs text-zinc-400">
+            Click below to dispatch a signed HMAC-SHA256{" "}
+            <code>payment.captured</code> webhook to{" "}
+            <code>/api/webhooks/razorpay</code> and test the real verification
+            flow.
+          </p>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={triggerDevWebhook}
+            className="w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm hover:brightness-105 disabled:opacity-60"
+          >
+            {submitting ? "Verifying Webhook..." : "Simulate Signed Razorpay Payment"}
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              {t.nameLabel}
+            </label>
+            <input
+              type="text"
+              required
+              minLength={2}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Aarav Sharma"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              {t.emailLabel}
+            </label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="aarav@gmail.com"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              {t.phoneLabel}
+            </label>
+            <input
+              type="tel"
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="9876543210"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              {t.couponLabel}
+            </label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Tag className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="SOVEREIGN10"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm uppercase focus:border-gold focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleApplyCoupon}
+                disabled={couponLoading}
+                className="px-4 py-2.5 rounded-xl border border-gold/40 text-gold font-semibold text-xs uppercase tracking-wider hover:bg-gold/10"
+              >
+                {couponLoading ? "..." : t.apply}
+              </button>
+            </div>
+            {couponMsg && (
+              <p
+                className={`text-xs mt-1.5 flex items-center gap-1 ${
+                  appliedCoupon ? "text-emerald-500" : "text-rose-400"
+                }`}
+              >
+                {appliedCoupon && <CheckCircle2 className="w-3.5 h-3.5" />}
+                {couponMsg}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-xl bg-zinc-100 dark:bg-obsidian-200/90 border border-zinc-200 dark:border-zinc-800 p-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                {displayTitle}
+              </p>
+              <p className="text-xs font-semibold text-gold mt-0.5">
+                {t.total}
+              </p>
+            </div>
+            <div className="text-right">
+              {product.compareAtPrice && product.compareAtPrice > payableAmount && (
+                <span className="text-xs line-through text-zinc-400 mr-2">
+                  ₹{product.compareAtPrice.toLocaleString("en-IN")}
+                </span>
+              )}
+              <span className="font-display text-2xl font-bold text-gold">
+                ₹{payableAmount.toLocaleString("en-IN")}
+              </span>
+            </div>
+          </div>
+
+          {error && (
+            <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm sm:text-base shadow-xl shadow-gold/20 hover:brightness-105 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>{t.processing}</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-4 h-4" />
+                <span>
+                  {t.payNow} • ₹{payableAmount.toLocaleString("en-IN")}
+                </span>
+              </>
+            )}
+          </button>
+
+          <p className="text-[11px] text-center text-zinc-500 dark:text-zinc-400 flex items-center justify-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-gold" />
+            <span>{t.secureNote}</span>
+          </p>
+        </form>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,634 @@
+import { brandConfig } from "@/config/brand";
+import { tryConnectDB } from "../lib/db";
+import { newDemoId, readDemoDb, writeDemoDb } from "../lib/demo-store";
+import { serverEnv } from "../lib/env";
+import {
+  generateOpaqueToken,
+  sha256,
+  verifyRazorpayWebhookSignature,
+} from "../lib/crypto";
+import { AccessGrant, Coupon, Order, Product, User } from "../models";
+import { validateCouponForPrice } from "./coupon.service";
+import {
+  createRazorpayOrder,
+  getRazorpayClient,
+  isRazorpayConfigured,
+} from "./razorpay.service";
+import {
+  sendOrderConfirmationEmail,
+  sendRefundNoticeEmail,
+} from "./email.service";
+
+function generateOrderNumber(): string {
+  const yr = new Date().getFullYear();
+  const rand = Math.floor(10000 + Math.random() * 89999);
+  return `SOV-${yr}-${rand}`;
+}
+
+export async function createCheckoutOrder(input: {
+  productId: string;
+  name: string;
+  email: string;
+  phone: string;
+  couponCode?: string;
+}) {
+  const conn = await tryConnectDB();
+
+  if (!conn) {
+    const db = readDemoDb();
+    const product = db.products.find(
+      (p) => p._id === input.productId && p.published
+    );
+    if (!product) throw new Error("PRODUCT_NOT_FOUND");
+
+    let finalAmount = product.price;
+    let discountAmount = 0;
+    let appliedCoupon: string | undefined;
+
+    if (input.couponCode) {
+      const evalResult = await validateCouponForPrice(
+        input.couponCode,
+        product.price
+      );
+      if (!evalResult.valid) {
+        throw new Error(evalResult.reason || "INVALID_COUPON");
+      }
+      finalAmount = evalResult.finalAmount;
+      discountAmount = evalResult.discountAmount;
+      appliedCoupon = evalResult.coupon?.code;
+    }
+
+    const emailLower = input.email.toLowerCase();
+    let user = db.users.find((u) => u.email === emailLower);
+    if (!user) {
+      user = {
+        _id: newDemoId(),
+        name: input.name,
+        email: emailLower,
+        phone: input.phone,
+        role: "customer",
+        createdAt: new Date().toISOString(),
+      };
+      db.users.unshift(user);
+    } else {
+      user.name = input.name;
+      user.phone = input.phone;
+    }
+
+    const orderNumber = generateOrderNumber();
+    const rpOrder = await createRazorpayOrder({
+      amountInr: finalAmount,
+      receipt: orderNumber,
+      notes: {
+        orderNumber,
+        productId: product._id,
+        customerEmail: user.email,
+      },
+    });
+
+    const order = {
+      _id: newDemoId(),
+      orderNumber,
+      user: user._id,
+      productId: product._id,
+      couponCode: appliedCoupon,
+      discountAmount,
+      amount: finalAmount,
+      currency: "INR",
+      razorpayOrderId: rpOrder.id,
+      status: "pending" as const,
+      createdAt: new Date().toISOString(),
+    };
+    db.orders.unshift(order);
+    writeDemoDb(db);
+
+    return {
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+      razorpayOrderId: order.razorpayOrderId,
+      amountInr: order.amount,
+      amountPaise: rpOrder.amountPaise,
+      discountAmount,
+      currency: "INR",
+      keyId: serverEnv.razorpayKeyId,
+      isMockGateway: rpOrder.isMock,
+      productTitle: product.title,
+      customer: {
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+      },
+    };
+  }
+
+  const product = await Product.findById(input.productId);
+  if (!product || !product.published) {
+    throw new Error("PRODUCT_NOT_FOUND");
+  }
+
+  let finalAmount = product.price;
+  let discountAmount = 0;
+  let appliedCoupon: string | undefined;
+
+  if (input.couponCode) {
+    const evalResult = await validateCouponForPrice(
+      input.couponCode,
+      product.price
+    );
+    if (!evalResult.valid) {
+      throw new Error(evalResult.reason || "INVALID_COUPON");
+    }
+    finalAmount = evalResult.finalAmount;
+    discountAmount = evalResult.discountAmount;
+    appliedCoupon = evalResult.coupon?.code;
+  }
+
+  const user = await User.findOneAndUpdate(
+    { email: input.email.toLowerCase() },
+    {
+      $set: { name: input.name, phone: input.phone },
+      $setOnInsert: { role: "customer" },
+    },
+    { upsert: true, new: true }
+  );
+
+  const orderNumber = generateOrderNumber();
+
+  const rpOrder = await createRazorpayOrder({
+    amountInr: finalAmount,
+    receipt: orderNumber,
+    notes: {
+      orderNumber,
+      productId: String(product._id),
+      customerEmail: user.email,
+    },
+  });
+
+  const order = await Order.create({
+    orderNumber,
+    user: user._id,
+    productId: product._id,
+    couponCode: appliedCoupon,
+    discountAmount,
+    amount: finalAmount,
+    currency: "INR",
+    razorpayOrderId: rpOrder.id,
+    status: "pending",
+  });
+
+  return {
+    orderId: String(order._id),
+    orderNumber: order.orderNumber,
+    razorpayOrderId: order.razorpayOrderId,
+    amountInr: order.amount,
+    amountPaise: rpOrder.amountPaise,
+    discountAmount,
+    currency: "INR",
+    keyId: serverEnv.razorpayKeyId,
+    isMockGateway: rpOrder.isMock,
+    productTitle: product.title,
+    customer: {
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+    },
+  };
+}
+
+interface RazorpayWebhookPayload {
+  event: string;
+  payload?: {
+    payment?: {
+      entity?: {
+        id?: string;
+        order_id?: string;
+        amount?: number;
+        status?: string;
+      };
+    };
+    order?: {
+      entity?: {
+        id?: string;
+      };
+    };
+    refund?: {
+      entity?: {
+        id?: string;
+        payment_id?: string;
+      };
+    };
+  };
+}
+
+export async function processRazorpayWebhook(
+  rawBody: string,
+  signature: string
+): Promise<{ ok: boolean; status: string; orderNumber?: string }> {
+  if (!verifyRazorpayWebhookSignature(rawBody, signature)) {
+    throw new Error("INVALID_WEBHOOK_SIGNATURE");
+  }
+
+  let body: RazorpayWebhookPayload;
+  try {
+    body = JSON.parse(rawBody) as RazorpayWebhookPayload;
+  } catch {
+    throw new Error("INVALID_WEBHOOK_JSON");
+  }
+
+  const conn = await tryConnectDB();
+  const event = body.event;
+  const paymentEntity = body.payload?.payment?.entity;
+  const orderEntity = body.payload?.order?.entity;
+  const refundEntity = body.payload?.refund?.entity;
+
+  if (!conn) {
+    const db = readDemoDb();
+    if (event === "payment.captured" || event === "order.paid") {
+      const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id;
+      const paymentId = paymentEntity?.id || `pay_webhook_${Date.now()}`;
+      if (!razorpayOrderId) {
+        return { ok: true, status: "ignored_missing_order_id" };
+      }
+      const order = db.orders.find((o) => o.razorpayOrderId === razorpayOrderId);
+      if (!order) {
+        return { ok: true, status: "order_not_found_or_refunded" };
+      }
+      if (order.status === "paid") {
+        return {
+          ok: true,
+          status: "already_paid_idempotent",
+          orderNumber: order.orderNumber,
+        };
+      }
+      if (order.status !== "pending" && order.status !== "failed") {
+        return { ok: true, status: "order_not_found_or_refunded" };
+      }
+
+      order.status = "paid";
+      order.paymentId = paymentId;
+      order.paidAt = new Date().toISOString();
+
+      if (order.couponCode) {
+        const coupon = db.coupons.find((c) => c.code === order.couponCode);
+        if (coupon) coupon.usedCount += 1;
+      }
+
+      const rawMagicToken = generateOpaqueToken(32);
+      const tokenHash = sha256(rawMagicToken);
+      const existingGrant = db.accessGrants.find((g) => g.orderId === order._id);
+      if (!existingGrant) {
+        db.accessGrants.push({
+          _id: newDemoId(),
+          userId: order.user,
+          productId: order.productId,
+          orderId: order._id,
+          tokenHash,
+          activeSessions: [],
+          maxDevices: serverEnv.maxDevicesPerOrder,
+          lastPage: 1,
+          revoked: false,
+          createdAt: new Date().toISOString(),
+        });
+      } else {
+        existingGrant.tokenHash = tokenHash;
+        existingGrant.revoked = false;
+      }
+
+      writeDemoDb(db);
+
+      const user = db.users.find((u) => u._id === order.user);
+      const product = db.products.find((p) => p._id === order.productId);
+      if (user && product) {
+        const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawMagicToken}`;
+        await sendOrderConfirmationEmail({
+          to: user.email,
+          customerName: user.name,
+          productTitle: product.title,
+          orderNumber: order.orderNumber,
+          amountInr: order.amount,
+          accessUrl,
+        }).catch((err) => console.error("Confirmation email failed:", err));
+      }
+
+      return {
+        ok: true,
+        status: "paid_and_granted",
+        orderNumber: order.orderNumber,
+      };
+    }
+
+    if (event === "payment.failed") {
+      const razorpayOrderId = paymentEntity?.order_id;
+      const order = db.orders.find(
+        (o) => o.razorpayOrderId === razorpayOrderId && o.status === "pending"
+      );
+      if (order) {
+        order.status = "failed";
+        writeDemoDb(db);
+      }
+      return { ok: true, status: "marked_failed" };
+    }
+
+    if (event === "refund.created" || event === "refund.processed") {
+      const paymentId = refundEntity?.payment_id || paymentEntity?.id;
+      const order = db.orders.find(
+        (o) => o.paymentId === paymentId && o.status === "paid"
+      );
+      if (order) {
+        order.status = "refunded";
+        order.refundedAt = new Date().toISOString();
+        const grant = db.accessGrants.find((g) => g.orderId === order._id);
+        if (grant) {
+          grant.revoked = true;
+          grant.activeSessions = [];
+        }
+        writeDemoDb(db);
+      }
+      return { ok: true, status: "refund_processed" };
+    }
+
+    return { ok: true, status: `ignored_${event}` };
+  }
+
+  if (event === "payment.captured" || event === "order.paid") {
+    const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id;
+    const paymentId = paymentEntity?.id || `pay_webhook_${Date.now()}`;
+
+    if (!razorpayOrderId) {
+      return { ok: true, status: "ignored_missing_order_id" };
+    }
+
+    const updatedOrder = await Order.findOneAndUpdate(
+      { razorpayOrderId, status: { $in: ["pending", "failed"] } },
+      {
+        $set: {
+          status: "paid",
+          paymentId,
+          paidAt: new Date(),
+        },
+      },
+      { new: true }
+    );
+
+    if (!updatedOrder) {
+      const existing = await Order.findOne({ razorpayOrderId });
+      if (existing?.status === "paid") {
+        return {
+          ok: true,
+          status: "already_paid_idempotent",
+          orderNumber: existing.orderNumber,
+        };
+      }
+      return { ok: true, status: "order_not_found_or_refunded" };
+    }
+
+    if (updatedOrder.couponCode) {
+      await Coupon.updateOne(
+        { code: updatedOrder.couponCode },
+        { $inc: { usedCount: 1 } }
+      );
+    }
+
+    const rawMagicToken = generateOpaqueToken(32);
+    const tokenHash = sha256(rawMagicToken);
+
+    const existingGrant = await AccessGrant.findOne({
+      orderId: updatedOrder._id,
+    });
+
+    if (!existingGrant) {
+      await AccessGrant.create({
+        userId: updatedOrder.user,
+        productId: updatedOrder.productId,
+        orderId: updatedOrder._id,
+        tokenHash,
+        maxDevices: serverEnv.maxDevicesPerOrder,
+        lastPage: 1,
+        revoked: false,
+      });
+    } else {
+      existingGrant.tokenHash = tokenHash;
+      existingGrant.revoked = false;
+      await existingGrant.save();
+    }
+
+    const [user, product] = await Promise.all([
+      User.findById(updatedOrder.user),
+      Product.findById(updatedOrder.productId),
+    ]);
+
+    if (user && product) {
+      const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawMagicToken}`;
+      await sendOrderConfirmationEmail({
+        to: user.email,
+        customerName: user.name,
+        productTitle: product.title,
+        orderNumber: updatedOrder.orderNumber,
+        amountInr: updatedOrder.amount,
+        accessUrl,
+      }).catch((err) => console.error("Confirmation email failed:", err));
+    }
+
+    return {
+      ok: true,
+      status: "paid_and_granted",
+      orderNumber: updatedOrder.orderNumber,
+    };
+  }
+
+  if (event === "payment.failed") {
+    const razorpayOrderId = paymentEntity?.order_id;
+    if (razorpayOrderId) {
+      await Order.updateOne(
+        { razorpayOrderId, status: "pending" },
+        { $set: { status: "failed" } }
+      );
+    }
+    return { ok: true, status: "marked_failed" };
+  }
+
+  if (event === "refund.created" || event === "refund.processed") {
+    const paymentId = refundEntity?.payment_id || paymentEntity?.id;
+    if (paymentId) {
+      const order = await Order.findOneAndUpdate(
+        { paymentId, status: "paid" },
+        { $set: { status: "refunded", refundedAt: new Date() } },
+        { new: true }
+      );
+      if (order) {
+        await revokeAccessForOrder(String(order._id));
+      }
+    }
+    return { ok: true, status: "refund_processed" };
+  }
+
+  return { ok: true, status: `ignored_${event}` };
+}
+
+export async function revokeAccessForOrder(orderId: string) {
+  await AccessGrant.updateOne(
+    { orderId },
+    { $set: { revoked: true, activeSessions: [] } }
+  );
+}
+
+export async function markOrderRefundedByAdmin(orderId: string) {
+  const conn = await tryConnectDB();
+  if (!conn) {
+    const db = readDemoDb();
+    const order = db.orders.find((o) => o._id === orderId);
+    if (!order) throw new Error("ORDER_NOT_FOUND");
+    if (order.status === "refunded") return order;
+    order.status = "refunded";
+    order.refundedAt = new Date().toISOString();
+    const grant = db.accessGrants.find((g) => g.orderId === order._id);
+    if (grant) {
+      grant.revoked = true;
+      grant.activeSessions = [];
+    }
+    writeDemoDb(db);
+
+    const user = db.users.find((u) => u._id === order.user);
+    const product = db.products.find((p) => p._id === order.productId);
+    if (user && product) {
+      await sendRefundNoticeEmail({
+        to: user.email,
+        customerName: user.name,
+        productTitle: product.title,
+        orderNumber: order.orderNumber,
+        amountInr: order.amount,
+      }).catch((err) => console.error("Refund email error:", err));
+    }
+    return order;
+  }
+
+  const order = await Order.findById(orderId);
+  if (!order) throw new Error("ORDER_NOT_FOUND");
+  if (order.status === "refunded") return order;
+
+  if (
+    order.paymentId &&
+    isRazorpayConfigured() &&
+    !order.paymentId.startsWith("pay_mock")
+  ) {
+    try {
+      const rp = getRazorpayClient();
+      await rp.payments.refund(order.paymentId, {
+        amount: Math.round(order.amount * 100),
+      });
+    } catch (err) {
+      console.error("Razorpay refund API warning:", err);
+    }
+  }
+
+  order.status = "refunded";
+  order.refundedAt = new Date();
+  await order.save();
+
+  await revokeAccessForOrder(String(order._id));
+
+  const [user, product] = await Promise.all([
+    User.findById(order.user),
+    Product.findById(order.productId),
+  ]);
+
+  if (user && product) {
+    await sendRefundNoticeEmail({
+      to: user.email,
+      customerName: user.name,
+      productTitle: product.title,
+      orderNumber: order.orderNumber,
+      amountInr: order.amount,
+    }).catch((err) => console.error("Refund email error:", err));
+  }
+
+  return order;
+}
+
+export async function reissueAccessLinkForOrder(orderId: string) {
+  const conn = await tryConnectDB();
+  if (!conn) {
+    const db = readDemoDb();
+    const order = db.orders.find((o) => o._id === orderId);
+    if (!order || order.status !== "paid") {
+      throw new Error("ORDER_NOT_ELIGIBLE");
+    }
+    const rawMagicToken = generateOpaqueToken(32);
+    const tokenHash = sha256(rawMagicToken);
+    let grant = db.accessGrants.find((g) => g.orderId === order._id);
+    if (!grant) {
+      grant = {
+        _id: newDemoId(),
+        userId: order.user,
+        productId: order.productId,
+        orderId: order._id,
+        tokenHash,
+        activeSessions: [],
+        maxDevices: serverEnv.maxDevicesPerOrder,
+        lastPage: 1,
+        revoked: false,
+        createdAt: new Date().toISOString(),
+      };
+      db.accessGrants.push(grant);
+    } else {
+      grant.tokenHash = tokenHash;
+      grant.revoked = false;
+    }
+    writeDemoDb(db);
+
+    const user = db.users.find((u) => u._id === order.user);
+    const product = db.products.find((p) => p._id === order.productId);
+    if (!user || !product) throw new Error("RELATED_RECORD_MISSING");
+    const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawMagicToken}`;
+    await sendOrderConfirmationEmail({
+      to: user.email,
+      customerName: user.name,
+      productTitle: product.title,
+      orderNumber: order.orderNumber,
+      amountInr: order.amount,
+      accessUrl,
+    });
+    return { ok: true, accessUrl };
+  }
+
+  const order = await Order.findById(orderId);
+  if (!order || order.status !== "paid") {
+    throw new Error("ORDER_NOT_ELIGIBLE");
+  }
+
+  const rawMagicToken = generateOpaqueToken(32);
+  const tokenHash = sha256(rawMagicToken);
+
+  await AccessGrant.findOneAndUpdate(
+    { orderId: order._id },
+    {
+      $set: { tokenHash, revoked: false },
+      $setOnInsert: {
+        userId: order.user,
+        productId: order.productId,
+        maxDevices: serverEnv.maxDevicesPerOrder,
+        lastPage: 1,
+      },
+    },
+    { upsert: true, new: true }
+  );
+
+  const [user, product] = await Promise.all([
+    User.findById(order.user),
+    Product.findById(order.productId),
+  ]);
+
+  if (!user || !product) throw new Error("RELATED_RECORD_MISSING");
+
+  const accessUrl = `${brandConfig.siteUrl.replace(/\/+$/, "")}/access/${rawMagicToken}`;
+  await sendOrderConfirmationEmail({
+    to: user.email,
+    customerName: user.name,
+    productTitle: product.title,
+    orderNumber: order.orderNumber,
+    amountInr: order.amount,
+    accessUrl,
+  });
+
+  return { ok: true, accessUrl };
+}

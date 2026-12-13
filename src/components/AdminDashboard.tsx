@@ -1,0 +1,1126 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  BarChart3,
+  BookOpen,
+  Download,
+  LogOut,
+  Mail,
+  MessageSquare,
+  Package,
+  RefreshCw,
+  RotateCcw,
+  Settings,
+  ShoppingBag,
+  Tag,
+  Upload,
+  Users,
+  Check,
+  Trash2,
+} from "lucide-react";
+
+type Tab =
+  | "overview"
+  | "products"
+  | "orders"
+  | "customers"
+  | "subscribers"
+  | "coupons"
+  | "reviews"
+  | "settings";
+
+interface OverviewData {
+  revenueAll: number;
+  revenueToday: number;
+  revenue7d: number;
+  revenue30d: number;
+  paidOrdersCount: number;
+  totalOrdersCount: number;
+  ordersToday: number;
+  orders7d: number;
+  orders30d: number;
+  conversionRate: number;
+  totalCustomers: number;
+  totalSubscribers: number;
+  totalProducts: number;
+}
+
+interface ProductItem {
+  _id: string;
+  type: "ebook" | "video" | "course";
+  title: string;
+  slug: string;
+  subtitle?: string;
+  description: string;
+  coverImage: string;
+  price: number;
+  compareAtPrice?: number;
+  fileKey: string;
+  totalPages: number;
+  previewVideoId?: string;
+  bonusVideoIds?: string[];
+  published: boolean;
+  featured: boolean;
+}
+
+interface OrderItem {
+  _id: string;
+  orderNumber: string;
+  amount: number;
+  status: string;
+  couponCode?: string;
+  createdAt: string;
+  user?: { name?: string; email?: string; phone?: string };
+  productId?: { title?: string };
+}
+
+export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>("overview");
+  const [toast, setToast] = useState("");
+
+  const [overview, setOverview] = useState<OverviewData | null>(null);
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [orders, setOrders] = useState<OrderItem[]>([]);
+  const [orderFilter, setOrderFilter] = useState("all");
+  const [customers, setCustomers] = useState<
+    Array<{
+      _id: string;
+      name: string;
+      email: string;
+      phone: string;
+      paidOrders: number;
+      totalSpent: number;
+    }>
+  >([]);
+  const [subscribers, setSubscribers] = useState<
+    Array<{ _id: string; email: string; source: string; createdAt: string }>
+  >([]);
+  const [coupons, setCoupons] = useState<
+    Array<{
+      _id: string;
+      code: string;
+      type: "percent" | "flat";
+      value: number;
+      usedCount: number;
+      usageLimit: number;
+      active: boolean;
+    }>
+  >([]);
+  const [reviews, setReviews] = useState<
+    Array<{
+      _id: string;
+      name: string;
+      city?: string;
+      rating: number;
+      text: string;
+      approved: boolean;
+    }>
+  >([]);
+  const [settings, setSettings] = useState({
+    brandName: "SOVEREIGN",
+    announcementBar: "",
+    announcementBarHi: "",
+    heroTitle: "",
+    heroTitleHi: "",
+    heroSubtitle: "",
+    heroSubtitleHi: "",
+    showShop: false,
+    showBundles: false,
+    enableStartWorkingModule: false,
+  });
+
+  // New Product Form
+  const [productForm, setProductForm] = useState({
+    type: "ebook" as "ebook" | "video" | "course",
+    title: "",
+    slug: "",
+    subtitle: "",
+    description: "",
+    coverImage: "/images/book-cover.svg",
+    price: 499,
+    compareAtPrice: 1499,
+    fileKey: "",
+    totalPages: 12,
+    previewVideoId: "",
+    bonusVideoIdsCsv: "",
+    published: true,
+    featured: false,
+  });
+
+  // New Coupon Form
+  const [couponForm, setCouponForm] = useState({
+    code: "",
+    type: "percent" as "percent" | "flat",
+    value: 15,
+    usageLimit: 500,
+  });
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 3500);
+  };
+
+  const loadTabData = useCallback(async (activeTab: Tab) => {
+    if (activeTab === "overview") {
+      const r = await fetch("/api/admin/overview");
+      if (r.ok) setOverview(await r.json());
+    } else if (activeTab === "products") {
+      const r = await fetch("/api/admin/products");
+      if (r.ok) setProducts((await r.json()).products || []);
+    } else if (activeTab === "orders") {
+      const r = await fetch(`/api/admin/orders?status=${orderFilter}`);
+      if (r.ok) setOrders((await r.json()).orders || []);
+    } else if (activeTab === "customers") {
+      const r = await fetch("/api/admin/customers");
+      if (r.ok) setCustomers((await r.json()).customers || []);
+    } else if (activeTab === "subscribers") {
+      const r = await fetch("/api/admin/subscribers");
+      if (r.ok) setSubscribers((await r.json()).subscribers || []);
+    } else if (activeTab === "coupons") {
+      const r = await fetch("/api/admin/coupons");
+      if (r.ok) setCoupons((await r.json()).coupons || []);
+    } else if (activeTab === "reviews") {
+      const r = await fetch("/api/admin/reviews");
+      if (r.ok) setReviews((await r.json()).reviews || []);
+    } else if (activeTab === "settings") {
+      const r = await fetch("/api/admin/settings");
+      if (r.ok) {
+        const d = (await r.json()).settings;
+        if (d) setSettings((prev) => ({ ...prev, ...d }));
+      }
+    }
+  }, [orderFilter]);
+
+  useEffect(() => {
+    loadTabData(tab);
+  }, [tab, loadTabData]);
+
+  async function handleFileUpload(
+    e: React.ChangeEvent<HTMLInputElement>,
+    kind: "pdf" | "cover" | "previewVideo" | "bonusVideo"
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("kind", kind === "previewVideo" || kind === "bonusVideo" ? "video" : kind);
+    if (kind === "bonusVideo") {
+      fd.append("authenticated", "true");
+    }
+    notify(`Uploading ${kind}...`);
+    const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) {
+      notify(data.error || "Upload failed");
+      return;
+    }
+    if (kind === "pdf") {
+      setProductForm((p) => ({ ...p, fileKey: data.fileKey }));
+      notify("Private PDF uploaded securely.");
+    } else if (kind === "cover") {
+      setProductForm((p) => ({ ...p, coverImage: data.coverUrl }));
+      notify("Cover uploaded to Cloudinary / media storage.");
+    } else if (kind === "previewVideo") {
+      setProductForm((p) => ({ ...p, previewVideoId: data.videoRef }));
+      notify(`Preview video uploaded (${data.provider}).`);
+    } else if (kind === "bonusVideo") {
+      setProductForm((p) => ({
+        ...p,
+        bonusVideoIdsCsv: p.bonusVideoIdsCsv
+          ? `${p.bonusVideoIdsCsv}, ${data.videoRef}`
+          : data.videoRef,
+      }));
+      notify(`Bonus video uploaded (${data.provider}).`);
+    }
+  }
+
+  async function createProduct(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...productForm,
+        bonusVideoIds: productForm.bonusVideoIdsCsv
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      notify(data.error || "Could not create product");
+      return;
+    }
+    notify("Product created & landing cache revalidated.");
+    setProductForm({
+      type: "ebook",
+      title: "",
+      slug: "",
+      subtitle: "",
+      description: "",
+      coverImage: "/images/book-cover.svg",
+      price: 499,
+      compareAtPrice: 1499,
+      fileKey: "",
+      totalPages: 12,
+      previewVideoId: "",
+      bonusVideoIdsCsv: "",
+      published: true,
+      featured: false,
+    });
+    loadTabData("products");
+  }
+
+  async function togglePublish(p: ProductItem) {
+    await fetch(`/api/admin/products/${p._id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ published: !p.published }),
+    });
+    loadTabData("products");
+    notify("Publish status updated.");
+  }
+
+  async function resendOrderAccess(orderId: string) {
+    const res = await fetch(`/api/admin/orders/${orderId}/resend`, {
+      method: "POST",
+    });
+    const data = await res.json();
+    notify(res.ok ? "Magic access link re-sent!" : data.error || "Failed");
+  }
+
+  async function refundOrder(orderId: string) {
+    if (!confirm("Mark order refunded and immediately revoke reader access?")) {
+      return;
+    }
+    const res = await fetch(`/api/admin/orders/${orderId}/refund`, {
+      method: "POST",
+    });
+    notify(res.ok ? "Order refunded & access revoked." : "Refund failed");
+    loadTabData("orders");
+  }
+
+  async function createCoupon(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/coupons", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(couponForm),
+    });
+    if (res.ok) {
+      notify("Coupon created.");
+      setCouponForm({ code: "", type: "percent", value: 15, usageLimit: 500 });
+      loadTabData("coupons");
+    } else {
+      notify((await res.json()).error || "Failed");
+    }
+  }
+
+  async function toggleCoupon(id: string, active: boolean) {
+    await fetch(`/api/admin/coupons/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ active: !active }),
+    });
+    loadTabData("coupons");
+  }
+
+  async function moderateReview(id: string, approved: boolean) {
+    await fetch(`/api/admin/reviews/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ approved }),
+    });
+    loadTabData("reviews");
+    notify(approved ? "Review published." : "Review hidden.");
+  }
+
+  async function deleteReview(id: string) {
+    await fetch(`/api/admin/reviews/${id}`, { method: "DELETE" });
+    loadTabData("reviews");
+  }
+
+  async function saveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    });
+    notify(res.ok ? "Settings saved & site revalidated." : "Failed to save.");
+  }
+
+  async function logout() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.replace("/admin/login");
+  }
+
+  const navItems: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
+    { id: "overview", label: "Overview", icon: <BarChart3 className="w-4 h-4" /> },
+    { id: "products", label: "Products", icon: <BookOpen className="w-4 h-4" /> },
+    { id: "orders", label: "Orders", icon: <ShoppingBag className="w-4 h-4" /> },
+    { id: "customers", label: "Customers", icon: <Users className="w-4 h-4" /> },
+    { id: "subscribers", label: "Subscribers", icon: <Mail className="w-4 h-4" /> },
+    { id: "coupons", label: "Coupons", icon: <Tag className="w-4 h-4" /> },
+    { id: "reviews", label: "Reviews", icon: <MessageSquare className="w-4 h-4" /> },
+    { id: "settings", label: "Site Settings", icon: <Settings className="w-4 h-4" /> },
+  ];
+
+  return (
+    <div className="dark min-h-screen bg-obsidian text-ivory flex flex-col md:flex-row">
+      {/* Sidebar */}
+      <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-gold/20 bg-obsidian-100 p-4 flex flex-col justify-between">
+        <div className="space-y-6">
+          <div className="flex items-center justify-between px-2">
+            <div>
+              <p className="text-[11px] font-bold tracking-[0.2em] text-gold">
+                ADMIN CONSOLE
+              </p>
+              <p className="font-display text-lg font-bold">SOVEREIGN</p>
+            </div>
+            <Link
+              href="/"
+              className="text-xs text-zinc-400 hover:text-gold"
+            >
+              View Site →
+            </Link>
+          </div>
+
+          <nav className="flex md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
+                  tab === item.id
+                    ? "bg-gold-gradient text-obsidian-900 font-bold"
+                    : "text-zinc-400 hover:text-ivory hover:bg-obsidian-200"
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div className="hidden md:block pt-4 border-t border-zinc-800 space-y-2">
+          <p className="text-[11px] text-zinc-500 truncate">{adminEmail}</p>
+          <button
+            type="button"
+            onClick={logout}
+            className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-zinc-800 text-xs text-zinc-400 hover:text-rose-400 hover:border-rose-500/30"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 p-5 sm:p-8 overflow-y-auto space-y-6">
+        {toast && (
+          <div className="fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-gold text-obsidian-900 font-bold text-xs shadow-xl">
+            {toast}
+          </div>
+        )}
+
+        {/* OVERVIEW */}
+        {tab === "overview" && overview && (
+          <div className="space-y-6">
+            <h1 className="font-display text-3xl font-bold">
+              Revenue &amp; Funnel Overview
+            </h1>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  label: "Revenue Today",
+                  val: `₹${overview.revenueToday.toLocaleString("en-IN")}`,
+                  sub: `${overview.ordersToday} paid orders`,
+                },
+                {
+                  label: "Revenue (7 Days)",
+                  val: `₹${overview.revenue7d.toLocaleString("en-IN")}`,
+                  sub: `${overview.orders7d} paid orders`,
+                },
+                {
+                  label: "Revenue (30 Days)",
+                  val: `₹${overview.revenue30d.toLocaleString("en-IN")}`,
+                  sub: `${overview.orders30d} paid orders`,
+                },
+                {
+                  label: "Checkout Conversion",
+                  val: `${overview.conversionRate}%`,
+                  sub: `${overview.paidOrdersCount}/${overview.totalOrdersCount} orders paid`,
+                },
+              ].map((card) => (
+                <div
+                  key={card.label}
+                  className="glass-card rounded-2xl p-5 border border-gold/20 space-y-1"
+                >
+                  <p className="text-xs text-zinc-400">{card.label}</p>
+                  <p className="font-display text-3xl font-bold text-gold">
+                    {card.val}
+                  </p>
+                  <p className="text-xs text-zinc-500">{card.sub}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="glass-card rounded-2xl p-5">
+                <p className="text-xs text-zinc-400">All-Time Revenue</p>
+                <p className="font-display text-2xl font-bold mt-1">
+                  ₹{overview.revenueAll.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div className="glass-card rounded-2xl p-5">
+                <p className="text-xs text-zinc-400">Customers</p>
+                <p className="font-display text-2xl font-bold mt-1">
+                  {overview.totalCustomers}
+                </p>
+              </div>
+              <div className="glass-card rounded-2xl p-5">
+                <p className="text-xs text-zinc-400">Email Subscribers</p>
+                <p className="font-display text-2xl font-bold mt-1">
+                  {overview.totalSubscribers}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* PRODUCTS */}
+        {tab === "products" && (
+          <div className="space-y-8">
+            <h1 className="font-display text-3xl font-bold">
+              Products &amp; Private Assets
+            </h1>
+
+            <form
+              onSubmit={createProduct}
+              className="glass-card rounded-2xl p-6 border border-gold/25 grid grid-cols-1 md:grid-cols-2 gap-4"
+            >
+              <div className="md:col-span-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold">
+                <Package className="w-4 h-4" />
+                <span>Add New E-Book / Video / Course</span>
+              </div>
+
+              <select
+                value={productForm.type}
+                onChange={(e) =>
+                  setProductForm({
+                    ...productForm,
+                    type: e.target.value as "ebook" | "video" | "course",
+                  })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              >
+                <option value="ebook">E-Book</option>
+                <option value="video">Video</option>
+                <option value="course">Course</option>
+              </select>
+
+              <input
+                required
+                placeholder="Slug (e.g. wealth-playbook-2)"
+                value={productForm.slug}
+                onChange={(e) =>
+                  setProductForm({ ...productForm, slug: e.target.value })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+
+              <input
+                required
+                placeholder="Product Title"
+                value={productForm.title}
+                onChange={(e) =>
+                  setProductForm({ ...productForm, title: e.target.value })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+
+              <input
+                placeholder="Subtitle"
+                value={productForm.subtitle}
+                onChange={(e) =>
+                  setProductForm({ ...productForm, subtitle: e.target.value })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+
+              <input
+                type="number"
+                required
+                placeholder="Price (INR)"
+                value={productForm.price}
+                onChange={(e) =>
+                  setProductForm({
+                    ...productForm,
+                    price: Number(e.target.value),
+                  })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+
+              <input
+                type="number"
+                placeholder="Compare At Price (INR)"
+                value={productForm.compareAtPrice}
+                onChange={(e) =>
+                  setProductForm({
+                    ...productForm,
+                    compareAtPrice: Number(e.target.value),
+                  })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+
+              <input
+                placeholder="Preview Video (Cloudinary URL/cld:id or Bunny ID)"
+                value={productForm.previewVideoId}
+                onChange={(e) =>
+                  setProductForm({
+                    ...productForm,
+                    previewVideoId: e.target.value,
+                  })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+
+              <input
+                placeholder="Bonus Videos (comma-separated Cloudinary/Bunny refs)"
+                value={productForm.bonusVideoIdsCsv}
+                onChange={(e) =>
+                  setProductForm({
+                    ...productForm,
+                    bonusVideoIdsCsv: e.target.value,
+                  })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+
+              <textarea
+                required
+                rows={3}
+                placeholder="Description"
+                value={productForm.description}
+                onChange={(e) =>
+                  setProductForm({
+                    ...productForm,
+                    description: e.target.value,
+                  })
+                }
+                className="md:col-span-2 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+
+              <div className="space-y-1">
+                <label className="text-xs text-zinc-400 flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-gold" />
+                  Upload Private PDF (R2 / Private Storage)
+                </label>
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  onChange={(e) => handleFileUpload(e, "pdf")}
+                  className="text-xs"
+                />
+                {productForm.fileKey && (
+                  <p className="text-[11px] text-emerald-400">
+                    Key: {productForm.fileKey}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs text-zinc-400 flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-gold" />
+                  Upload Cover Image (Cloudinary)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleFileUpload(e, "cover")}
+                  className="text-xs"
+                />
+                <p className="text-[11px] text-zinc-500 truncate">
+                  Cover: {productForm.coverImage}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs text-zinc-400 flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-gold" />
+                  Upload Teaser Video (Cloudinary)
+                </label>
+                <input
+                  type="file"
+                  accept="video/*"
+                  onChange={(e) => handleFileUpload(e, "previewVideo")}
+                  className="text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs text-zinc-400 flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-gold" />
+                  Upload Bonus Video (Cloudinary Authenticated)
+                </label>
+                <input
+                  type="file"
+                  accept="video/*"
+                  onChange={(e) => handleFileUpload(e, "bonusVideo")}
+                  className="text-xs"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="md:col-span-2 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
+              >
+                Create Product
+              </button>
+            </form>
+
+            <div className="space-y-3">
+              {products.map((p) => (
+                <div
+                  key={p._id}
+                  className="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-gold/15 text-gold">
+                        {p.type}
+                      </span>
+                      <h3 className="font-bold">{p.title}</h3>
+                    </div>
+                    <p className="text-xs text-zinc-400 mt-1">
+                      ₹{p.price} • Slug: {p.slug} • Private Key:{" "}
+                      {p.fileKey || "default"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => togglePublish(p)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold ${
+                      p.published
+                        ? "bg-emerald-500/20 text-emerald-400"
+                        : "bg-zinc-800 text-zinc-400"
+                    }`}
+                  >
+                    {p.published ? "Published" : "Draft"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ORDERS */}
+        {tab === "orders" && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="font-display text-3xl font-bold">Orders</h1>
+              <select
+                value={orderFilter}
+                onChange={(e) => setOrderFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs"
+              >
+                <option value="all">All Statuses</option>
+                <option value="paid">Paid</option>
+                <option value="pending">Pending</option>
+                <option value="failed">Failed</option>
+                <option value="refunded">Refunded</option>
+              </select>
+            </div>
+
+            <div className="overflow-x-auto glass-card rounded-2xl border border-zinc-800">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="border-b border-zinc-800 text-zinc-400">
+                  <tr>
+                    <th className="p-3.5">Order #</th>
+                    <th className="p-3.5">Customer</th>
+                    <th className="p-3.5">Amount</th>
+                    <th className="p-3.5">Status</th>
+                    <th className="p-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/70">
+                  {orders.map((o) => (
+                    <tr key={o._id}>
+                      <td className="p-3.5 font-mono text-xs">{o.orderNumber}</td>
+                      <td className="p-3.5">
+                        <p className="font-semibold">{o.user?.name || "—"}</p>
+                        <p className="text-xs text-zinc-400">
+                          {o.user?.email}
+                        </p>
+                      </td>
+                      <td className="p-3.5 font-semibold">
+                        ₹{o.amount.toLocaleString("en-IN")}
+                      </td>
+                      <td className="p-3.5">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
+                            o.status === "paid"
+                              ? "bg-emerald-500/20 text-emerald-400"
+                              : o.status === "refunded"
+                                ? "bg-rose-500/20 text-rose-400"
+                                : "bg-amber-500/20 text-amber-400"
+                          }`}
+                        >
+                          {o.status}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-right space-x-2">
+                        {o.status === "paid" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => resendOrderAccess(o._id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-gold/30 text-gold text-xs hover:bg-gold/10"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              Resend
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => refundOrder(o._id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-500/30 text-rose-400 text-xs hover:bg-rose-500/10"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              Refund
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* CUSTOMERS */}
+        {tab === "customers" && (
+          <div className="space-y-4">
+            <h1 className="font-display text-3xl font-bold">Customers</h1>
+            <div className="overflow-x-auto glass-card rounded-2xl border border-zinc-800">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="border-b border-zinc-800 text-zinc-400">
+                  <tr>
+                    <th className="p-3.5">Name</th>
+                    <th className="p-3.5">Email</th>
+                    <th className="p-3.5">Phone</th>
+                    <th className="p-3.5">Paid Orders</th>
+                    <th className="p-3.5">Total Spend</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/70">
+                  {customers.map((c) => (
+                    <tr key={c._id}>
+                      <td className="p-3.5 font-semibold">{c.name}</td>
+                      <td className="p-3.5">{c.email}</td>
+                      <td className="p-3.5">{c.phone}</td>
+                      <td className="p-3.5">{c.paidOrders}</td>
+                      <td className="p-3.5 text-gold font-semibold">
+                        ₹{c.totalSpent.toLocaleString("en-IN")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* SUBSCRIBERS */}
+        {tab === "subscribers" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h1 className="font-display text-3xl font-bold">Subscribers</h1>
+              <a
+                href="/api/admin/subscribers/export"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </a>
+            </div>
+            <div className="glass-card rounded-2xl border border-zinc-800 divide-y divide-zinc-800/70">
+              {subscribers.map((s) => (
+                <div
+                  key={s._id}
+                  className="p-3.5 flex items-center justify-between text-xs sm:text-sm"
+                >
+                  <span>{s.email}</span>
+                  <span className="text-zinc-400 uppercase text-[11px]">
+                    {s.source}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* COUPONS */}
+        {tab === "coupons" && (
+          <div className="space-y-6">
+            <h1 className="font-display text-3xl font-bold">Coupons</h1>
+            <form
+              onSubmit={createCoupon}
+              className="glass-card rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-5 gap-3"
+            >
+              <input
+                required
+                placeholder="CODE (e.g. DIWALI20)"
+                value={couponForm.code}
+                onChange={(e) =>
+                  setCouponForm({
+                    ...couponForm,
+                    code: e.target.value.toUpperCase(),
+                  })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm uppercase"
+              />
+              <select
+                value={couponForm.type}
+                onChange={(e) =>
+                  setCouponForm({
+                    ...couponForm,
+                    type: e.target.value as "percent" | "flat",
+                  })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              >
+                <option value="percent">Percent (%)</option>
+                <option value="flat">Flat (₹)</option>
+              </select>
+              <input
+                type="number"
+                required
+                value={couponForm.value}
+                onChange={(e) =>
+                  setCouponForm({ ...couponForm, value: Number(e.target.value) })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+              <input
+                type="number"
+                required
+                value={couponForm.usageLimit}
+                onChange={(e) =>
+                  setCouponForm({
+                    ...couponForm,
+                    usageLimit: Number(e.target.value),
+                  })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm py-2"
+              >
+                Create
+              </button>
+            </form>
+
+            <div className="space-y-2">
+              {coupons.map((c) => (
+                <div
+                  key={c._id}
+                  className="glass-card rounded-xl p-4 flex items-center justify-between text-sm"
+                >
+                  <div>
+                    <span className="font-mono font-bold text-gold mr-3">
+                      {c.code}
+                    </span>
+                    <span className="text-zinc-400">
+                      {c.type === "percent" ? `${c.value}%` : `₹${c.value}`} off
+                      • Used {c.usedCount}/{c.usageLimit}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleCoupon(c._id, c.active)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold ${
+                      c.active
+                        ? "bg-emerald-500/20 text-emerald-400"
+                        : "bg-zinc-800 text-zinc-400"
+                    }`}
+                  >
+                    {c.active ? "Active" : "Paused"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* REVIEWS */}
+        {tab === "reviews" && (
+          <div className="space-y-4">
+            <h1 className="font-display text-3xl font-bold">
+              Reviews Moderation
+            </h1>
+            <div className="space-y-3">
+              {reviews.map((r) => (
+                <div
+                  key={r._id}
+                  className="glass-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-4"
+                >
+                  <div className="max-w-xl space-y-1">
+                    <p className="text-sm font-bold">
+                      {r.name} {r.city ? `(${r.city})` : ""} • {r.rating}★
+                    </p>
+                    <p className="text-xs text-zinc-400">{r.text}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => moderateReview(r._id, !r.approved)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 ${
+                        r.approved
+                          ? "bg-emerald-500/20 text-emerald-400"
+                          : "bg-amber-500/20 text-amber-400"
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      {r.approved ? "Approved" : "Approve"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteReview(r._id)}
+                      className="p-2 rounded-lg text-rose-400 hover:bg-rose-500/10"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* SETTINGS */}
+        {tab === "settings" && (
+          <form onSubmit={saveSettings} className="max-w-2xl space-y-5">
+            <h1 className="font-display text-3xl font-bold">
+              Site Settings &amp; Feature Flags
+            </h1>
+
+            <div className="glass-card rounded-2xl p-6 space-y-4">
+              <div>
+                <label className="text-xs text-zinc-400">Brand Name</label>
+                <input
+                  value={settings.brandName}
+                  onChange={(e) =>
+                    setSettings({ ...settings, brandName: e.target.value })
+                  }
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-zinc-400">
+                  Announcement Bar (EN)
+                </label>
+                <input
+                  value={settings.announcementBar}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      announcementBar: e.target.value,
+                    })
+                  }
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-zinc-400">Hero Title (EN)</label>
+                <input
+                  value={settings.heroTitle}
+                  onChange={(e) =>
+                    setSettings({ ...settings, heroTitle: e.target.value })
+                  }
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-zinc-400">
+                  Hero Subtitle (EN)
+                </label>
+                <textarea
+                  rows={2}
+                  value={settings.heroSubtitle}
+                  onChange={(e) =>
+                    setSettings({ ...settings, heroSubtitle: e.target.value })
+                  }
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-zinc-800 space-y-3 text-sm">
+                <label className="flex items-center justify-between">
+                  <span>Enable Multi-Product Shop Page (/shop)</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showShop}
+                    onChange={(e) =>
+                      setSettings({ ...settings, showShop: e.target.checked })
+                    }
+                  />
+                </label>
+                <label className="flex items-center justify-between">
+                  <span>Enable Bundles</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showBundles}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        showBundles: e.target.checked,
+                      })
+                    }
+                  />
+                </label>
+                <label className="flex items-center justify-between">
+                  <span>
+                    Enable &ldquo;Start Working&rdquo; Action Plan Flag
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settings.enableStartWorkingModule}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        enableStartWorkingModule: e.target.checked,
+                      })
+                    }
+                  />
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
+              >
+                Save &amp; Revalidate Landing Page
+              </button>
+            </div>
+          </form>
+        )}
+      </main>
+    </div>
+  );
+}
