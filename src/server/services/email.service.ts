@@ -82,6 +82,34 @@ export async function sendViaBrevo(params: {
   return { ok: true, provider: "brevo" as const, messageId: data.messageId };
 }
 
+/**
+ * Maps provider errors to a safe, actionable message without exposing secrets.
+ */
+export function diagnoseEmailDeliveryError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err || "");
+  const lower = raw.toLowerCase();
+
+  if (lower.includes("xsmtpsib-")) {
+    return "BREVO_API_KEY starts with 'xsmtpsib-' (SMTP key). In Brevo -> SMTP & API -> API Keys tab, generate an 'xkeysib-' API key and update BREVO_API_KEY.";
+  }
+  if (lower.includes("unrecognised ip") || lower.includes("ip address")) {
+    return "Brevo blocked this server IP. Open Brevo -> Security -> Authorised IPs and whitelist the server IP or deactivate IP blocking.";
+  }
+  if (lower.includes("sender") || lower.includes("valid sender")) {
+    return "Sender email (EMAIL_FROM_ADDRESS) is not verified in Brevo -> Senders, Domains & Dedicated IPs -> Senders.";
+  }
+  if (lower.includes("key not found") || lower.includes("401")) {
+    return "Brevo rejected BREVO_API_KEY (401 Unauthorized / Key not found). Check BREVO_API_KEY in your environment and redeploy.";
+  }
+  if (lower.includes("403") || lower.includes("not enabled") || lower.includes("activate")) {
+    return "Brevo transactional SMTP API is not activated yet (403 Forbidden). Complete Brevo account activation or contact Brevo support.";
+  }
+  if (lower.includes("is missing")) {
+    return "Email provider API key is missing in server environment variables.";
+  }
+  return "Email delivery failed. Check Brevo API key (xkeysib-), Authorised IPs, and verified sender email.";
+}
+
 async function dispatchEmail(params: {
   to: string;
   toName?: string;

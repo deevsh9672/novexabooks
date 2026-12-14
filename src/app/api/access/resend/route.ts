@@ -6,7 +6,10 @@ import { resendAccessSchema } from "@/server/lib/validation";
 import { Order, Product, User, AccessGrant } from "@/server/models";
 import { generateOpaqueToken, sha256 } from "@/server/lib/crypto";
 import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
-import { sendAccessResendEmail } from "@/server/services/email.service";
+import {
+  diagnoseEmailDeliveryError,
+  sendAccessResendEmail,
+} from "@/server/services/email.service";
 
 async function sendAccessLinkOrError(params: {
   to: string;
@@ -21,10 +24,7 @@ async function sendAccessLinkOrError(params: {
   } catch (mailErr) {
     console.error("Resend access email failed:", mailErr);
     return NextResponse.json(
-      {
-        error:
-          "Email delivery failed. Verify BREVO_API_KEY starts with 'xkeysib-' and sender email is verified in Brevo.",
-      },
+      { error: diagnoseEmailDeliveryError(mailErr) },
       { status: 502 }
     );
   }

@@ -67,3 +67,12 @@ body {
     display: none !important;
   }
 }
+
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #121217 inset !important;
+  -webkit-text-fill-color: #faf8f2 !important;
+  caret-color: #faf8f2;
+  transition: background-color 5000s ease-in-out 0s;
+}

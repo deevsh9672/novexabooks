@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  diagnoseEmailDeliveryError,
   isBrevoConfigured,
   resolveEmailProvider,
   sendOrderConfirmationEmail,
@@ -127,5 +128,23 @@ describe("Brevo transactional email service", () => {
         apiKey: "xsmtpsib-wrong-key-type",
       })
     ).rejects.toThrow('starts with "xsmtpsib-"');
+  });
+
+  it("diagnoses Brevo IP block, sender validation, and SMTP key errors cleanly", () => {
+    expect(
+      diagnoseEmailDeliveryError(
+        new Error('Brevo API error (401): {"message":"We noticed an unrecognised IP address"}')
+      )
+    ).toContain("Authorised IPs");
+    expect(
+      diagnoseEmailDeliveryError(
+        new Error('Brevo API error (400): {"message":"sender is not valid"}')
+      )
+    ).toContain("not verified");
+    expect(
+      diagnoseEmailDeliveryError(
+        new Error('BREVO_API_KEY starts with "xsmtpsib-"')
+      )
+    ).toContain("xkeysib-");
   });
 });
