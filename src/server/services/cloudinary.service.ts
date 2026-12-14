@@ -116,8 +116,6 @@ export function signCloudinaryVideoUrl(
     type: authenticated ? "authenticated" : "upload",
     sign_url: authenticated,
     secure: true,
-    format: "mp4",
-    transformation: [{ quality: "auto" }],
   });
 
   return { url, signed: authenticated };

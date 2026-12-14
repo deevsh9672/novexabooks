@@ -40,7 +40,7 @@ describe("Cloudinary image & video storage service", () => {
     expect(signed.signed).toBe(true);
     expect(signed.url).toContain("https://res.cloudinary.com/sovereign-demo/video/authenticated/");
     expect(signed.url).toContain("/s--");
-    expect(signed.url).toContain("bonus1.mp4");
+    expect(signed.url).toContain("sovereign-ebook/videos/bonus1");
 
     const pub = signCloudinaryVideoUrl("sovereign-ebook/videos/teaser", false);
     expect(pub.signed).toBe(false);
