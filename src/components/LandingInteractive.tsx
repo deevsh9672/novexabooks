@@ -176,7 +176,7 @@ export function LandingInteractive({
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col overflow-x-hidden">
       <Navbar
         brandName={settings.brandName || brandConfig.name}
         announcement={settings.announcementBar}

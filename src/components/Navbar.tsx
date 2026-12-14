@@ -35,10 +35,10 @@ export function Navbar({
       )}
 
       <nav className="glass-card border-x-0 border-t-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
           <Link
             href="/"
-            className="flex items-center gap-2.5 group focus:outline-none"
+            className="flex items-center gap-2 shrink-0 group focus:outline-none"
           >
             <Image
               src="/images/novexabooks-logo.svg"
@@ -46,7 +46,7 @@ export function Navbar({
               width={180}
               height={36}
               priority
-              className="h-9 w-auto object-contain"
+              className="h-7 sm:h-9 w-auto object-contain"
             />
           </Link>
 

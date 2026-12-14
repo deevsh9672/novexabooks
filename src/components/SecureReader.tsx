@@ -65,7 +65,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
   const [error, setError] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [numPages, setNumPages] = useState(1);
-  const [zoom, setZoom] = useState(1.15);
+  const [zoom, setZoom] = useState(1.0);
   const [readerTheme, setReaderTheme] = useState<"dark" | "light">("dark");
   const [renderingPage, setRenderingPage] = useState(false);
   const [obscured, setObscured] = useState(false);
@@ -106,7 +106,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
     async function init() {
       try {
         if (typeof window !== "undefined" && window.innerWidth < 640) {
-          setZoom(0.62);
+          setZoom(0.58);
         }
         const url = previewMode
           ? "/api/reader/manifest?preview=1"
@@ -395,7 +395,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
   return (
     <div
       onContextMenu={(e) => e.preventDefault()}
-      className={`no-print-reader select-none min-h-screen flex flex-col transition-colors ${
+      className={`no-print-reader select-none min-h-screen flex flex-col overflow-x-hidden transition-colors ${
         readerTheme === "dark"
           ? "dark bg-obsidian text-ivory"
           : "bg-ivory text-obsidian-900"
