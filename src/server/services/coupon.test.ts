@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateCouponDiscount } from "./coupon.service";
+import { getGstBreakdown } from "@/lib/pricing";
 
 describe("coupon discount calculator", () => {
   it("calculates percentage discount accurately", () => {
@@ -59,5 +60,14 @@ describe("coupon discount calculator", () => {
         usedCount: 5,
       }).valid
     ).toBe(false);
+  });
+
+  it("computes ₹99 book price + 18% GST = ₹119 total breakdown", () => {
+    expect(getGstBreakdown(119)).toEqual({
+      bookPrice: 99,
+      gstAmount: 20,
+      gstRatePct: 18,
+      totalInr: 119,
+    });
   });
 });

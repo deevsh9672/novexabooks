@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { render } from "@react-email/components";
+import nodemailer from "nodemailer";
 import { Resend } from "resend";
 import { brandConfig } from "@/config/brand";
 import { serverEnv } from "../lib/env";
@@ -10,8 +11,16 @@ import { AbandonedCheckoutEmail } from "../emails/AbandonedCheckoutEmail";
 import { WelcomeSubscriberEmail } from "../emails/WelcomeSubscriberEmail";
 
 export function isBrevoConfigured(): boolean {
-  const key = serverEnv.brevoApiKey;
-  return Boolean(key && !key.includes("xxxx"));
+  const key = serverEnv.brevoApiKey.trim();
+  return Boolean(key && !key.includes("xxxx") && !key.startsWith("xsmtpsib-"));
+}
+
+export function isSmtpConfigured(): boolean {
+  return Boolean(
+    serverEnv.smtpUser &&
+      serverEnv.smtpPass &&
+      !serverEnv.smtpPass.includes("xxxx")
+  );
 }
 
 export function isResendConfigured(): boolean {
@@ -19,16 +28,64 @@ export function isResendConfigured(): boolean {
   return Boolean(key && !key.includes("xxxx"));
 }
 
-export function resolveEmailProvider(): "brevo" | "resend" | "dev" {
-  if (serverEnv.emailProvider === "brevo" && isBrevoConfigured()) {
-    return "brevo";
+export function resolveEmailProvider(): "brevo" | "smtp" | "resend" | "dev" {
+  const order = getProviderPriorityOrder();
+  return order[0] || "dev";
+}
+
+function getProviderPriorityOrder(): Array<"brevo" | "smtp" | "resend"> {
+  const configured: Array<"brevo" | "smtp" | "resend"> = [];
+  const preferred = serverEnv.emailProvider;
+
+  const isAvail: Record<"brevo" | "smtp" | "resend", boolean> = {
+    brevo: isBrevoConfigured(),
+    smtp: isSmtpConfigured(),
+    resend: isResendConfigured(),
+  };
+
+  // If BREVO_SMTP_LOGIN + xsmtpsib- key is set, treat "smtp" as preferred Brevo path
+  const startProvider: "brevo" | "smtp" | "resend" =
+    preferred === "brevo" && !isAvail.brevo && isAvail.smtp
+      ? "smtp"
+      : preferred;
+
+  if (isAvail[startProvider]) configured.push(startProvider);
+  for (const p of ["smtp", "brevo", "resend"] as const) {
+    if (isAvail[p] && !configured.includes(p)) {
+      configured.push(p);
+    }
   }
-  if (serverEnv.emailProvider === "resend" && isResendConfigured()) {
-    return "resend";
+  return configured;
+}
+
+export async function sendViaSmtp(params: {
+  to: string;
+  toName?: string;
+  subject: string;
+  htmlContent: string;
+}) {
+  if (!isSmtpConfigured()) {
+    throw new Error("SMTP credentials (SMTP_USER / BREVO_SMTP_LOGIN + password) are not configured");
   }
-  if (isBrevoConfigured()) return "brevo";
-  if (isResendConfigured()) return "resend";
-  return "dev";
+
+  const transporter = nodemailer.createTransport({
+    host: serverEnv.smtpHost,
+    port: serverEnv.smtpPort,
+    secure: serverEnv.smtpPort === 465,
+    auth: {
+      user: serverEnv.smtpUser,
+      pass: serverEnv.smtpPass,
+    },
+  });
+
+  const info = await transporter.sendMail({
+    from: `"${serverEnv.emailFromName || brandConfig.name}" <${serverEnv.emailFromAddress}>`,
+    to: params.toName ? `"${params.toName}" <${params.to}>` : params.to,
+    subject: params.subject,
+    html: params.htmlContent,
+  });
+
+  return { ok: true, provider: "smtp" as const, messageId: info.messageId };
 }
 
 export async function sendViaBrevo(params: {
@@ -102,7 +159,9 @@ export function diagnoseEmailDeliveryError(err: unknown): string {
     return "BREVO_API_KEY starts with 'xsmtpsib-' (SMTP key). In Brevo -> SMTP & API -> API Keys tab, generate an 'xkeysib-' API key and update BREVO_API_KEY.";
   }
   if (lower.includes("unrecognised ip") || lower.includes("ip address")) {
-    return "Brevo blocked this server IP. Open Brevo -> Security -> Authorised IPs and whitelist the server IP or deactivate IP blocking.";
+    const ipMatch = raw.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/);
+    const detectedIp = ipMatch ? ` (${ipMatch[0]})` : "";
+    return `Brevo blocked server IP${detectedIp}. Disable Authorised IPs in Brevo -> Security -> Authorised IPs, OR set BREVO_SMTP_LOGIN (from Brevo -> SMTP tab) to bypass API IP checks.`;
   }
   if (lower.includes("sender") || lower.includes("valid sender")) {
     return "Sender email (EMAIL_FROM_ADDRESS) is not verified in Brevo -> Senders, Domains & Dedicated IPs -> Senders.";
@@ -138,9 +197,9 @@ async function dispatchEmail(params: {
   react: React.ReactElement;
   devMeta?: Record<string, unknown>;
 }) {
-  const provider = resolveEmailProvider();
+  const providers = getProviderPriorityOrder();
 
-  if (provider === "dev") {
+  if (providers.length === 0) {
     console.info("[DEV EMAIL]", {
       to: params.to,
       subject: params.subject,
@@ -149,31 +208,52 @@ async function dispatchEmail(params: {
     return { ok: true, provider: "dev" as const, devLogged: true };
   }
 
-  if (provider === "brevo") {
-    const htmlContent = await render(params.react);
-    return sendViaBrevo({
-      to: params.to,
-      toName: params.toName,
-      subject: params.subject,
-      htmlContent,
-    });
+  let lastError: unknown;
+  for (const provider of providers) {
+    try {
+      if (provider === "smtp") {
+        const htmlContent = await render(params.react);
+        return await sendViaSmtp({
+          to: params.to,
+          toName: params.toName,
+          subject: params.subject,
+          htmlContent,
+        });
+      }
+
+      if (provider === "brevo") {
+        const htmlContent = await render(params.react);
+        return await sendViaBrevo({
+          to: params.to,
+          toName: params.toName,
+          subject: params.subject,
+          htmlContent,
+        });
+      }
+
+      const resend = new Resend(process.env.RESEND_API_KEY);
+      const from = resolveResendFromAddress();
+      const result = await resend.emails.send({
+        from,
+        to: params.to,
+        subject: params.subject,
+        react: params.react,
+      });
+      if (result.error) {
+        throw new Error(
+          `Resend API error (${(result.error as { statusCode?: number }).statusCode ?? 400}): ${result.error.message}`
+        );
+      }
+      return { ok: true, provider: "resend" as const, result };
+    } catch (err) {
+      lastError = err;
+      console.warn(`Email provider '${provider}' failed, trying fallback if configured:`, err);
+    }
   }
 
-  const resend = new Resend(process.env.RESEND_API_KEY);
-  const from = resolveResendFromAddress();
-
-  const result = await resend.emails.send({
-    from,
-    to: params.to,
-    subject: params.subject,
-    react: params.react,
-  });
-  if (result.error) {
-    throw new Error(
-      `Resend API error (${(result.error as { statusCode?: number }).statusCode ?? 400}): ${result.error.message}`
-    );
-  }
-  return { ok: true, provider: "resend" as const, result };
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("All configured email providers failed");
 }
 
 export async function sendOrderConfirmationEmail(params: {

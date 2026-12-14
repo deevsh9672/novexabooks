@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
+import { getGstBreakdown } from "@/lib/pricing";
 
 interface InlineBookPreviewProps {
   productTitle: string;
@@ -80,6 +81,7 @@ export function InlineBookPreview({
   const [activePage, setActivePage] = useState<number>(1);
   const current = PREVIEW_PAGES.find((p) => p.page === activePage);
   const isLocked = activePage > 3;
+  const gst = getGstBreakdown(priceInr);
 
   return (
     <section
@@ -173,8 +175,8 @@ export function InlineBookPreview({
               </h3>
               <p className="text-sm text-zinc-400 max-w-lg mx-auto">
                 {lang === "hi"
-                  ? "पेमेंट होते ही पूरी 22-पेज PDF और बोनस वीडियो बिना डाउनलोड के सीधे ब्राउज़र में खुल जाएंगे, और ईमेल पर मैजिक लिंक जाएगा।"
-                  : "Pay once via UPI, Card, or NetBanking to unlock the full 22-page watermarked edition in-browser, set your login password, and access bonus videos."}
+                  ? `बुक ₹${gst.bookPrice} + 18% GST (₹${gst.gstAmount}) = ₹${priceInr}। पेमेंट होते ही पूरी 22-पेज PDF और दोनों वीडियो खुल जाएंगे, और ईमेल पर मैजिक लिंक जाएगा।`
+                  : `Book ₹${gst.bookPrice} + 18% GST (₹${gst.gstAmount}) = ₹${priceInr} Total. Pay once via UPI/Card to unlock all 22 pages in-browser, set your password, and watch bonus videos.`}
               </p>
             </div>
           )}
@@ -215,8 +217,8 @@ export function InlineBookPreview({
             >
               <span>
                 {lang === "hi"
-                  ? `पेमेंट करें & पूरी किताब अनलॉक करें • ₹${priceInr.toLocaleString("en-IN")}`
-                  : `Unlock Full ${totalPages}-Page Book • ₹${priceInr.toLocaleString("en-IN")}`}
+                  ? `पेमेंट करें (₹${gst.bookPrice} + GST) • ₹${priceInr.toLocaleString("en-IN")}`
+                  : `Pay ₹${priceInr.toLocaleString("en-IN")} (₹${gst.bookPrice} + GST)`}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>

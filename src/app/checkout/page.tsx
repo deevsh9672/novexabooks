@@ -22,10 +22,10 @@ export default async function CheckoutPage({
 
   const product = data?.featuredProduct || {
     _id: "000000000000000000000000",
-    title: "The Sovereign Playbook",
-    titleHi: "द सॉवरेन प्लेबुक",
-    price: 499,
-    compareAtPrice: 1499,
+    title: "The Novexabooks Playbook",
+    titleHi: "द नोवेक्साबुक्स प्लेबुक",
+    price: 119,
+    compareAtPrice: 999,
   };
 
   const brandName = data?.settings?.brandName || brandConfig.name;

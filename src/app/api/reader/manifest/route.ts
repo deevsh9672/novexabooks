@@ -55,7 +55,7 @@ export async function GET(req: Request) {
       enableStartWorkingModule: false,
       hasPassword: false,
       userEmail: "",
-      priceInr: product?.price || 499,
+      priceInr: product?.price || 119,
     });
   }
 
@@ -116,6 +116,6 @@ export async function GET(req: Request) {
     enableStartWorkingModule,
     hasPassword: Boolean(ctx.user.passwordHash),
     userEmail: ctx.user.email,
-    priceInr: ctx.product.price || 499,
+    priceInr: ctx.product.price || 119,
   });
 }

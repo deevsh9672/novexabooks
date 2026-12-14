@@ -12,22 +12,22 @@ export const dictionary = {
     },
     hero: {
       badge: "EDITION I • INDIA'S #1 HIGH-LEVERAGE PLAYBOOK",
-      ctaPrimary: "Unlock Instant Access",
-      ctaSecondary: "Watch 90s Preview",
+      ctaPrimary: "Unlock Full Book • ₹119",
+      ctaSecondary: "Watch 60s Preview",
       trustLine:
-        "Instant Browser Reader + Bonus Video Vault • UPI, Cards & NetBanking",
-      priceLabel: "Launch Edition",
+        "Book ₹99 + 18% GST = ₹119 • Instant Reader + 2 Videos • No Download",
+      priceLabel: "Book ₹99 + 18% GST",
       saveLabel: "Save",
       pagesLabel: "Pages + Video Vault",
       deviceLabel: "Up to 3 Devices",
     },
     video: {
-      eyebrow: "INSIDE PREVIEW",
-      title: "See What Separates Linear Earners From Sovereign Builders",
+      eyebrow: "1-MINUTE BRIEFINGS",
+      title: "Watch Both 60-Second Briefings Before You Start",
       subtitle:
-        "Watch the 90-second founder briefing before you unlock the full digital edition and private bonus vault.",
+        "Two crisp 1-minute videos: how the 22-page Playbook works, and how certified Partner Agents earn recurring income.",
       noVideoNotice:
-        "Founder Video Briefing Ready — Configure BUNNY_STREAM_LIBRARY_ID to stream your live teaser here.",
+        "Founder Video Briefing Ready — Upload a video in /admin to stream live here.",
     },
     problemSolution: {
       eyebrow: "THE REALITY CHECK",
@@ -151,22 +151,22 @@ export const dictionary = {
     },
     hero: {
       badge: "एडिशन I • भारत की #1 हाई-लेवरेज प्लेबुक",
-      ctaPrimary: "तुरंत एक्सेस अनलॉक करें",
-      ctaSecondary: "90 सेकंड प्रीव्यू देखें",
+      ctaPrimary: "पूरी बुक अनलॉक करें • ₹119",
+      ctaSecondary: "60 सेकंड प्रीव्यू देखें",
       trustLine:
-        "तुरंत ब्राउज़र रीडर + बोनस वीडियो वॉल्ट • UPI, कार्ड और नेटबैंकिंग",
-      priceLabel: "लॉन्च एडिशन",
+        "बुक ₹99 + 18% GST = ₹119 • तुरंत रीडर + वीडियो वॉल्ट • बिना डाउनलोड",
+      priceLabel: "बुक ₹99 + 18% GST",
       saveLabel: "बचत",
       pagesLabel: "पेज + वीडियो वॉल्ट",
       deviceLabel: "3 डिवाइस तक",
     },
     video: {
-      eyebrow: "अंदर की झलक",
-      title: "जानिए जो साधारण कमाई और संप्रभु निर्माण में अंतर करता है",
+      eyebrow: "1-मिनट वीडियो झलक",
+      title: "शुरू करने से पहले दोनों 60-सेकंड वीडियो देखें",
       subtitle:
-        "फुल डिजिटल एडिशन अनलॉक करने से पहले 90 सेकंड की संस्थापक ब्रीफिंग देखें।",
+        "दो आसान 1-मिनट वीडियो: 22-पेज प्लेबुक कैसे काम करती है और पार्टनर एजेंट नियमित आय कैसे कमाते हैं।",
       noVideoNotice:
-        "वीडियो प्रीव्यू तैयार है — लाइव टीज़र स्ट्रीम करने के लिए BUNNY_STREAM_LIBRARY_ID सेट करें।",
+        "वीडियो प्रीव्यू तैयार है — लाइव स्ट्रीम करने के लिए /admin से वीडियो अपलोड करें।",
     },
     problemSolution: {
       eyebrow: "कड़वा सच",

@@ -76,9 +76,9 @@ export const SAMPLE_BOOK_PAGES: PageSpec[] = [
   },
   {
     chapter: "CHAPTER 07 • OFFER PACKAGING (PREMIUM)",
-    title: "Structuring ₹499 Entry Tiers & ₹25k+ Backends",
+    title: "Structuring ₹119 Entry Tiers & ₹25k+ Backends",
     paragraphs: [
-      "1. Use an accessible ₹499 digital edition to acquire high-intent buyers profitably.",
+      "1. Use an accessible ₹99 (+ 18% GST = ₹119) digital edition to acquire high-intent buyers profitably.",
       "2. Inside the member vault, introduce deeper video workshops and 1-on-1 partner mentorship.",
       "3. Never discount recklessly; reward fast action with bonus sessions instead.",
     ],

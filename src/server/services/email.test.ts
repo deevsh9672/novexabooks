@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   diagnoseEmailDeliveryError,
   isBrevoConfigured,
+  isSmtpConfigured,
   resolveEmailProvider,
   sendOrderConfirmationEmail,
   sendViaBrevo,
@@ -32,8 +33,19 @@ describe("Brevo transactional email service", () => {
     process.env.EMAIL_PROVIDER = "brevo";
     process.env.BREVO_API_KEY = "xkeysib-xxxxxxxxxxxxxxxxxxxx";
     process.env.RESEND_API_KEY = "";
+    process.env.BREVO_SMTP_LOGIN = "";
+    process.env.SMTP_USER = "";
     expect(isBrevoConfigured()).toBe(false);
     expect(resolveEmailProvider()).toBe("dev");
+  });
+
+  it("prioritizes Brevo SMTP relay when BREVO_SMTP_LOGIN + xsmtpsib- key are configured", () => {
+    process.env.EMAIL_PROVIDER = "brevo";
+    process.env.BREVO_API_KEY = "xsmtpsib-smtp-only-key-123";
+    process.env.BREVO_SMTP_LOGIN = "8abc01@smtp-brevo.com";
+    expect(isBrevoConfigured()).toBe(false);
+    expect(isSmtpConfigured()).toBe(true);
+    expect(resolveEmailProvider()).toBe("smtp");
   });
 
   it("dispatches Brevo v3 SMTP API request with proper headers and payload", async () => {
@@ -133,9 +145,9 @@ describe("Brevo transactional email service", () => {
   it("diagnoses Brevo IP block, sender validation, and SMTP key errors cleanly", () => {
     expect(
       diagnoseEmailDeliveryError(
-        new Error('Brevo API error (401): {"message":"We noticed an unrecognised IP address"}')
+        new Error('Brevo API error (401): {"message":"We noticed an unrecognised IP address 145.223.19.88"}')
       )
-    ).toContain("Authorised IPs");
+    ).toContain("145.223.19.88");
     expect(
       diagnoseEmailDeliveryError(
         new Error('Brevo API error (400): {"message":"sender is not valid"}')

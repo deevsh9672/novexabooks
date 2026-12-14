@@ -10,7 +10,6 @@ import {
   Check,
   ChevronDown,
   Lock,
-  Play,
   Shield,
   Star,
   X,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
 import { dictionary } from "@/lib/i18n";
+import { getGstBreakdown } from "@/lib/pricing";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { InlineBookPreview } from "./InlineBookPreview";
@@ -148,6 +148,7 @@ export function LandingInteractive({
             100
         )
       : 0;
+  const gst = getGstBreakdown(product.price);
 
   async function submitReview(e: React.FormEvent) {
     e.preventDefault();
@@ -240,14 +241,16 @@ export function LandingInteractive({
                 </p>
 
                 {/* Price + CTA cluster */}
-                <div className="glass-card rounded-2xl p-4 sm:p-5 max-w-xl space-y-4 border border-gold/25">
+                <div className="glass-card rounded-3xl p-5 sm:p-6 max-w-xl space-y-4 border border-gold/30 shadow-[0_20px_60px_rgba(212,175,55,0.08)]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <span className="text-[11px] uppercase tracking-widest text-gold font-bold">
-                        {t.hero.priceLabel}
+                      <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-gold font-bold">
+                        {lang === "hi"
+                          ? `बुक ₹${gst.bookPrice} + 18% GST (₹${gst.gstAmount})`
+                          : `Book ₹${gst.bookPrice} + 18% GST (₹${gst.gstAmount})`}
                       </span>
-                      <div className="flex items-baseline gap-3 mt-0.5">
-                        <span className="font-display text-4xl font-bold gold-text">
+                      <div className="flex items-baseline gap-3 mt-1">
+                        <span className="font-display text-4xl sm:text-5xl font-bold gold-text">
                           ₹{product.price.toLocaleString("en-IN")}
                         </span>
                         {product.compareAtPrice && (
@@ -256,7 +259,7 @@ export function LandingInteractive({
                           </span>
                         )}
                         {savingsPct > 0 && (
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 text-xs font-bold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
                             {t.hero.saveLabel} {savingsPct}%
                           </span>
                         )}
@@ -281,26 +284,22 @@ export function LandingInteractive({
                     <button
                       type="button"
                       onClick={() => setCheckoutOpen(true)}
-                      className="flex-1 py-4 px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-base shadow-xl shadow-gold/20 hover:brightness-105 transition-all flex items-center justify-center gap-2"
+                      className="flex-1 py-4 px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-base shadow-xl shadow-gold/25 hover:brightness-105 transition-all flex items-center justify-center gap-2"
                     >
-                      <span>{t.hero.ctaPrimary}</span>
+                      <span>
+                        {lang === "hi"
+                          ? `अनलॉक करें • ₹${product.price.toLocaleString("en-IN")}`
+                          : `Unlock Full Book • ₹${product.price.toLocaleString("en-IN")}`}
+                      </span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
 
                     <a
                       href="/read?preview=1"
-                      className="py-4 px-5 rounded-xl border border-gold/45 text-gold font-semibold text-sm flex items-center justify-center gap-2 hover:bg-gold/10 transition-colors"
+                      className="py-4 px-6 rounded-xl border border-gold/45 text-gold font-semibold text-sm flex items-center justify-center gap-2 hover:bg-gold/10 transition-colors"
                     >
                       <BookOpen className="w-4 h-4" />
                       <span>{lang === "hi" ? "3 पेज मुफ्त पढ़ें" : "Read 3 Pages Free"}</span>
-                    </a>
-
-                    <a
-                      href="#preview-video"
-                      className="py-4 px-5 rounded-xl border border-zinc-300 dark:border-zinc-700 font-semibold text-sm flex items-center justify-center gap-2 hover:border-gold transition-colors"
-                    >
-                      <Play className="w-4 h-4 text-gold" />
-                      <span>{t.hero.ctaSecondary}</span>
                     </a>
                   </div>
 
@@ -601,9 +600,11 @@ export function LandingInteractive({
       {/* STICKY MOBILE BUY BAR */}
       <div className="md:hidden fixed bottom-0 inset-x-0 z-30 glass-card border-x-0 border-b-0 px-4 py-3 flex items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] text-zinc-400 line-clamp-1">{productTitle}</p>
+          <p className="text-[11px] text-zinc-400 line-clamp-1">
+            Book ₹{gst.bookPrice} + 18% GST
+          </p>
           <p className="font-display text-xl font-bold text-gold">
-            ₹{product.price.toLocaleString("en-IN")}
+            ₹{product.price.toLocaleString("en-IN")} Total
           </p>
         </div>
         <button
@@ -611,7 +612,7 @@ export function LandingInteractive({
           onClick={() => setCheckoutOpen(true)}
           className="px-5 py-2.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-lg"
         >
-          {t.nav.buyNow}
+          Pay ₹{product.price} Now
         </button>
       </div>
 

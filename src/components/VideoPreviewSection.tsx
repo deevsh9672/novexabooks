@@ -99,34 +99,35 @@ export function VideoPreviewSection({
   const t = dictionary[lang].video;
 
   return (
-    <section id="preview-video" className="py-16 sm:py-24 relative">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
+    <section id="preview-video" className="py-14 sm:py-20 relative">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+        <div className="text-center max-w-2xl mx-auto space-y-3">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.2em] uppercase text-gold">
             <Sparkles className="w-3.5 h-3.5" />
             {t.eyebrow}
           </span>
-          <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight">
+          <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
             {t.title}
           </h2>
-          <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {t.subtitle}
           </p>
         </div>
 
-        {/* Video 1: Main E-Book Briefing */}
-        <SingleVideoCard
-          playback={playback}
-          badge="VIDEO 01 • BOOK BRIEFING"
-          title="Inside The 22-Page Novexabooks Wealth Blueprint"
-        />
+        {/* 2 Real 1-Minute Videos Side-by-Side */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <SingleVideoCard
+            playback={playback}
+            badge="VIDEO 01 • 01:00 BRIEFING"
+            title="Inside The 22-Page Novexabooks Playbook"
+          />
 
-        {/* Video 2: Partner / Insurance Agent Opportunity Briefing */}
-        <SingleVideoCard
-          playback={secondaryPlayback}
-          badge="VIDEO 02 • AGENT & PARTNER MODEL"
-          title="How Certified Insurance & Partner Agents Earn Recurring Income"
-        />
+          <SingleVideoCard
+            playback={secondaryPlayback}
+            badge="VIDEO 02 • 01:00 AGENT MODEL"
+            title="How Partner Agents Earn Recurring Income"
+          />
+        </div>
 
         {/* Contact Form Directly Below Videos */}
         <AgentPartnerForm />

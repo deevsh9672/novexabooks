@@ -81,8 +81,8 @@ async function seed() {
         descriptionHi:
           "भारत के लिए विशेष रूप से तैयार 22-पेज का व्यावहारिक ब्लूप्रिंट। पहले 3 पेज मुफ्त पढ़ें, फिर पूरा 22-पेज एडिशन अनलॉक करें।",
         coverImage: "/images/book-cover.svg",
-        price: 499,
-        compareAtPrice: 1499,
+        price: 119,
+        compareAtPrice: 999,
         fileKey,
         totalPages: pageCount,
         freePreviewPages: 3,

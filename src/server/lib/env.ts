@@ -62,11 +62,36 @@ export const serverEnv = {
   get razorpayWebhookSecret() {
     return process.env.RAZORPAY_WEBHOOK_SECRET || "";
   },
-  get emailProvider(): "brevo" | "resend" {
-    return process.env.EMAIL_PROVIDER === "resend" ? "resend" : "brevo";
+  get emailProvider(): "brevo" | "resend" | "smtp" {
+    if (process.env.EMAIL_PROVIDER === "resend") return "resend";
+    if (process.env.EMAIL_PROVIDER === "smtp") return "smtp";
+    return "brevo";
   },
   get brevoApiKey() {
     return process.env.BREVO_API_KEY || "";
+  },
+  get brevoSmtpLogin() {
+    return process.env.BREVO_SMTP_LOGIN || "";
+  },
+  get smtpHost() {
+    return (
+      process.env.SMTP_HOST ||
+      (process.env.BREVO_SMTP_LOGIN ? "smtp-relay.brevo.com" : "smtp.gmail.com")
+    );
+  },
+  get smtpPort(): number {
+    const parsed = Number(process.env.SMTP_PORT || "587");
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 587;
+  },
+  get smtpUser() {
+    return process.env.SMTP_USER || process.env.BREVO_SMTP_LOGIN || "";
+  },
+  get smtpPass() {
+    if (process.env.SMTP_PASS) return process.env.SMTP_PASS;
+    const brevoKey = (process.env.BREVO_API_KEY || "").trim();
+    return brevoKey.startsWith("xsmtpsib-") && process.env.BREVO_SMTP_LOGIN
+      ? brevoKey
+      : "";
   },
   get emailFromName() {
     return process.env.EMAIL_FROM_NAME || "NOVEXABOOKS";

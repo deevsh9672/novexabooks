@@ -612,7 +612,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                     href="/checkout"
                     className="flex-1 py-3.5 px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-xl shadow-gold/20"
                   >
-                    Unlock Full 22 Pages • ₹{manifest.priceInr || 499}
+                    Unlock Full 22 Pages • ₹{manifest.priceInr || 119}
                   </Link>
                   <Link
                     href="/access"
@@ -717,7 +717,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                   href="/checkout"
                   className="inline-block px-6 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
                 >
-                  Unlock Full Edition • ₹{manifest.priceInr || 499}
+                  Unlock Full Edition • ₹{manifest.priceInr || 119}
                 </Link>
               </div>
             ) : (

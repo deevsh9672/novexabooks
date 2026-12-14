@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
 import { dictionary } from "@/lib/i18n";
+import { getGstBreakdown } from "@/lib/pricing";
 
 declare global {
   interface Window {
@@ -85,6 +86,7 @@ export function CheckoutForm({
 
   const displayTitle =
     lang === "hi" && product.titleHi ? product.titleHi : product.title;
+  const gst = getGstBreakdown(product.price);
   const payableAmount = appliedCoupon ? appliedCoupon.finalAmount : product.price;
 
   async function handleApplyCoupon() {
@@ -353,24 +355,38 @@ export function CheckoutForm({
             )}
           </div>
 
-          <div className="rounded-xl bg-zinc-100 dark:bg-obsidian-200/90 border border-zinc-200 dark:border-zinc-800 p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                {displayTitle}
-              </p>
-              <p className="text-xs font-semibold text-gold mt-0.5">
-                {t.total}
-              </p>
+          <div className="rounded-xl bg-zinc-100 dark:bg-obsidian-200/90 border border-zinc-200 dark:border-zinc-800 p-4 space-y-2">
+            <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+              {displayTitle}
+            </p>
+            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+              <span>{lang === "hi" ? "ई-बुक कीमत (Book Price)" : "Book Edition Price"}</span>
+              <span>₹{gst.bookPrice.toLocaleString("en-IN")}</span>
             </div>
-            <div className="text-right">
-              {product.compareAtPrice && product.compareAtPrice > payableAmount && (
-                <span className="text-xs line-through text-zinc-400 mr-2">
-                  ₹{product.compareAtPrice.toLocaleString("en-IN")}
-                </span>
-              )}
-              <span className="font-display text-2xl font-bold text-gold">
-                ₹{payableAmount.toLocaleString("en-IN")}
+            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+              <span>{lang === "hi" ? "GST (18% शामिल)" : `GST (${gst.gstRatePct}% Included)`}</span>
+              <span>₹{gst.gstAmount.toLocaleString("en-IN")}</span>
+            </div>
+            {appliedCoupon && (
+              <div className="flex items-center justify-between text-xs text-emerald-500 font-medium">
+                <span>Coupon ({appliedCoupon.code})</span>
+                <span>-₹{appliedCoupon.discountAmount.toLocaleString("en-IN")}</span>
+              </div>
+            )}
+            <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-gold">
+                {t.total} (Incl. 18% GST)
               </span>
+              <div className="text-right">
+                {product.compareAtPrice && product.compareAtPrice > payableAmount && (
+                  <span className="text-xs line-through text-zinc-400 mr-2">
+                    ₹{product.compareAtPrice.toLocaleString("en-IN")}
+                  </span>
+                )}
+                <span className="font-display text-2xl font-bold text-gold">
+                  ₹{payableAmount.toLocaleString("en-IN")}
+                </span>
+              </div>
             </div>
           </div>
 
