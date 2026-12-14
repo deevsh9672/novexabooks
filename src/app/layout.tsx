@@ -83,7 +83,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(brandConfig.siteUrl),
   title: {
-    default: `${brandConfig.name} — The Sovereign Playbook`,
+    default: `${brandConfig.name} — The Novexabooks Playbook`,
     template: `%s | ${brandConfig.name}`,
   },
   description:
@@ -93,14 +93,14 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: brandConfig.siteUrl,
     siteName: brandConfig.name,
-    title: `${brandConfig.name} — The Sovereign Playbook`,
+    title: `${brandConfig.name} — The Novexabooks Playbook`,
     description:
       "Stop trading hours for rupees. Build sovereign wealth with India's premier high-leverage e-book.",
     images: [{ url: "/images/book-cover.svg", width: 600, height: 840 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: `${brandConfig.name} — The Sovereign Playbook`,
+    title: `${brandConfig.name} — The Novexabooks Playbook`,
     description:
       "India's premier blueprint on high-leverage income systems and capital allocation.",
   },

@@ -70,14 +70,14 @@ export function Navbar({
             )}
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={toggleLang}
               aria-label="Toggle Language"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-zinc-300/60 dark:border-gold/25 hover:border-gold transition-colors"
+              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap border border-zinc-300/60 dark:border-gold/25 hover:border-gold transition-colors"
             >
-              <Globe className="w-3.5 h-3.5 text-gold" />
+              <Globe className="w-3.5 h-3.5 text-gold shrink-0" />
               <span>{lang === "en" ? "EN | हिं" : "हिं | EN"}</span>
             </button>
 
@@ -85,7 +85,7 @@ export function Navbar({
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle Color Theme"
-              className="p-2 rounded-lg border border-zinc-300/60 dark:border-gold/25 hover:border-gold transition-colors"
+              className="p-2 rounded-lg shrink-0 border border-zinc-300/60 dark:border-gold/25 hover:border-gold transition-colors"
             >
               {theme === "dark" ? (
                 <Sun className="w-4 h-4 text-gold" />
@@ -96,7 +96,7 @@ export function Navbar({
 
             <Link
               href="/access"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-zinc-300/70 dark:border-zinc-700 hover:border-gold transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border border-zinc-300/70 dark:border-zinc-700 hover:border-gold transition-colors"
             >
               <BookOpen className="w-3.5 h-3.5 text-gold" />
               <span>{t.accessBook}</span>
@@ -106,18 +106,20 @@ export function Navbar({
               <button
                 type="button"
                 onClick={onBuyClick}
-                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg bg-gold-gradient text-obsidian-900 font-bold text-xs sm:text-sm shadow-lg shadow-gold/15 hover:brightness-105 transition-all"
+                className="inline-flex items-center gap-1 px-3 sm:px-4 py-2 rounded-lg bg-gold-gradient text-obsidian-900 font-bold text-xs sm:text-sm whitespace-nowrap shadow-lg shadow-gold/15 hover:brightness-105 transition-all"
               >
-                <span>{t.buyNow}</span>
-                <ArrowUpRight className="w-4 h-4" />
+                <span className="sm:hidden">{lang === "hi" ? "अनलॉक" : "Buy Now"}</span>
+                <span className="hidden sm:inline">{t.buyNow}</span>
+                <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               </button>
             ) : (
               <Link
                 href="/checkout"
-                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg bg-gold-gradient text-obsidian-900 font-bold text-xs sm:text-sm shadow-lg shadow-gold/15 hover:brightness-105 transition-all"
+                className="inline-flex items-center gap-1 px-3 sm:px-4 py-2 rounded-lg bg-gold-gradient text-obsidian-900 font-bold text-xs sm:text-sm whitespace-nowrap shadow-lg shadow-gold/15 hover:brightness-105 transition-all"
               >
-                <span>{t.buyNow}</span>
-                <ArrowUpRight className="w-4 h-4" />
+                <span className="sm:hidden">{lang === "hi" ? "अनलॉक" : "Buy Now"}</span>
+                <span className="hidden sm:inline">{t.buyNow}</span>
+                <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               </Link>
             )}
           </div>
