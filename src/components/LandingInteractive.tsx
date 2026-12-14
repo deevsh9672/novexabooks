@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
 import { dictionary } from "@/lib/i18n";
-import { getGstBreakdown } from "@/lib/pricing";
+import { getGstBreakdown, formatInr } from "@/lib/pricing";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { InlineBookPreview } from "./InlineBookPreview";
@@ -198,7 +198,7 @@ export function LandingInteractive({
                   aria-label="Read 3 Pages Free"
                   className="relative group animate-float-slow block"
                 >
-                  <div className="absolute -inset-6 bg-gold/20 blur-3xl rounded-full opacity-50 group-hover:opacity-75 transition-opacity" />
+                  <div className="hidden sm:block absolute -inset-6 bg-gold/20 blur-3xl rounded-full opacity-50 group-hover:opacity-75 transition-opacity" />
                   <div className="relative rounded-2xl overflow-hidden shadow-[0_30px_70px_rgba(0,0,0,0.65)] border border-gold/30 transform -rotate-2 group-hover:rotate-0 transition-transform duration-500">
                     <Image
                       src={product.coverImage || "/images/book-cover.svg"}
@@ -246,16 +246,16 @@ export function LandingInteractive({
                     <div>
                       <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-gold font-bold">
                         {lang === "hi"
-                          ? `बुक ₹${gst.bookPrice} + 18% GST (₹${gst.gstAmount})`
-                          : `Book ₹${gst.bookPrice} + 18% GST (₹${gst.gstAmount})`}
+                          ? `बुक ₹${formatInr(gst.bookPrice)} + 18% GST (₹${formatInr(gst.gstAmount)})`
+                          : `Book ₹${formatInr(gst.bookPrice)} + 18% GST (₹${formatInr(gst.gstAmount)})`}
                       </span>
                       <div className="flex items-baseline gap-3 mt-1">
                         <span className="font-display text-4xl sm:text-5xl font-bold gold-text">
-                          ₹{product.price.toLocaleString("en-IN")}
+                          ₹{formatInr(product.price)}
                         </span>
                         {product.compareAtPrice && (
                           <span className="text-base line-through text-zinc-500">
-                            ₹{product.compareAtPrice.toLocaleString("en-IN")}
+                            ₹{formatInr(product.compareAtPrice)}
                           </span>
                         )}
                         {savingsPct > 0 && (
@@ -288,8 +288,8 @@ export function LandingInteractive({
                     >
                       <span>
                         {lang === "hi"
-                          ? `अनलॉक करें • ₹${product.price.toLocaleString("en-IN")}`
-                          : `Unlock Full Book • ₹${product.price.toLocaleString("en-IN")}`}
+                          ? `अनलॉक करें • ₹${formatInr(product.price)}`
+                          : `Unlock Full Book • ₹${formatInr(product.price)}`}
                       </span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
@@ -606,10 +606,10 @@ export function LandingInteractive({
       <div className="md:hidden fixed bottom-0 inset-x-0 z-30 glass-card border-x-0 border-b-0 px-4 py-3 flex items-center justify-between gap-3">
         <div>
           <p className="text-[11px] text-zinc-400 line-clamp-1">
-            Book ₹{gst.bookPrice} + 18% GST
+            Book ₹{formatInr(gst.bookPrice)} + 18% GST (₹{formatInr(gst.gstAmount)})
           </p>
           <p className="font-display text-xl font-bold text-gold">
-            ₹{product.price.toLocaleString("en-IN")} Total
+            ₹{formatInr(product.price)} Total
           </p>
         </div>
         <button
@@ -617,7 +617,7 @@ export function LandingInteractive({
           onClick={() => setCheckoutOpen(true)}
           className="px-5 py-2.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-lg"
         >
-          Pay ₹{product.price} Now
+          Pay ₹{formatInr(product.price)}
         </button>
       </div>
 

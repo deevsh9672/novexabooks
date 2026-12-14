@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     }
 
     const conn = await tryConnectDB();
-    let price = 119;
+    let price = 116.82;
     if (!conn) {
       const db = readDemoDb();
       const product = db.products.find((p) => p._id === parsed.data.productId);

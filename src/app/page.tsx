@@ -59,7 +59,7 @@ export default async function HomePage() {
     subtitle: "22-Page Master Edition: High-Leverage Income & Agency Systems",
     description: "Read 3 pages free, then unlock all 22 pages + bonus video vault.",
     coverImage: "/images/book-cover.svg",
-    price: 119,
+    price: 116.82,
     compareAtPrice: 999,
     totalPages: 22,
     previewVideoId: "",

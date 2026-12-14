@@ -70,12 +70,12 @@ const SiteSettingSchema = new Schema<ISiteSetting>(
     seo: {
       title: {
         type: String,
-        default: "The Sovereign Playbook — Build High-Leverage Income in India",
+        default: "NOVEXABOOKS — The Novexabooks Playbook",
       },
       description: {
         type: String,
         default:
-          "Read the definitive Indian blueprint on high-leverage income, capital allocation, and digital execution. Instant access via UPI, Cards & NetBanking.",
+          "Read 3 pages free, then unlock the 22-page Novexabooks Playbook + 2 video briefings. Instant access via UPI, Cards & NetBanking.",
       },
       ogImage: { type: String, default: "/images/book-cover.svg" },
     },

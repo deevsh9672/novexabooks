@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
 import { dictionary } from "@/lib/i18n";
-import { getGstBreakdown } from "@/lib/pricing";
+import { getGstBreakdown, formatInr } from "@/lib/pricing";
 
 declare global {
   interface Window {
@@ -361,16 +361,16 @@ export function CheckoutForm({
             </p>
             <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>{lang === "hi" ? "ई-बुक कीमत (Book Price)" : "Book Edition Price"}</span>
-              <span>₹{gst.bookPrice.toLocaleString("en-IN")}</span>
+              <span>₹{formatInr(gst.bookPrice)}</span>
             </div>
             <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>{lang === "hi" ? "GST (18% शामिल)" : `GST (${gst.gstRatePct}% Included)`}</span>
-              <span>₹{gst.gstAmount.toLocaleString("en-IN")}</span>
+              <span>₹{formatInr(gst.gstAmount)}</span>
             </div>
             {appliedCoupon && (
               <div className="flex items-center justify-between text-xs text-emerald-500 font-medium">
                 <span>Coupon ({appliedCoupon.code})</span>
-                <span>-₹{appliedCoupon.discountAmount.toLocaleString("en-IN")}</span>
+                <span>-₹{formatInr(appliedCoupon.discountAmount)}</span>
               </div>
             )}
             <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
@@ -380,11 +380,11 @@ export function CheckoutForm({
               <div className="text-right">
                 {product.compareAtPrice && product.compareAtPrice > payableAmount && (
                   <span className="text-xs line-through text-zinc-400 mr-2">
-                    ₹{product.compareAtPrice.toLocaleString("en-IN")}
+                    ₹{formatInr(product.compareAtPrice)}
                   </span>
                 )}
                 <span className="font-display text-2xl font-bold text-gold">
-                  ₹{payableAmount.toLocaleString("en-IN")}
+                  ₹{formatInr(payableAmount)}
                 </span>
               </div>
             </div>
@@ -410,7 +410,7 @@ export function CheckoutForm({
               <>
                 <Lock className="w-4 h-4" />
                 <span>
-                  {t.payNow} • ₹{payableAmount.toLocaleString("en-IN")}
+                  {t.payNow} • ₹{formatInr(payableAmount)}
                 </span>
               </>
             )}

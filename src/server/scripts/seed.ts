@@ -81,7 +81,7 @@ async function seed() {
         descriptionHi:
           "भारत के लिए विशेष रूप से तैयार 22-पेज का व्यावहारिक ब्लूप्रिंट। पहले 3 पेज मुफ्त पढ़ें, फिर पूरा 22-पेज एडिशन अनलॉक करें।",
         coverImage: "/images/book-cover.svg",
-        price: 119,
+        price: 116.82,
         compareAtPrice: 999,
         fileKey,
         totalPages: pageCount,
@@ -100,6 +100,7 @@ async function seed() {
       $set: {
         brandName: "NOVEXABOOKS",
         featuredProductId: product._id,
+        "seo.title": "NOVEXABOOKS — The Novexabooks Playbook",
       },
       $setOnInsert: {
         key: "default",

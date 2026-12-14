@@ -209,7 +209,7 @@ export function createInitialDemoDatabase(): DemoDatabase {
         descriptionHi:
           "भारत के लिए विशेष रूप से तैयार 22-पेज का व्यावहारिक ब्लूप्रिंट। पहले 3 पेज मुफ्त पढ़ें, फिर पूरा 22-पेज एडिशन और वीडियो वॉल्ट अनलॉक करें।",
         coverImage: "/images/book-cover.svg",
-        price: 119,
+        price: 116.82,
         compareAtPrice: 999,
         fileKey: "books/novexabooks-master-edition.pdf",
         totalPages: 22,

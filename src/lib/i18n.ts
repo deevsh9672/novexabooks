@@ -12,10 +12,10 @@ export const dictionary = {
     },
     hero: {
       badge: "EDITION I • INDIA'S #1 HIGH-LEVERAGE PLAYBOOK",
-      ctaPrimary: "Unlock Full Book • ₹119",
+      ctaPrimary: "Unlock Full Book • ₹116.82",
       ctaSecondary: "Watch 60s Preview",
       trustLine:
-        "Book ₹99 + 18% GST = ₹119 • Instant Reader + 2 Videos • No Download",
+        "Book ₹99 + 18% GST = ₹116.82 • Instant Reader + 2 Videos • No Download",
       priceLabel: "Book ₹99 + 18% GST",
       saveLabel: "Save",
       pagesLabel: "Pages + Video Vault",
@@ -151,10 +151,10 @@ export const dictionary = {
     },
     hero: {
       badge: "एडिशन I • भारत की #1 हाई-लेवरेज प्लेबुक",
-      ctaPrimary: "पूरी बुक अनलॉक करें • ₹119",
+      ctaPrimary: "पूरी बुक अनलॉक करें • ₹116.82",
       ctaSecondary: "60 सेकंड प्रीव्यू देखें",
       trustLine:
-        "बुक ₹99 + 18% GST = ₹119 • तुरंत रीडर + वीडियो वॉल्ट • बिना डाउनलोड",
+        "बुक ₹99 + 18% GST = ₹116.82 • तुरंत रीडर + वीडियो वॉल्ट • बिना डाउनलोड",
       priceLabel: "बुक ₹99 + 18% GST",
       saveLabel: "बचत",
       pagesLabel: "पेज + वीडियो वॉल्ट",

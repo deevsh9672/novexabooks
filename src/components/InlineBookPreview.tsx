@@ -11,7 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
-import { getGstBreakdown } from "@/lib/pricing";
+import { getGstBreakdown, formatInr } from "@/lib/pricing";
 
 interface InlineBookPreviewProps {
   productTitle: string;
@@ -175,8 +175,8 @@ export function InlineBookPreview({
               </h3>
               <p className="text-sm text-zinc-400 max-w-lg mx-auto">
                 {lang === "hi"
-                  ? `बुक ₹${gst.bookPrice} + 18% GST (₹${gst.gstAmount}) = ₹${priceInr}। पेमेंट होते ही पूरी 22-पेज PDF और दोनों वीडियो खुल जाएंगे, और ईमेल पर मैजिक लिंक जाएगा।`
-                  : `Book ₹${gst.bookPrice} + 18% GST (₹${gst.gstAmount}) = ₹${priceInr} Total. Pay once via UPI/Card to unlock all 22 pages in-browser, set your password, and watch bonus videos.`}
+                  ? `बुक ₹${formatInr(gst.bookPrice)} + 18% GST (₹${formatInr(gst.gstAmount)}) = ₹${formatInr(priceInr)}। पेमेंट होते ही पूरी 22-पेज PDF और दोनों वीडियो खुल जाएंगे, और ईमेल पर मैजिक लिंक जाएगा।`
+                  : `Book ₹${formatInr(gst.bookPrice)} + 18% GST (₹${formatInr(gst.gstAmount)}) = ₹${formatInr(priceInr)} Total. Pay once via UPI/Card to unlock all 22 pages in-browser, set your password, and watch bonus videos.`}
               </p>
             </div>
           )}
@@ -217,8 +217,8 @@ export function InlineBookPreview({
             >
               <span>
                 {lang === "hi"
-                  ? `पेमेंट करें (₹${gst.bookPrice} + GST) • ₹${priceInr.toLocaleString("en-IN")}`
-                  : `Pay ₹${priceInr.toLocaleString("en-IN")} (₹${gst.bookPrice} + GST)`}
+                  ? `पेमेंट करें (₹${formatInr(gst.bookPrice)} + 18% GST) • ₹${formatInr(priceInr)}`
+                  : `Pay ₹${formatInr(priceInr)} (₹${formatInr(gst.bookPrice)} + GST)`}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>

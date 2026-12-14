@@ -34,7 +34,7 @@ export function Navbar({
         </div>
       )}
 
-      <nav className="glass-card border-x-0 border-t-0">
+      <nav className="glass-card border-x-0 border-t-0 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
           <Link
             href="/"

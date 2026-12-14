@@ -27,23 +27,31 @@ export async function getPublicSiteData() {
     };
   }
 
-  const settings = await SiteSetting.findOneAndUpdate(
-    { key: "default" },
-    { $setOnInsert: { key: "default" } },
-    { upsert: true, new: true }
-  ).lean();
+  let settings = await SiteSetting.findOne({ key: "default" }).lean();
+  if (!settings) {
+    settings = (
+      await SiteSetting.findOneAndUpdate(
+        { key: "default" },
+        { $setOnInsert: { key: "default" } },
+        { upsert: true, new: true }
+      ).lean()
+    );
+  }
 
   let featuredProduct = null;
   if (settings?.featuredProductId) {
     featuredProduct = await Product.findOne({
       _id: settings.featuredProductId,
       published: true,
-    }).lean();
+    })
+      .select("-__v")
+      .lean();
   }
 
   if (!featuredProduct) {
     featuredProduct = await Product.findOne({ published: true })
       .sort({ featured: -1, createdAt: -1 })
+      .select("-__v")
       .lean();
   }
 
@@ -52,8 +60,9 @@ export async function getPublicSiteData() {
         productId: featuredProduct._id,
         approved: true,
       })
+        .select("-__v")
         .sort({ createdAt: -1 })
-        .limit(12)
+        .limit(8)
         .lean()
     : [];
 

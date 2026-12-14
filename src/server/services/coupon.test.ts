@@ -62,12 +62,12 @@ describe("coupon discount calculator", () => {
     ).toBe(false);
   });
 
-  it("computes ₹99 book price + 18% GST = ₹119 total breakdown", () => {
-    expect(getGstBreakdown(119)).toEqual({
+  it("computes exact ₹99 book price + 18% GST = ₹116.82 breakdown", () => {
+    expect(getGstBreakdown(116.82)).toEqual({
       bookPrice: 99,
-      gstAmount: 20,
+      gstAmount: 17.82,
       gstRatePct: 18,
-      totalInr: 119,
+      totalInr: 116.82,
     });
   });
 });

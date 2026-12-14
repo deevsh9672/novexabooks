@@ -16,10 +16,10 @@
 .dark {
   --bg-primary: #0a0a0d;
   --bg-elevated: #121217;
-  --bg-glass: rgba(18, 18, 23, 0.72);
+  --bg-glass: rgba(18, 18, 23, 0.92);
   --text-primary: #faf8f2;
   --text-muted: #a1a1aa;
-  --border-subtle: rgba(212, 175, 55, 0.18);
+  --border-subtle: rgba(212, 175, 55, 0.22);
   --accent: #d4af37;
   --accent-bright: #f3d97e;
 }
@@ -37,8 +37,6 @@ body {
 
 .glass-card {
   background: var(--bg-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border-subtle);
 }
 

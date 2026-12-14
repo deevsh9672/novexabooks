@@ -16,25 +16,33 @@ const CANDIDATE_WORKER_PATHS = [
   ),
 ];
 
+let cachedWorkerSource: string | null = null;
+
 /**
- * Streams PDF.js ES module worker with strict `application/javascript` MIME type
- * so reverse proxies/CDNs serving `.mjs` as `text/plain` never break browser `import()`.
+ * Streams PDF.js ES module worker from memory with strict `application/javascript`
+ * MIME type so reverse proxies/CDNs serving `.mjs` as `text/plain` never break `import()`.
  */
 export async function GET() {
-  for (const filePath of CANDIDATE_WORKER_PATHS) {
-    try {
-      const contents = await fs.readFile(filePath);
-      return new NextResponse(new Uint8Array(contents), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/javascript; charset=utf-8",
-          "Cache-Control": "public, max-age=86400",
-          "X-Content-Type-Options": "nosniff",
-        },
-      });
-    } catch {
-      // Try next fallback location
+  if (!cachedWorkerSource) {
+    for (const filePath of CANDIDATE_WORKER_PATHS) {
+      try {
+        cachedWorkerSource = await fs.readFile(filePath, "utf8");
+        break;
+      } catch {
+        // Try next fallback location
+      }
     }
+  }
+
+  if (cachedWorkerSource) {
+    return new NextResponse(cachedWorkerSource, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/javascript; charset=utf-8",
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
 
   return NextResponse.json(

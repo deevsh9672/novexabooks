@@ -52,7 +52,10 @@ export function calculateCouponDiscount(
       : Math.round(coupon.value);
 
   const discountAmount = Math.max(0, Math.min(rawDiscount, basePriceInr - 1));
-  const finalAmount = Math.max(1, basePriceInr - discountAmount);
+  const finalAmount = Math.max(
+    1,
+    Math.round((basePriceInr - discountAmount) * 100) / 100
+  );
 
   return { valid: true, discountAmount, finalAmount };
 }

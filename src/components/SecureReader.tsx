@@ -23,6 +23,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { DemoBriefingPlayer } from "./DemoBriefingPlayer";
+import { formatInr } from "@/lib/pricing";
 
 interface BonusVideo {
   index: number;
@@ -111,6 +112,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
         const url = previewMode
           ? "/api/reader/manifest?preview=1"
           : "/api/reader/manifest";
+        const pdfjsPromise = import("pdfjs-dist");
         const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) {
           setError("Your reading session expired or was revoked.");
@@ -125,13 +127,14 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
         setNumPages(data.totalPages || 22);
 
         if (data.mode === "pdf") {
-          const pdfjs = await import("pdfjs-dist");
+          const [pdfjs, docRes] = await Promise.all([
+            pdfjsPromise,
+            fetch(
+              `/api/reader/document?token=${encodeURIComponent(data.streamToken)}`,
+              { cache: "no-store" }
+            ),
+          ]);
           pdfjs.GlobalWorkerOptions.workerSrc = "/api/reader/worker";
-
-          const docRes = await fetch(
-            `/api/reader/document?token=${encodeURIComponent(data.streamToken)}`,
-            { cache: "no-store" }
-          );
           if (!docRes.ok) {
             throw new Error("Could not stream encrypted document");
           }
@@ -172,7 +175,8 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
       setRenderingPage(true);
 
       try {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dprCap = window.innerWidth < 640 ? 1.75 : 2;
+        const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
 
         if (manifest.mode === "pdf" && pdfDocRef.current) {
           const page = await pdfDocRef.current.getPage(currentPage);
@@ -650,7 +654,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                     href="/checkout"
                     className="flex-1 py-3.5 px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-xl shadow-gold/20"
                   >
-                    Unlock Full 22 Pages • ₹{manifest.priceInr || 119}
+                    Unlock Full 22 Pages • ₹{formatInr(manifest.priceInr || 116.82)}
                   </Link>
                   <Link
                     href="/access"
@@ -756,7 +760,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                   href="/checkout"
                   className="inline-block px-6 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
                 >
-                  Unlock Full Edition • ₹{manifest.priceInr || 119}
+                  Unlock Full Edition • ₹{formatInr(manifest.priceInr || 116.82)}
                 </Link>
               </div>
             ) : (
