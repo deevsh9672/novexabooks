@@ -89,6 +89,15 @@ export function diagnoseEmailDeliveryError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err || "");
   const lower = raw.toLowerCase();
 
+  if (lower.includes("only send testing emails to your own email address")) {
+    return "Resend test mode only delivers to your own Resend email until you verify novexabooks.com at resend.com/domains.";
+  }
+  if (lower.includes("resend api error") && lower.includes("not verified")) {
+    return "Sender domain is not verified in Resend. Verify novexabooks.com at resend.com/domains or use onboarding@resend.dev.";
+  }
+  if (lower.includes("resend api error")) {
+    return raw;
+  }
   if (lower.includes("xsmtpsib-")) {
     return "BREVO_API_KEY starts with 'xsmtpsib-' (SMTP key). In Brevo -> SMTP & API -> API Keys tab, generate an 'xkeysib-' API key and update BREVO_API_KEY.";
   }
@@ -99,15 +108,27 @@ export function diagnoseEmailDeliveryError(err: unknown): string {
     return "Sender email (EMAIL_FROM_ADDRESS) is not verified in Brevo -> Senders, Domains & Dedicated IPs -> Senders.";
   }
   if (lower.includes("key not found") || lower.includes("401")) {
-    return "Brevo rejected BREVO_API_KEY (401 Unauthorized / Key not found). Check BREVO_API_KEY in your environment and redeploy.";
+    return "Email provider rejected the API key (401 Unauthorized). Check RESEND_API_KEY / BREVO_API_KEY in your environment and redeploy.";
   }
   if (lower.includes("403") || lower.includes("not enabled") || lower.includes("activate")) {
-    return "Brevo transactional SMTP API is not activated yet (403 Forbidden). Complete Brevo account activation or contact Brevo support.";
+    return "Email provider rejected this request (403 Forbidden). Check domain verification or account activation.";
   }
   if (lower.includes("is missing")) {
     return "Email provider API key is missing in server environment variables.";
   }
-  return "Email delivery failed. Check Brevo API key (xkeysib-), Authorised IPs, and verified sender email.";
+  return "Email delivery failed. Check your Resend/Brevo API key and verified sender domain.";
+}
+
+function resolveResendFromAddress(): string {
+  const configured = (process.env.EMAIL_FROM || "").trim();
+  const safeName = serverEnv.emailFromName || brandConfig.name || "NOVEXABOOKS";
+  if (
+    configured &&
+    !/@(gmail|yahoo|outlook|hotmail|live)\.com/i.test(configured)
+  ) {
+    return configured;
+  }
+  return `${safeName} <onboarding@resend.dev>`;
 }
 
 async function dispatchEmail(params: {
@@ -139,9 +160,7 @@ async function dispatchEmail(params: {
   }
 
   const resend = new Resend(process.env.RESEND_API_KEY);
-  const from =
-    process.env.EMAIL_FROM ||
-    `${serverEnv.emailFromName} <${serverEnv.emailFromAddress}>`;
+  const from = resolveResendFromAddress();
 
   const result = await resend.emails.send({
     from,
@@ -149,6 +168,11 @@ async function dispatchEmail(params: {
     subject: params.subject,
     react: params.react,
   });
+  if (result.error) {
+    throw new Error(
+      `Resend API error (${(result.error as { statusCode?: number }).statusCode ?? 400}): ${result.error.message}`
+    );
+  }
   return { ok: true, provider: "resend" as const, result };
 }
 

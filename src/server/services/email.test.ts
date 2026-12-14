@@ -146,5 +146,10 @@ describe("Brevo transactional email service", () => {
         new Error('BREVO_API_KEY starts with "xsmtpsib-"')
       )
     ).toContain("xkeysib-");
+    expect(
+      diagnoseEmailDeliveryError(
+        new Error("Resend API error (403): You can only send testing emails to your own email address")
+      )
+    ).toContain("resend.com/domains");
   });
 });
