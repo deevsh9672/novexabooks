@@ -61,11 +61,20 @@ body {
   transform: translateY(0);
 }
 
-/* Deterrent for secure reader printing */
+/* Deterrent for secure reader printing & mobile image save */
 @media print {
-  .no-print-reader {
+  .no-print-reader,
+  .no-print-reader * {
     display: none !important;
+    visibility: hidden !important;
   }
+}
+
+.no-print-reader canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: none;
 }
 
 .dark input:-webkit-autofill,

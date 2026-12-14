@@ -259,50 +259,88 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
   }, [currentPage, manifest, loading]);
 
   useEffect(() => {
+    const clearClipBestEffort = () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText("").catch(() => {});
+        }
+      } catch {}
+    };
+
+    const triggerBlackout = (wipeClipboard = false) => {
+      setObscured(true);
+      if (wipeClipboard) clearClipBestEffort();
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
       if (
-        (e.ctrlKey || e.metaKey) &&
-        ["s", "p", "u", "c"].includes(e.key.toLowerCase())
+        e.key === "PrintScreen" ||
+        e.key === "Meta" ||
+        e.key === "OS" ||
+        (e.shiftKey && (e.metaKey || e.ctrlKey) && ["s", "3", "4", "5"].includes(k))
       ) {
         e.preventDefault();
+        triggerBlackout(true);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && ["s", "p", "u", "c", "a"].includes(k)) {
+        e.preventDefault();
+        if (k === "p" || k === "s") triggerBlackout(true);
       }
       if (
         e.key === "F12" ||
-        (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "i")
+        (e.ctrlKey && e.shiftKey && ["i", "j", "c"].includes(k))
       ) {
         e.preventDefault();
-        setObscured(true);
+        triggerBlackout(false);
       }
-      if (e.key === "ArrowRight") {
+      if (k === "arrowright") {
         setCurrentPage((p) => Math.min(numPages, p + 1));
-      } else if (e.key === "ArrowLeft") {
+      } else if (k === "arrowleft") {
         setCurrentPage((p) => Math.max(1, p - 1));
       }
     };
 
-    const onVisibility = () => setObscured(document.hidden);
-    const onBlur = () => setObscured(true);
-    const onFocus = () => setObscured(false);
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "PrintScreen") {
+        triggerBlackout(true);
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) triggerBlackout(false);
+    };
+    const onBlur = () => triggerBlackout(false);
+    const onBeforePrint = () => triggerBlackout(true);
+    const onCopy = (e: ClipboardEvent) => {
+      e.preventDefault();
+      triggerBlackout(true);
+    };
     const onResize = () => {
       if (window.innerWidth < 768) return;
       const widthDiff = Math.abs(window.outerWidth - window.innerWidth);
       const heightDiff = Math.abs(window.outerHeight - window.innerHeight);
       if (widthDiff > 260 || heightDiff > 260) {
-        setObscured(true);
+        triggerBlackout(false);
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("beforeprint", onBeforePrint);
+    document.addEventListener("copy", onCopy);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("blur", onBlur);
-    window.addEventListener("focus", onFocus);
     window.addEventListener("resize", onResize);
 
     return () => {
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("beforeprint", onBeforePrint);
+      document.removeEventListener("copy", onCopy);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("blur", onBlur);
-      window.removeEventListener("focus", onFocus);
       window.removeEventListener("resize", onResize);
     };
   }, [numPages]);
@@ -623,30 +661,31 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                 </div>
               </div>
             ) : (
-              <div className="relative overflow-auto max-w-full rounded-xl shadow-2xl border border-gold/25 bg-white">
+              <div className="relative overflow-auto max-w-full rounded-xl shadow-2xl border border-gold/25 bg-obsidian">
                 <canvas
                   ref={canvasRef}
-                  className={`block transition-all duration-200 ${
-                    obscured ? "blur-xl opacity-15" : ""
+                  onDragStart={(e) => e.preventDefault()}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className={`block bg-white transition-opacity duration-100 ${
+                    obscured ? "opacity-0 invisible" : "opacity-100"
                   }`}
                 />
 
-                {renderingPage && (
+                {renderingPage && !obscured && (
                   <div className="absolute inset-0 flex items-center justify-center bg-black/20">
                     <Loader2 className="w-6 h-6 text-gold animate-spin" />
                   </div>
                 )}
 
                 {obscured && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-obsidian/80 text-ivory">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-obsidian text-ivory">
                     <EyeOff className="w-8 h-8 text-gold mb-2" />
                     <p className="font-display text-xl font-bold">
-                      Protected View Paused
+                      Screenshot &amp; Capture Blocked
                     </p>
                     <p className="text-xs text-zinc-400 mt-1 max-w-xs">
-                      Content hides automatically when the window loses focus or
-                      developer tools are detected. Click inside the page to
-                      resume.
+                      Screen hidden automatically on screenshot shortcuts, window
+                      focus loss, or DevTools activity. Tap below to resume.
                     </p>
                     <button
                       type="button"
