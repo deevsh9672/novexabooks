@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
 import { generateOpaqueToken, sha256 } from "@/server/lib/crypto";
+import { resolveSiteOrigin } from "@/server/lib/env";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { AccessGrant, Order, User } from "@/server/models";
 import {
@@ -132,6 +133,7 @@ export async function POST(req: Request) {
     userEmail = user?.email || "";
   }
 
+  const { isHttps } = resolveSiteOrigin(req);
   const cookieVal = createReaderSessionToken(grantId, sessionId);
   const res = NextResponse.json({
     ok: true,
@@ -142,7 +144,7 @@ export async function POST(req: Request) {
   res.cookies.set(READER_COOKIE_NAME, cookieVal, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });

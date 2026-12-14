@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
+import { resolveSiteOrigin } from "@/server/lib/env";
 import { adminLoginSchema } from "@/server/lib/validation";
 import {
   ADMIN_COOKIE_NAME,
@@ -33,12 +34,13 @@ export async function POST(req: Request) {
     );
   }
 
+  const { isHttps } = resolveSiteOrigin(req);
   const token = createAdminSessionToken(parsed.data.email);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(ADMIN_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     path: "/",
     maxAge: 60 * 60 * 12,
   });

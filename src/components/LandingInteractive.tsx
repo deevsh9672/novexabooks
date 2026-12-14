@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import Link from "next/link";
 import {
   ArrowRight,
   BookOpen,
@@ -19,6 +20,7 @@ import { useThemeLang } from "./providers/ThemeLangProvider";
 import { dictionary } from "@/lib/i18n";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
+import { InlineBookPreview } from "./InlineBookPreview";
 import {
   VideoPreviewSection,
   type VideoPlaybackDescriptor,
@@ -185,10 +187,45 @@ export function LandingInteractive({
 
       <main className="flex-1">
         {/* HERO SECTION */}
-        <section className="relative overflow-hidden bg-obsidian-radial pt-10 pb-16 sm:pt-16 sm:pb-24">
+        <section className="relative overflow-hidden bg-obsidian-radial pt-8 pb-14 sm:pt-16 sm:pb-24">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-              <div className="lg:col-span-7 space-y-6 animate-fade-up">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              {/* Hero Book First on Mobile (order-1 on mobile, order-2 on desktop) */}
+              <div className="order-1 lg:order-2 lg:col-span-5 flex flex-col items-center">
+                <Link
+                  href="/read?preview=1"
+                  aria-label="Read 3 Pages Free"
+                  className="relative group animate-float-slow block"
+                >
+                  <div className="absolute -inset-6 bg-gold/20 blur-3xl rounded-full opacity-50 group-hover:opacity-75 transition-opacity" />
+                  <div className="relative rounded-2xl overflow-hidden shadow-[0_30px_70px_rgba(0,0,0,0.65)] border border-gold/30 transform -rotate-2 group-hover:rotate-0 transition-transform duration-500">
+                    <Image
+                      src={product.coverImage || "/images/book-cover.svg"}
+                      alt={productTitle}
+                      width={380}
+                      height={532}
+                      priority
+                      className="w-[240px] sm:w-[330px] h-auto object-cover"
+                    />
+                  </div>
+                </Link>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <Link
+                    href="/read?preview=1"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gold/15 border border-gold/35 text-gold text-xs font-bold hover:bg-gold/25 transition-colors"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>
+                      {lang === "hi"
+                        ? "पहले 3 पेज मुफ्त पढ़ें (22 पेज कुल)"
+                        : "Tap Book to Read 3 Pages Free • 22 Pages Total"}
+                    </span>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Hero Title + Payment CTA (order-2 below Book on mobile, order-1 on desktop) */}
+              <div className="order-2 lg:order-1 lg:col-span-7 space-y-6 animate-fade-up">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-gold/30 bg-gold/10 text-gold text-[11px] font-bold tracking-[0.18em] uppercase">
                   <Zap className="w-3.5 h-3.5" />
                   <span>{t.hero.badge}</span>
@@ -273,26 +310,17 @@ export function LandingInteractive({
                   </p>
                 </div>
               </div>
-
-              {/* Hero 3D Luxury Book Cover */}
-              <div className="lg:col-span-5 flex justify-center">
-                <div className="relative group animate-float-slow">
-                  <div className="absolute -inset-6 bg-gold/20 blur-3xl rounded-full opacity-50 group-hover:opacity-75 transition-opacity" />
-                  <div className="relative rounded-2xl overflow-hidden shadow-[0_30px_70px_rgba(0,0,0,0.65)] border border-gold/30 transform -rotate-2 group-hover:rotate-0 transition-transform duration-500">
-                    <Image
-                      src={product.coverImage || "/images/book-cover.svg"}
-                      alt={productTitle}
-                      width={380}
-                      height={532}
-                      priority
-                      className="w-[290px] sm:w-[350px] h-auto object-cover"
-                    />
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </section>
+
+        {/* INTERACTIVE 3-PAGE BOOK PREVIEW (Pages 1–3 Open -> Page 4–22 Locked -> Payment Below) */}
+        <InlineBookPreview
+          productTitle={productTitle}
+          priceInr={product.price}
+          totalPages={product.totalPages || 22}
+          onUnlockClick={() => setCheckoutOpen(true)}
+        />
 
         {/* VIDEO DEMO SECTION + AGENT ONBOARDING FORM */}
         <VideoPreviewSection

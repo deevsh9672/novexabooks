@@ -5,6 +5,7 @@ import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { customerLoginSchema } from "@/server/lib/validation";
 import { verifyPassword } from "@/server/lib/password";
 import { generateOpaqueToken, sha256 } from "@/server/lib/crypto";
+import { resolveSiteOrigin } from "@/server/lib/env";
 import { AccessGrant, Order, User } from "@/server/models";
 import {
   createReaderSessionToken,
@@ -144,12 +145,13 @@ export async function POST(req: Request) {
     grantId = String(grant._id);
   }
 
+  const { isHttps } = resolveSiteOrigin(req);
   const cookieVal = createReaderSessionToken(grantId, sessionId);
   const res = NextResponse.json({ ok: true, redirectTo: "/read" });
   res.cookies.set(READER_COOKIE_NAME, cookieVal, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });

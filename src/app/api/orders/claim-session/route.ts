@@ -7,7 +7,7 @@ import {
   sha256,
   verifySignedPayload,
 } from "@/server/lib/crypto";
-import { serverEnv } from "@/server/lib/env";
+import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
 import { getClientIp } from "@/server/lib/rate-limit";
 import { AccessGrant, Order } from "@/server/models";
 import {
@@ -115,12 +115,13 @@ export async function POST(req: Request) {
     grantId = String(grant._id);
   }
 
+  const { isHttps } = resolveSiteOrigin(req);
   const readerCookie = createReaderSessionToken(grantId, sessionId);
   const res = NextResponse.json({ ok: true, redirectTo: "/read" });
   res.cookies.set(READER_COOKIE_NAME, readerCookie, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });

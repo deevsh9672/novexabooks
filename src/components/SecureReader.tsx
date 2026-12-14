@@ -105,6 +105,9 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
 
     async function init() {
       try {
+        if (typeof window !== "undefined" && window.innerWidth < 640) {
+          setZoom(0.62);
+        }
         const url = previewMode
           ? "/api/reader/manifest?preview=1"
           : "/api/reader/manifest";
@@ -123,7 +126,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
 
         if (data.mode === "pdf") {
           const pdfjs = await import("pdfjs-dist");
-          pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+          pdfjs.GlobalWorkerOptions.workerSrc = "/api/reader/worker";
 
           const docRes = await fetch(
             `/api/reader/document?token=${encodeURIComponent(data.streamToken)}`,
@@ -281,9 +284,10 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
     const onBlur = () => setObscured(true);
     const onFocus = () => setObscured(false);
     const onResize = () => {
+      if (window.innerWidth < 768) return;
       const widthDiff = Math.abs(window.outerWidth - window.innerWidth);
       const heightDiff = Math.abs(window.outerHeight - window.innerHeight);
-      if (widthDiff > 220 || heightDiff > 220) {
+      if (widthDiff > 260 || heightDiff > 260) {
         setObscured(true);
       }
     };
@@ -362,9 +366,11 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
   if (error || !manifest) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian text-ivory">
-        <div className="max-w-md glass-card rounded-2xl p-8 border border-gold/30 text-center space-y-4">
-          <h1 className="font-display text-2xl font-bold">Session Expired</h1>
-          <p className="text-sm text-zinc-400">
+        <div className="max-w-md rounded-2xl bg-obsidian-100 text-ivory p-8 border border-gold/30 text-center space-y-4 shadow-2xl">
+          <h1 className="font-display text-2xl font-bold text-ivory">
+            Unable to Open Reader
+          </h1>
+          <p className="text-sm text-zinc-300">
             {error || "Please sign in or request a new magic reading link."}
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -566,7 +572,23 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col items-center py-8 px-4 relative">
+      {!manifest.isPreview && !manifest.hasPassword && (
+        <div className="bg-gold/10 border-b border-gold/25 px-4 py-2.5 text-center text-xs flex flex-wrap items-center justify-center gap-3">
+          <span>
+            Set a password for <strong>{manifest.userEmail}</strong> so you can
+            log back in anytime after logging out.
+          </span>
+          <button
+            type="button"
+            onClick={() => setPwdModalOpen(true)}
+            className="px-3 py-1 rounded-lg bg-gold text-obsidian-900 font-bold text-xs"
+          >
+            Set Password Now
+          </button>
+        </div>
+      )}
+
+      <main className="flex-1 flex flex-col items-center py-6 sm:py-8 px-3 sm:px-4 relative">
         {activeTab === "book" && (
           <>
             {isLockedPreviewPage ? (
@@ -800,7 +822,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
         >
-          <div className="relative w-full max-w-md glass-card bg-obsidian-100 rounded-2xl p-6 border border-gold/35 space-y-4">
+          <div className="relative w-full max-w-md glass-card bg-obsidian-100 text-ivory rounded-2xl p-6 border border-gold/35 space-y-4">
             <button
               type="button"
               onClick={() => setPwdModalOpen(false)}
