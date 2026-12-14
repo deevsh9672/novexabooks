@@ -25,7 +25,8 @@ export async function connectDB(): Promise<typeof mongoose> {
   }
 
   if (!cached.promise) {
-    const timeoutMs = isDemoFallbackEnabled() ? 1500 : 5000;
+    const isLocalMongo = /127\.0\.0\.1|localhost/i.test(serverEnv.mongodbUri);
+    const timeoutMs = isLocalMongo && isDemoFallbackEnabled() ? 1500 : 8000;
     cached.promise = mongoose
       .connect(serverEnv.mongodbUri, {
         bufferCommands: false,
