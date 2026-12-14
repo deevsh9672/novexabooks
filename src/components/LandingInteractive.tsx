@@ -436,7 +436,12 @@ export function LandingInteractive({
               <div className="md:col-span-4 flex flex-col items-center text-center">
                 <div className="w-32 h-32 rounded-full bg-gold-gradient p-1 shadow-xl">
                   <div className="w-full h-full rounded-full bg-obsidian-100 flex items-center justify-center font-display text-4xl font-bold text-gold">
-                    AM
+                    {brandConfig.author.name
+                      .split(/\s+/)
+                      .map((part) => part[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase()}
                   </div>
                 </div>
                 <h3 className="font-display text-xl font-bold mt-4">
