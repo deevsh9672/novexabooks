@@ -20,6 +20,7 @@ import { dictionary } from "@/lib/i18n";
 import { getGstBreakdown, formatInr } from "@/lib/pricing";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
+import { CheckoutForm } from "./CheckoutModal";
 import { InlineBookPreview } from "./InlineBookPreview";
 import {
   VideoPreviewSection,
@@ -27,10 +28,6 @@ import {
 } from "./VideoPreviewSection";
 import { brandConfig } from "@/config/brand";
 
-const CheckoutForm = dynamic(
-  () => import("./CheckoutModal").then((m) => m.CheckoutForm),
-  { ssr: false }
-);
 const ExitIntentPopup = dynamic(
   () => import("./ExitIntentPopup").then((m) => m.ExitIntentPopup),
   { ssr: false }
@@ -150,6 +147,17 @@ export function LandingInteractive({
       : 0;
   const gst = getGstBreakdown(product.price);
 
+  const scrollToCheckout = () => {
+    const el = document.getElementById("instant-checkout");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      const nameInput = el.querySelector<HTMLInputElement>('input[name="name"]');
+      if (nameInput) setTimeout(() => nameInput.focus(), 450);
+    } else {
+      setCheckoutOpen(true);
+    }
+  };
+
   async function submitReview(e: React.FormEvent) {
     e.preventDefault();
     setReviewStatus("Submitting...");
@@ -183,56 +191,62 @@ export function LandingInteractive({
         announcement={settings.announcementBar}
         announcementHi={settings.announcementBarHi}
         showShop={settings.showShop}
-        onBuyClick={() => setCheckoutOpen(true)}
+        onBuyClick={scrollToCheckout}
       />
 
       <main className="flex-1">
         {/* HERO SECTION */}
-        <section className="relative overflow-hidden bg-obsidian-radial pt-8 pb-14 sm:pt-16 sm:pb-24">
+        <section className="relative overflow-hidden bg-obsidian-radial bg-luxury-grid pt-8 pb-14 sm:pt-14 sm:pb-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               {/* Hero Book First on Mobile (order-1 on mobile, order-2 on desktop) */}
               <div className="order-1 lg:order-2 lg:col-span-5 flex flex-col items-center">
-                <Link
-                  href="/read?preview=1"
-                  aria-label="Read 3 Pages Free"
-                  className="relative group animate-float-slow block"
-                >
-                  <div className="hidden sm:block absolute -inset-6 bg-gold/20 blur-3xl rounded-full opacity-50 group-hover:opacity-75 transition-opacity" />
-                  <div className="relative rounded-2xl overflow-hidden shadow-[0_30px_70px_rgba(0,0,0,0.65)] border border-gold/30 transform -rotate-2 group-hover:rotate-0 transition-transform duration-500">
-                    <Image
-                      src={product.coverImage || "/images/book-cover.svg"}
-                      alt={productTitle}
-                      width={380}
-                      height={532}
-                      priority
-                      className="w-[240px] sm:w-[330px] h-auto object-cover"
-                    />
+                <div className="relative p-4 sm:p-6 rounded-3xl border border-gold/25 bg-white/60 dark:bg-obsidian-100/80 shadow-[0_24px_80px_rgba(232,185,49,0.12)]">
+                  <div className="flex items-center justify-between gap-2 mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                    <span>FREE PREVIEW • 3 PAGES</span>
+                    <span>22 PAGES TOTAL</span>
                   </div>
-                </Link>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                   <Link
                     href="/read?preview=1"
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gold/15 border border-gold/35 text-gold text-xs font-bold hover:bg-gold/25 transition-colors"
+                    aria-label="Read 3 Pages Free"
+                    className="relative group block"
                   >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>
-                      {lang === "hi"
-                        ? "पहले 3 पेज मुफ्त पढ़ें (22 पेज कुल)"
-                        : "Tap Book to Read 3 Pages Free • 22 Pages Total"}
-                    </span>
+                    <div className="hidden sm:block absolute -inset-6 bg-gold/20 blur-3xl rounded-full opacity-45 group-hover:opacity-70 transition-opacity" />
+                    <div className="relative rounded-2xl overflow-hidden shadow-[0_25px_60px_rgba(0,0,0,0.55)] border border-gold/35 group-hover:scale-[1.01] transition-transform duration-300">
+                      <Image
+                        src={product.coverImage || "/images/book-cover.svg"}
+                        alt={productTitle}
+                        width={380}
+                        height={532}
+                        priority
+                        className="w-[230px] sm:w-[310px] h-auto object-cover mx-auto"
+                      />
+                    </div>
                   </Link>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <a
+                      href="#book-preview"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gold/15 border border-gold/40 text-gold text-xs font-bold hover:bg-gold/25 transition-colors"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>
+                        {lang === "hi"
+                          ? "पहले 3 पेज मुफ्त पढ़ें ↓"
+                          : "Read 3 Pages Free ↓"}
+                      </span>
+                    </a>
+                  </div>
                 </div>
               </div>
 
               {/* Hero Title + Payment CTA (order-2 below Book on mobile, order-1 on desktop) */}
-              <div className="order-2 lg:order-1 lg:col-span-7 space-y-6 animate-fade-up">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-gold/30 bg-gold/10 text-gold text-[11px] font-bold tracking-[0.18em] uppercase">
+              <div className="order-2 lg:order-1 lg:col-span-7 space-y-5 animate-fade-up">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-gold/35 bg-gold/10 text-gold text-[11px] font-bold tracking-[0.18em] uppercase">
                   <Zap className="w-3.5 h-3.5" />
                   <span>{t.hero.badge}</span>
                 </div>
 
-                <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.75rem] font-bold leading-[1.08] tracking-tight">
+                <h1 className="font-display text-3xl sm:text-5xl lg:text-[3.6rem] font-bold leading-[1.08] tracking-tight">
                   {heroTitle}
                 </h1>
 
@@ -240,8 +254,24 @@ export function LandingInteractive({
                   {heroSubtitle}
                 </p>
 
+                <div className="flex flex-wrap gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                  {[
+                    lang === "hi" ? "3 पेज फ्री प्रीव्यू" : "3 Free Preview Pages",
+                    lang === "hi" ? "2 HD वीडियो शामिल" : "2 HD Video Briefings",
+                    lang === "hi" ? "ईमेल + पासवर्ड लॉगिन" : "Email + Password Access",
+                  ].map((chip) => (
+                    <span
+                      key={chip}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 dark:bg-obsidian-100 border border-zinc-200 dark:border-zinc-800"
+                    >
+                      <Check className="w-3.5 h-3.5 text-gold" />
+                      {chip}
+                    </span>
+                  ))}
+                </div>
+
                 {/* Price + CTA cluster */}
-                <div className="glass-card rounded-3xl p-5 sm:p-6 max-w-xl space-y-4 border border-gold/30 shadow-[0_20px_60px_rgba(212,175,55,0.08)]">
+                <div className="glass-card rounded-3xl p-5 sm:p-6 max-w-xl space-y-4 border border-gold/35 shadow-[0_20px_60px_rgba(232,185,49,0.08)]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-gold font-bold">
@@ -259,7 +289,7 @@ export function LandingInteractive({
                           </span>
                         )}
                         {savingsPct > 0 && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 dark:text-emerald-400 text-xs font-bold">
                             {t.hero.saveLabel} {savingsPct}%
                           </span>
                         )}
@@ -283,12 +313,12 @@ export function LandingInteractive({
                   <div className="flex flex-col sm:flex-row gap-3">
                     <button
                       type="button"
-                      onClick={() => setCheckoutOpen(true)}
+                      onClick={scrollToCheckout}
                       className="flex-1 py-4 px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-base shadow-xl shadow-gold/25 hover:brightness-105 transition-all flex items-center justify-center gap-2"
                     >
                       <span>
                         {lang === "hi"
-                          ? `अनलॉक करें • ₹${formatInr(product.price)}`
+                          ? `डिटेल भरें & पे करें • ₹${formatInr(product.price)}`
                           : `Unlock Full Book • ₹${formatInr(product.price)}`}
                       </span>
                       <ArrowRight className="w-4 h-4" />
@@ -299,7 +329,7 @@ export function LandingInteractive({
                       className="py-4 px-6 rounded-xl border border-gold/45 text-gold font-semibold text-sm flex items-center justify-center gap-2 hover:bg-gold/10 transition-colors"
                     >
                       <BookOpen className="w-4 h-4" />
-                      <span>{lang === "hi" ? "3 पेज मुफ्त पढ़ें" : "Read 3 Pages Free"}</span>
+                      <span>{lang === "hi" ? "3 पेज मुफ्त पढ़ें" : "Full PDF Preview"}</span>
                     </a>
                   </div>
 
@@ -313,69 +343,65 @@ export function LandingInteractive({
           </div>
         </section>
 
-        {/* INTERACTIVE 3-PAGE BOOK PREVIEW (Pages 1–3 Open -> Page 4–22 Locked -> Payment Below) */}
+        {/* INTERACTIVE 3-PAGE BOOK PREVIEW (Pages 1–3 Open -> Page 4–22 Locked -> Details & Pay Below) */}
         <InlineBookPreview
           productTitle={productTitle}
           priceInr={product.price}
           totalPages={product.totalPages || 22}
-          onUnlockClick={() => setCheckoutOpen(true)}
+          onUnlockClick={scrollToCheckout}
         />
+
+        {/* INLINE DETAILS-FIRST CHECKOUT SECTION RIGHT UNDER BOOK PREVIEW */}
+        <section
+          id="instant-checkout"
+          className="py-12 sm:py-16 border-b border-zinc-200/70 dark:border-zinc-900 bg-obsidian-radial"
+        >
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-5 space-y-5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 border border-gold/30 text-[11px] font-bold tracking-[0.18em] uppercase text-gold">
+                STEP 1: DETAILS • STEP 2: PAY ₹{formatInr(product.price)}
+              </span>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
+                {lang === "hi"
+                  ? "अपनी डिटेल भरें और तुरंत पूरी 22-पेज किताब अनलॉक करें"
+                  : "Fill Your Details First, Then Pay Securely Below"}
+              </h2>
+              <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                {lang === "hi"
+                  ? `बुक की कीमत ₹${formatInr(gst.bookPrice)} + 18% GST (₹${formatInr(gst.gstAmount)}) = कुल ₹${formatInr(product.price)}। पेमेंट होते ही बिना डाउनलोड वाला सुरक्षित रीडर और दोनों वीडियो खुल जाएंगे।`
+                  : `Book ₹${formatInr(gst.bookPrice)} + 18% GST (₹${formatInr(gst.gstAmount)}) = ₹${formatInr(product.price)} total. Pay via UPI, GPay, PhonePe, or Card for instant access.`}
+              </p>
+              <ul className="space-y-2.5 text-sm">
+                {[
+                  lang === "hi"
+                    ? "सभी 22 पेज + दोनों 60s वीडियो तुरंत अनलॉक"
+                    : "All 22 Pages + Both 1-Minute Videos Unlocked",
+                  lang === "hi"
+                    ? "ईमेल मैजिक लिंक + अपना पासवर्ड सेट करने की सुविधा"
+                    : "Email Magic Link + Set Your Own Login Password",
+                  lang === "hi"
+                    ? "3 डिवाइस तक सुरक्षित ऑनलाइन रीडर (Zero Download)"
+                    : "Protected Browser Reader (Up to 3 Devices • No Download)",
+                ].map((pt) => (
+                  <li key={pt} className="flex items-start gap-2.5">
+                    <Check className="w-4 h-4 text-gold shrink-0 mt-0.5" />
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="lg:col-span-7">
+              <CheckoutForm product={product} initialCoupon={prefillCoupon} />
+            </div>
+          </div>
+        </section>
 
         {/* VIDEO DEMO SECTION + AGENT ONBOARDING FORM */}
         <VideoPreviewSection
           playback={previewPlayback}
           secondaryPlayback={secondaryPlayback}
         />
-
-        {/* PROBLEM / SOLUTION */}
-        <section className="py-16 sm:py-24 border-y border-zinc-200/60 dark:border-zinc-900 bg-ivory-muted/40 dark:bg-obsidian-100/40">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 reveal-on-scroll">
-            <div className="text-center max-w-2xl mx-auto mb-12 space-y-2">
-              <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
-                {t.problemSolution.eyebrow}
-              </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold">
-                {t.problemSolution.title}
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="rounded-2xl border border-zinc-300/70 dark:border-zinc-800 bg-white/70 dark:bg-obsidian-200/70 p-6 sm:p-8 space-y-4">
-                <h3 className="font-display text-2xl font-bold text-zinc-500">
-                  {t.problemSolution.oldTitle}
-                </h3>
-                <ul className="space-y-3">
-                  {t.problemSolution.oldPoints.map((pt, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-3 text-sm text-zinc-600 dark:text-zinc-400"
-                    >
-                      <X className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="rounded-2xl glass-card border border-gold/40 p-6 sm:p-8 space-y-4 shadow-xl shadow-gold/5">
-                <h3 className="font-display text-2xl font-bold gold-text">
-                  {t.problemSolution.newTitle}
-                </h3>
-                <ul className="space-y-3">
-                  {t.problemSolution.newPoints.map((pt, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-3 text-sm font-medium"
-                    >
-                      <Check className="w-4 h-4 text-gold shrink-0 mt-0.5" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
 
         {/* WHAT YOU WILL LEARN */}
         <section id="inside" className="py-16 sm:py-24">
@@ -578,15 +604,16 @@ export function LandingInteractive({
             {/* Bottom CTA Banner */}
             <div className="mt-14 glass-card rounded-2xl p-8 text-center border border-gold/35 space-y-4">
               <h3 className="font-display text-2xl sm:text-3xl font-bold">
-                Ready to Build Asymmetric Leverage?
+                Ready to Unlock All 22 Pages + 2 Videos?
               </h3>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                Instant in-browser reading + bonus video vault for ₹
-                {product.price.toLocaleString("en-IN")}.
+                Book ₹{formatInr(gst.bookPrice)} + 18% GST (₹
+                {formatInr(gst.gstAmount)}) = ₹{formatInr(product.price)} total
+                with instant browser reader &amp; password login.
               </p>
               <button
                 type="button"
-                onClick={() => setCheckoutOpen(true)}
+                onClick={scrollToCheckout}
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-base shadow-xl shadow-gold/20 hover:brightness-105"
               >
                 <span>{t.hero.ctaPrimary}</span>
@@ -614,7 +641,7 @@ export function LandingInteractive({
         </div>
         <button
           type="button"
-          onClick={() => setCheckoutOpen(true)}
+          onClick={scrollToCheckout}
           className="px-5 py-2.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-lg"
         >
           Pay ₹{formatInr(product.price)}

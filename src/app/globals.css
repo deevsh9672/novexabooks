@@ -3,25 +3,25 @@
 @tailwind utilities;
 
 :root {
-  --bg-primary: #faf8f2;
+  --bg-primary: #fcfbf8;
   --bg-elevated: #ffffff;
-  --bg-glass: rgba(255, 255, 255, 0.78);
-  --text-primary: #0d0d12;
+  --bg-glass: rgba(255, 255, 255, 0.94);
+  --text-primary: #0b0b10;
   --text-muted: #52525b;
-  --border-subtle: rgba(13, 13, 18, 0.1);
-  --accent: #b88e1d;
-  --accent-bright: #d4af37;
+  --border-subtle: rgba(182, 132, 22, 0.22);
+  --accent: #c9931b;
+  --accent-bright: #e8b931;
 }
 
 .dark {
-  --bg-primary: #0a0a0d;
-  --bg-elevated: #121217;
-  --bg-glass: rgba(18, 18, 23, 0.92);
-  --text-primary: #faf8f2;
+  --bg-primary: #08080c;
+  --bg-elevated: #111118;
+  --bg-glass: rgba(17, 17, 24, 0.94);
+  --text-primary: #fcfbf8;
   --text-muted: #a1a1aa;
-  --border-subtle: rgba(212, 175, 55, 0.22);
-  --accent: #d4af37;
-  --accent-bright: #f3d97e;
+  --border-subtle: rgba(232, 185, 49, 0.24);
+  --accent: #e8b931;
+  --accent-bright: #fbe69b;
 }
 
 html {
@@ -40,8 +40,18 @@ body {
   border: 1px solid var(--border-subtle);
 }
 
+.bg-luxury-grid {
+  background-image: linear-gradient(
+      to right,
+      rgba(232, 185, 49, 0.05) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, rgba(232, 185, 49, 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
 .gold-text {
-  background: linear-gradient(135deg, #f3d97e 0%, #d4af37 50%, #9e7e1e 100%);
+  background: linear-gradient(135deg, #fbe69b 0%, #e8b931 52%, #b68416 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

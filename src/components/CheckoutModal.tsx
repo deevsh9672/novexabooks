@@ -9,7 +9,6 @@ import {
   Tag,
   X,
   Loader2,
-  Sparkles,
 } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
 import { dictionary } from "@/lib/i18n";
@@ -75,6 +74,7 @@ export function CheckoutForm({
   } | null>(null);
   const [couponMsg, setCouponMsg] = useState("");
   const [couponLoading, setCouponLoading] = useState(false);
+  const [showCoupon, setShowCoupon] = useState(Boolean(initialCoupon));
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -235,12 +235,19 @@ export function CheckoutForm({
         </button>
       )}
 
-      <div className="mb-6">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase text-gold">
-          <Sparkles className="w-3.5 h-3.5" />
-          INSTANT DIGITAL DELIVERY
-        </span>
-        <h3 className="font-display text-2xl sm:text-3xl font-bold mt-1">
+      <div className="mb-5">
+        <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold tracking-[0.16em] uppercase text-gold mb-2">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold/15 border border-gold/30">
+            1. Details
+          </span>
+          <span className="text-zinc-500">→</span>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold/10 border border-gold/25">
+            2. Pay ₹{formatInr(payableAmount)}
+          </span>
+          <span className="text-zinc-500">→</span>
+          <span className="text-zinc-400">3. Instant Reader</span>
+        </div>
+        <h3 className="font-display text-2xl sm:text-3xl font-bold">
           {t.title}
         </h3>
         <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1">
@@ -276,19 +283,40 @@ export function CheckoutForm({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
-              {t.nameLabel}
-            </label>
-            <input
-              type="text"
-              required
-              minLength={2}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Aarav Sharma"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                {t.nameLabel}
+              </label>
+              <input
+                type="text"
+                name="name"
+                autoComplete="name"
+                required
+                minLength={2}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Rahul Verma"
+                className="w-full px-3.5 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                {t.phoneLabel}
+              </label>
+              <input
+                type="tel"
+                name="phone"
+                autoComplete="tel"
+                inputMode="numeric"
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="9876543210"
+                className="w-full px-3.5 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              />
+            </div>
           </div>
 
           <div>
@@ -297,63 +325,62 @@ export function CheckoutForm({
             </label>
             <input
               type="email"
+              name="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="aarav@gmail.com"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              placeholder="rahul@gmail.com"
+              className="w-full px-3.5 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
-              {t.phoneLabel}
-            </label>
-            <input
-              type="tel"
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="9876543210"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
-              {t.couponLabel}
-            </label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Tag className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                  placeholder="SOVEREIGN10"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm uppercase focus:border-gold focus:outline-none"
-                />
+          {!showCoupon ? (
+            <button
+              type="button"
+              onClick={() => setShowCoupon(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold hover:underline"
+            >
+              <Tag className="w-3.5 h-3.5" />
+              <span>{t.couponLabel}</span>
+            </button>
+          ) : (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                {t.couponLabel}
+              </label>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Tag className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    placeholder="SOVEREIGN10"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm uppercase focus:border-gold focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  disabled={couponLoading}
+                  className="px-4 py-2.5 rounded-xl border border-gold/40 text-gold font-semibold text-xs uppercase tracking-wider hover:bg-gold/10"
+                >
+                  {couponLoading ? "..." : t.apply}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={handleApplyCoupon}
-                disabled={couponLoading}
-                className="px-4 py-2.5 rounded-xl border border-gold/40 text-gold font-semibold text-xs uppercase tracking-wider hover:bg-gold/10"
-              >
-                {couponLoading ? "..." : t.apply}
-              </button>
+              {couponMsg && (
+                <p
+                  className={`text-xs mt-1.5 flex items-center gap-1 ${
+                    appliedCoupon ? "text-emerald-500" : "text-rose-400"
+                  }`}
+                >
+                  {appliedCoupon && <CheckCircle2 className="w-3.5 h-3.5" />}
+                  {couponMsg}
+                </p>
+              )}
             </div>
-            {couponMsg && (
-              <p
-                className={`text-xs mt-1.5 flex items-center gap-1 ${
-                  appliedCoupon ? "text-emerald-500" : "text-rose-400"
-                }`}
-              >
-                {appliedCoupon && <CheckCircle2 className="w-3.5 h-3.5" />}
-                {couponMsg}
-              </p>
-            )}
-          </div>
+          )}
 
           <div className="rounded-xl bg-zinc-100 dark:bg-obsidian-200/90 border border-zinc-200 dark:border-zinc-800 p-4 space-y-2">
             <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">

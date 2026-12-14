@@ -86,25 +86,25 @@ export function InlineBookPreview({
   return (
     <section
       id="book-preview"
-      className="py-10 sm:py-16 border-b border-zinc-200/60 dark:border-zinc-900 bg-obsidian-100/20"
+      className="py-10 sm:py-16 border-b border-zinc-200/70 dark:border-zinc-900 bg-ivory-muted/50 dark:bg-obsidian-200/50"
     >
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">
         <div className="text-center space-y-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.2em] uppercase text-gold">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/10 border border-gold/30 text-[11px] font-bold tracking-[0.18em] uppercase text-gold">
             <BookOpen className="w-3.5 h-3.5" />
             {lang === "hi"
               ? "बुक प्रीव्यू • पहले 3 पेज फ्री पढ़ें"
               : `FREE BOOK PREVIEW • PAGES 1–3 OF ${totalPages}`}
           </span>
-          <h2 className="font-display text-2xl sm:text-4xl font-bold">
+          <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight">
             {lang === "hi"
               ? "पेमेंट से पहले किताब के पहले 3 पेज पढ़ें"
-              : "Read the First 3 Pages Inside Your Browser"}
+              : "Read the First 3 Pages Before You Pay"}
           </h2>
-          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
             {lang === "hi"
-              ? `पेज 1 से 3 मुफ्त खुले हैं। पेज 4 से ${totalPages} अनलॉक करने के लिए नीचे भुगतान करें।`
-              : `Pages 1–3 are open free below. Pages 4–${totalPages} unlock instantly after payment (zero download).`}
+              ? `पेज 1 से 3 मुफ्त खुले हैं। पेज 4 से ${totalPages} अनलॉक करने के लिए नीचे अपनी डिटेल भरें।`
+              : `Pages 1–3 are open free below. Enter your details right underneath to unlock Pages 4–${totalPages}.`}
           </p>
         </div>
 
@@ -117,8 +117,8 @@ export function InlineBookPreview({
               onClick={() => setActivePage(p)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all ${
                 activePage === p
-                  ? "bg-gold text-obsidian-900 shadow-lg shadow-gold/20"
-                  : "border border-zinc-700/70 text-zinc-400 hover:border-gold"
+                  ? "bg-gold-gradient text-obsidian-900 shadow-lg shadow-gold/25"
+                  : "bg-white/80 dark:bg-obsidian-100 border border-zinc-300/80 dark:border-zinc-700/80 text-zinc-600 dark:text-zinc-300 hover:border-gold"
               }`}
             >
               {p > 3 && <Lock className="w-3 h-3" />}
@@ -131,8 +131,8 @@ export function InlineBookPreview({
           ))}
         </div>
 
-        {/* Interactive Page Surface */}
-        <div className="glass-card rounded-3xl border border-gold/35 p-6 sm:p-8 shadow-2xl select-none space-y-6">
+        {/* Interactive Folio Surface */}
+        <div className="relative glass-card rounded-3xl border border-gold/40 p-5 sm:p-8 shadow-[0_24px_70px_rgba(0,0,0,0.22)] select-none space-y-6">
           {!isLocked && current ? (
             <>
               <div className="flex items-center justify-between border-b border-gold/20 pb-3">
@@ -181,14 +181,14 @@ export function InlineBookPreview({
             </div>
           )}
 
-          {/* Footer Navigation + Direct Payment CTA Below Book */}
+          {/* Footer Navigation + Direct Unlock CTA */}
           <div className="pt-4 border-t border-gold/20 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 disabled={activePage <= 1}
                 onClick={() => setActivePage((p) => Math.max(1, p - 1))}
-                className="px-3 py-2 rounded-xl border border-zinc-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40 hover:border-gold"
+                className="px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40 hover:border-gold"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>Prev</span>
@@ -197,28 +197,28 @@ export function InlineBookPreview({
                 type="button"
                 disabled={activePage >= 4}
                 onClick={() => setActivePage((p) => Math.min(4, p + 1))}
-                className="px-3 py-2 rounded-xl border border-zinc-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40 hover:border-gold"
+                className="px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40 hover:border-gold"
               >
                 <span>{activePage === 3 ? "Next (Unlock Page 4)" : "Next"}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
               <Link
                 href="/read?preview=1"
-                className="px-3 py-2 rounded-xl border border-gold/40 text-gold text-xs font-semibold hover:bg-gold/10"
+                className="px-3 py-2 rounded-xl border border-gold/45 text-gold text-xs font-semibold hover:bg-gold/10"
               >
-                Full PDF Reader (3 Free)
+                Open Full Screen Reader
               </Link>
             </div>
 
             <button
               type="button"
               onClick={onUnlockClick}
-              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-xl shadow-gold/20 hover:brightness-105 flex items-center justify-center gap-2"
+              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-xl shadow-gold/25 hover:brightness-105 flex items-center justify-center gap-2"
             >
               <span>
                 {lang === "hi"
-                  ? `पेमेंट करें (₹${formatInr(gst.bookPrice)} + 18% GST) • ₹${formatInr(priceInr)}`
-                  : `Pay ₹${formatInr(priceInr)} (₹${formatInr(gst.bookPrice)} + GST)`}
+                  ? `नीचे डिटेल भरें & पे करें • ₹${formatInr(priceInr)}`
+                  : `Unlock Below • ₹${formatInr(priceInr)}`}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>

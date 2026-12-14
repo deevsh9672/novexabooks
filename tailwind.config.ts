@@ -11,21 +11,21 @@ const config: Config = {
     extend: {
       colors: {
         obsidian: {
-          DEFAULT: "#0A0A0D",
-          50: "#18181F",
-          100: "#121217",
-          200: "#0E0E13",
-          900: "#050507",
+          DEFAULT: "#08080C",
+          50: "#181822",
+          100: "#111118",
+          200: "#0D0D14",
+          900: "#040407",
         },
         gold: {
-          DEFAULT: "#D4AF37",
-          light: "#F3D97E",
-          dark: "#9E7E1E",
-          muted: "rgba(212, 175, 55, 0.16)",
+          DEFAULT: "#E8B931",
+          light: "#FBE69B",
+          dark: "#B68416",
+          muted: "rgba(232, 185, 49, 0.16)",
         },
         ivory: {
-          DEFAULT: "#FAF8F2",
-          muted: "#EFECE3",
+          DEFAULT: "#FCFBF8",
+          muted: "#F3EFE6",
         },
       },
       fontFamily: {
@@ -35,9 +35,9 @@ const config: Config = {
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       backgroundImage: {
-        "gold-gradient": "linear-gradient(135deg, #F3D97E 0%, #D4AF37 50%, #9E7E1E 100%)",
+        "gold-gradient": "linear-gradient(135deg, #FBE69B 0%, #E8B931 52%, #C9931B 100%)",
         "obsidian-radial":
-          "radial-gradient(ellipse 80% 50% at 50% -20%, rgba(212, 175, 55, 0.16), transparent)",
+          "radial-gradient(ellipse 85% 55% at 50% -15%, rgba(232, 185, 49, 0.18), transparent)",
       },
       keyframes: {
         "fade-up": {
