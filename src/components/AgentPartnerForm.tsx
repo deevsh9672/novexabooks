@@ -12,7 +12,13 @@ import {
 } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
 
-export function AgentPartnerForm() {
+export function AgentPartnerForm({
+  embedded = false,
+  onSuccess,
+}: {
+  embedded?: boolean;
+  onSuccess?: () => void;
+}) {
   const { lang } = useThemeLang();
   const [name, setName] = useState("");
   const [aadhaarNumber, setAadhaarNumber] = useState("");
@@ -49,6 +55,7 @@ export function AgentPartnerForm() {
       setAadhaarNumber("");
       setPhone("");
       setCity("");
+      if (onSuccess) onSuccess();
     } catch {
       setErrorMsg("Network error. Please retry.");
     } finally {
@@ -57,8 +64,17 @@ export function AgentPartnerForm() {
   }
 
   return (
-    <div id="agent-partner" className="mt-14 max-w-3xl mx-auto">
-      <div className="glass-card rounded-3xl p-6 sm:p-10 border border-gold/35 shadow-2xl space-y-6">
+    <div
+      id="agent-partner"
+      className={embedded ? "w-full" : "mt-14 max-w-3xl mx-auto"}
+    >
+      <div
+        className={
+          embedded
+            ? "space-y-5 text-ivory"
+            : "glass-card rounded-3xl p-6 sm:p-10 border border-gold/35 shadow-2xl space-y-6"
+        }
+      >
         <div className="space-y-2 text-center">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.2em] uppercase text-gold">
             <BadgeCheck className="w-4 h-4" />

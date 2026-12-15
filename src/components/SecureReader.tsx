@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
+  BadgeCheck,
   ChevronLeft,
   ChevronRight,
   EyeOff,
@@ -23,6 +24,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { DemoBriefingPlayer } from "./DemoBriefingPlayer";
+import { AgentPartnerForm } from "./AgentPartnerForm";
 import { formatInr } from "@/lib/pricing";
 
 interface BonusVideo {
@@ -70,11 +72,12 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
   const [readerTheme, setReaderTheme] = useState<"dark" | "light">("dark");
   const [renderingPage, setRenderingPage] = useState(false);
   const [obscured, setObscured] = useState(false);
-  const [activeTab, setActiveTab] = useState<"book" | "videos" | "action">(
-    "book"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "book" | "videos" | "agent" | "action"
+  >("book");
   const [revokingOthers, setRevokingOthers] = useState(false);
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [agentPopupOpen, setAgentPopupOpen] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [pwdStatus, setPwdStatus] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
@@ -261,6 +264,26 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
     }, 450);
     return () => clearTimeout(timer);
   }, [currentPage, manifest, loading]);
+
+  // Show Agent Partner onboarding popup while a paid buyer reads Page 2+
+  useEffect(() => {
+    if (!manifest || loading || manifest.isPreview || activeTab !== "book") return;
+    if (currentPage < 2) return;
+    if (typeof window === "undefined") return;
+    if (localStorage.getItem("novexabooks_agent_popup_seen") === "1") return;
+
+    const timer = setTimeout(() => {
+      setAgentPopupOpen(true);
+    }, 1100);
+    return () => clearTimeout(timer);
+  }, [currentPage, manifest, loading, activeTab]);
+
+  function dismissAgentPopup() {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("novexabooks_agent_popup_seen", "1");
+    }
+    setAgentPopupOpen(false);
+  }
 
   useEffect(() => {
     const clearClipBestEffort = () => {
@@ -497,6 +520,20 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
               )}
               <span>Bonus Videos</span>
             </button>
+            {!manifest.isPreview && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("agent")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+                  activeTab === "agent"
+                    ? "bg-gold text-obsidian-900"
+                    : "border border-gold/40 text-gold"
+                }`}
+              >
+                <BadgeCheck className="w-3.5 h-3.5" />
+                <span>Partner Agent</span>
+              </button>
+            )}
             {manifest.enableStartWorkingModule && !manifest.isPreview && (
               <button
                 type="button"
@@ -831,6 +868,19 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
           </div>
         )}
 
+        {activeTab === "agent" && !manifest.isPreview && (
+          <div className="dark w-full max-w-3xl glass-card bg-obsidian-100 text-ivory rounded-3xl p-6 sm:p-10 border border-gold/35 shadow-2xl">
+            <AgentPartnerForm
+              embedded
+              onSuccess={() => {
+                if (typeof window !== "undefined") {
+                  localStorage.setItem("novexabooks_agent_popup_seen", "1");
+                }
+              }}
+            />
+          </div>
+        )}
+
         {activeTab === "action" && manifest.enableStartWorkingModule && (
           <div className="w-full max-w-3xl glass-card rounded-2xl p-8 border border-gold/30 space-y-4">
             <span className="text-xs font-bold uppercase tracking-widest text-gold">
@@ -900,6 +950,43 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                 <p className="text-xs text-gold text-center">{pwdStatus}</p>
               )}
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* PAID BUYER AGENT PARTNER POPUP */}
+      {agentPopupOpen && manifest && !manifest.isPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Partner & Insurance Agent Onboarding"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
+        >
+          <div className="dark relative w-full max-w-2xl glass-card bg-obsidian-100 text-ivory rounded-3xl p-6 sm:p-8 border border-gold/40 shadow-2xl my-8">
+            <button
+              type="button"
+              onClick={dismissAgentPopup}
+              aria-label="Close agent form"
+              className="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-gold"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <AgentPartnerForm
+              embedded
+              onSuccess={() => {
+                if (typeof window !== "undefined") {
+                  localStorage.setItem("novexabooks_agent_popup_seen", "1");
+                }
+                setTimeout(() => setAgentPopupOpen(false), 1600);
+              }}
+            />
+            <button
+              type="button"
+              onClick={dismissAgentPopup}
+              className="mt-4 w-full py-2 text-xs text-zinc-400 hover:text-gold"
+            >
+              Continue Reading Book →
+            </button>
           </div>
         </div>
       )}

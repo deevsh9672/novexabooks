@@ -5,7 +5,6 @@ import { Play, ShieldCheck, Sparkles } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
 import { dictionary } from "@/lib/i18n";
 import { DemoBriefingPlayer } from "./DemoBriefingPlayer";
-import { AgentPartnerForm } from "./AgentPartnerForm";
 
 export interface VideoPlaybackDescriptor {
   kind: "video" | "iframe" | "demo";
@@ -128,9 +127,6 @@ export function VideoPreviewSection({
             title="How Partner Agents Earn Recurring Income"
           />
         </div>
-
-        {/* Contact Form Directly Below Videos */}
-        <AgentPartnerForm />
       </div>
     </section>
   );

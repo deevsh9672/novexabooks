@@ -54,8 +54,8 @@ export function Navbar({
             <a href="/#inside" className="hover:text-gold transition-colors">
               {t.inside}
             </a>
-            <a href="/#agent-partner" className="hover:text-gold transition-colors">
-              {lang === "hi" ? "एजेंट बनें" : "Partner Agent"}
+            <a href="/#book-preview" className="hover:text-gold transition-colors">
+              {lang === "hi" ? "फ्री प्रीव्यू" : "Free Preview"}
             </a>
             <a href="/#reviews" className="hover:text-gold transition-colors">
               {t.reviews}
