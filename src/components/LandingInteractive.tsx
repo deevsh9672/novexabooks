@@ -318,8 +318,8 @@ export function LandingInteractive({
                     >
                       <span>
                         {lang === "hi"
-                          ? `पे एंड डिटेल देखें • ₹${formatInr(product.price)}`
-                          : `Pay and Detail Seen • ₹${formatInr(product.price)}`}
+                          ? `डिटेल भरें और पे करें • ₹${formatInr(product.price)}`
+                          : `Detail Bhare and Pay Kare • ₹${formatInr(product.price)}`}
                       </span>
                       <ArrowRight className="w-4 h-4 shrink-0" />
                     </button>
@@ -642,9 +642,9 @@ export function LandingInteractive({
         <button
           type="button"
           onClick={scrollToCheckout}
-          className="px-3.5 py-2.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs whitespace-nowrap shrink-0 shadow-lg"
+          className="px-3 py-2.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-[11px] sm:text-xs whitespace-nowrap shrink-0 shadow-lg"
         >
-          {lang === "hi" ? "पे एंड डिटेल देखें" : "Pay and Detail Seen"}
+          {lang === "hi" ? "डिटेल भरें और पे करें" : "Detail Bhare and Pay Kare"}
         </button>
       </div>
 

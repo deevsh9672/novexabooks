@@ -217,8 +217,8 @@ export function InlineBookPreview({
             >
               <span>
                 {lang === "hi"
-                  ? `पे एंड डिटेल देखें • ₹${formatInr(priceInr)}`
-                  : `Pay and Detail Seen • ₹${formatInr(priceInr)}`}
+                  ? `डिटेल भरें और पे करें • ₹${formatInr(priceInr)}`
+                  : `Detail Bhare and Pay Kare • ₹${formatInr(priceInr)}`}
               </span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
