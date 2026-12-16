@@ -26,7 +26,7 @@ const BRIEFINGS: Record<string, { title: string; durationSec: number; slides: Sl
       },
       {
         tag: "03 / CAPITAL SWEEP",
-        headline: "Sweep 50% Surplus Into Sovereign Assets",
+        headline: "Sweep 50% Surplus Into Wealth Assets",
         body: "Run your personal brand like a holding company and unlock asymmetric compounding across INR cycles.",
       },
     ],
@@ -59,7 +59,7 @@ const BRIEFINGS: Record<string, { title: string; durationSec: number; slides: Sl
       {
         tag: "BONUS 02 • TREASURY",
         headline: "3-Account Cash-Flow Allocation Rule",
-        body: "Split incoming revenue automatically into Operating, GST/Tax Reserve, and Sovereign Treasury.",
+        body: "Split incoming revenue automatically into Operating, GST/Tax Reserve, and Novexabooks Treasury.",
       },
     ],
   },
@@ -176,7 +176,7 @@ export function DemoBriefingPlayer({
     // Watermark corner
     ctx.fillStyle = "rgba(212, 175, 55, 0.55)";
     ctx.font = "bold 13px sans-serif";
-    ctx.fillText("SOVEREIGN PRESS • DEMO BRIEFING STREAM", 64, h - 42);
+    ctx.fillText("NOVEXABOOKS • DEMO BRIEFING STREAM", 64, h - 42);
   }, [elapsed, briefing]);
 
   const pct = Math.min(100, (elapsed / briefing.durationSec) * 100);

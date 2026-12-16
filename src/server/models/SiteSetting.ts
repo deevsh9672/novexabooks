@@ -41,7 +41,7 @@ const SiteSettingSchema = new Schema<ISiteSetting>(
     },
     heroTitle: {
       type: String,
-      default: "Stop Trading Hours for Rupees. Build Sovereign Wealth.",
+      default: "Stop Trading Hours for Rupees. Build Novexabooks Wealth.",
     },
     heroTitleHi: {
       type: String,

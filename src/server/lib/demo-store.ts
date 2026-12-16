@@ -610,7 +610,7 @@ export function createInitialDemoDatabase(): DemoDatabase {
         "NOVEXABOOKS EDITION: Read 3 Pages Free • Unlock Full 22-Page Book & 2 Videos • Code SOVEREIGN10",
       announcementBarHi:
         "NOVEXABOOKS एडिशन: पहले 3 पेज मुफ्त पढ़ें • पूरा 22-पेज ई-बुक और वीडियो अनलॉक करें • कोड SOVEREIGN10",
-      heroTitle: "Stop Trading Hours for Rupees. Build Sovereign Wealth.",
+      heroTitle: "Stop Trading Hours for Rupees. Build Novexabooks Wealth.",
       heroTitleHi:
         "घंटों के बदले पैसे कमाना बंद करें। अपनी संप्रभु संपत्ति बनाएं।",
       heroSubtitle:

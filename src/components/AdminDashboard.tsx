@@ -134,7 +134,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     }>
   >([]);
   const [settings, setSettings] = useState({
-    brandName: "SOVEREIGN",
+    brandName: "NOVEXABOOKS",
     announcementBar: "",
     announcementBarHi: "",
     heroTitle: "",

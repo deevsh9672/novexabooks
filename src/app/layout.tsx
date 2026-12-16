@@ -95,7 +95,7 @@ export const metadata: Metadata = {
     siteName: brandConfig.name,
     title: `${brandConfig.name} — The Novexabooks Playbook`,
     description:
-      "Stop trading hours for rupees. Build sovereign wealth with India's premier high-leverage e-book.",
+      "Stop trading hours for rupees. Build Novexabooks wealth with India's premier high-leverage e-book.",
     images: [{ url: "/images/book-cover.svg", width: 600, height: 840 }],
   },
   twitter: {

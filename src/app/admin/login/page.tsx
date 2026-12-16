@@ -45,7 +45,7 @@ export default function AdminLoginPage() {
           <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
             ADMINISTRATION
           </p>
-          <h1 className="font-display text-3xl font-bold">Sovereign Console</h1>
+          <h1 className="font-display text-3xl font-bold">Novexabooks Console</h1>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -58,7 +58,7 @@ export default function AdminLoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@sovereignpress.in"
+              placeholder="admin@novexabooks.com"
               className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
             />
           </div>

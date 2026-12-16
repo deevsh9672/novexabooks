@@ -39,7 +39,7 @@ export const dictionary = {
         "Zero owned distribution, zero recurring digital assets",
         "Endless motivational videos with no Indian execution blueprint",
       ],
-      newTitle: "The Sovereign System",
+      newTitle: "The Novexabooks System",
       newPoints: [
         "Stacking 2 high-ticket skills into an undeniable ₹25k–₹1L offer",
         "Productizing workflows into 95%-margin digital playbooks & assets",

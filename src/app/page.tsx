@@ -11,14 +11,14 @@ export async function generateMetadata(): Promise<Metadata> {
   try {
     const { settings } = await getPublicSiteData();
     return {
-      title: settings?.seo?.title || `${brandConfig.name} — The Sovereign Playbook`,
+      title: settings?.seo?.title || `${brandConfig.name} — The Novexabooks Playbook`,
       description:
         settings?.seo?.description ||
         "The unfiltered Indian playbook on high-leverage income systems and compounding capital.",
     };
   } catch {
     return {
-      title: `${brandConfig.name} — The Sovereign Playbook`,
+      title: `${brandConfig.name} — The Novexabooks Playbook`,
     };
   }
 }
@@ -38,7 +38,7 @@ export default async function HomePage() {
       "LAUNCH EDITION: Instant Secure Access + Bonus Video Vault • Use code SOVEREIGN10",
     announcementBarHi:
       "लॉन्च एडिशन: तुरंत सुरक्षित एक्सेस + बोनस वीडियो वॉल्ट • कोड SOVEREIGN10 उपयोग करें",
-    heroTitle: "Stop Trading Hours for Rupees. Build Sovereign Wealth.",
+    heroTitle: "Stop Trading Hours for Rupees. Build Novexabooks Wealth.",
     heroTitleHi:
       "घंटों के बदले पैसे कमाना बंद करें। अपनी संप्रभु संपत्ति बनाएं।",
     heroSubtitle:
