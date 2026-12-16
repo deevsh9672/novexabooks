@@ -404,7 +404,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
   ];
 
   return (
-    <div className="dark min-h-screen bg-obsidian text-ivory flex flex-col md:flex-row overflow-x-hidden max-w-full">
+    <div className="dark min-h-screen w-full bg-obsidian text-ivory flex flex-col md:flex-row overflow-x-hidden max-w-full">
       {/* Sidebar */}
       <aside className="w-full md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-gold/25 bg-obsidian-100 p-3 sm:p-4 flex flex-col justify-between">
         <div className="space-y-4 sm:space-y-6">

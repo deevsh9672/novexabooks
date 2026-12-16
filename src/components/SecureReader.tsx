@@ -274,17 +274,22 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
     if (!manifest || loading || manifest.isPreview || activeTab !== "book") return;
     if (currentPage < 1) return;
     if (typeof window === "undefined") return;
-    if (localStorage.getItem("novexabooks_agent_popup_seen") === "1") return;
+    if (
+      sessionStorage.getItem("novexabooks_agent_popup_seen") === "1" ||
+      localStorage.getItem("novexabooks_agent_submitted") === "1"
+    ) {
+      return;
+    }
 
     const timer = setTimeout(() => {
       setAgentPopupOpen(true);
-    }, 1400);
+    }, 1200);
     return () => clearTimeout(timer);
   }, [currentPage, manifest, loading, activeTab]);
 
   function dismissAgentPopup() {
     if (typeof window !== "undefined") {
-      localStorage.setItem("novexabooks_agent_popup_seen", "1");
+      sessionStorage.setItem("novexabooks_agent_popup_seen", "1");
     }
     setAgentPopupOpen(false);
   }
@@ -789,7 +794,14 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                 id="reader-agent-form"
                 className="dark w-full max-w-3xl mt-10 glass-card bg-obsidian-100 text-ivory rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-gold/35 shadow-2xl"
               >
-                <AgentPartnerForm embedded />
+                <AgentPartnerForm
+                  embedded
+                  onSuccess={() => {
+                    if (typeof window !== "undefined") {
+                      localStorage.setItem("novexabooks_agent_submitted", "1");
+                    }
+                  }}
+                />
               </div>
             )}
           </>
@@ -989,7 +1001,8 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
               embedded
               onSuccess={() => {
                 if (typeof window !== "undefined") {
-                  localStorage.setItem("novexabooks_agent_popup_seen", "1");
+                  sessionStorage.setItem("novexabooks_agent_popup_seen", "1");
+                  localStorage.setItem("novexabooks_agent_submitted", "1");
                 }
                 setTimeout(() => setAgentPopupOpen(false), 1600);
               }}
