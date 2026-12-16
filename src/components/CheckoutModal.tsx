@@ -220,8 +220,8 @@ export function CheckoutForm({
     <div
       className={
         isModal
-          ? "relative w-full max-w-lg rounded-2xl glass-card bg-white dark:bg-obsidian-100 border border-gold/30 p-6 sm:p-8 shadow-2xl"
-          : "w-full rounded-2xl glass-card bg-white dark:bg-obsidian-100 border border-gold/30 p-6 sm:p-8 shadow-2xl"
+          ? "relative w-full max-w-lg rounded-2xl glass-card bg-white dark:bg-obsidian-100 border border-gold/35 p-4 sm:p-8 shadow-2xl"
+          : "w-full rounded-2xl glass-card bg-white dark:bg-obsidian-100 border border-gold/35 p-4 sm:p-8 shadow-2xl"
       }
     >
       {isModal && onClose && (

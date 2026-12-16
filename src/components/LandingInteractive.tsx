@@ -196,13 +196,13 @@ export function LandingInteractive({
 
       <main className="flex-1">
         {/* HERO SECTION */}
-        <section className="relative overflow-hidden bg-obsidian-radial bg-luxury-grid pt-8 pb-14 sm:pt-14 sm:pb-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <section className="relative overflow-hidden bg-obsidian-radial bg-luxury-grid pt-6 pb-12 sm:pt-14 sm:pb-20">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
               {/* Hero Book First on Mobile (order-1 on mobile, order-2 on desktop) */}
               <div className="order-1 lg:order-2 lg:col-span-5 flex flex-col items-center">
-                <div className="relative p-4 sm:p-6 rounded-3xl border border-gold/25 bg-white/60 dark:bg-obsidian-100/80 shadow-[0_24px_80px_rgba(232,185,49,0.12)]">
-                  <div className="flex items-center justify-between gap-2 mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                <div className="relative p-3.5 sm:p-6 rounded-3xl border border-gold/40 bg-white/95 dark:bg-obsidian-100/90 shadow-[0_24px_80px_rgba(232,185,49,0.14)]">
+                  <div className="flex items-center justify-between gap-2 mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-gold-dark dark:text-gold">
                     <span>FREE PREVIEW • 3 PAGES</span>
                     <span>22 PAGES TOTAL</span>
                   </div>
@@ -212,21 +212,21 @@ export function LandingInteractive({
                     className="relative group block"
                   >
                     <div className="hidden sm:block absolute -inset-6 bg-gold/20 blur-3xl rounded-full opacity-45 group-hover:opacity-70 transition-opacity" />
-                    <div className="relative rounded-2xl overflow-hidden shadow-[0_25px_60px_rgba(0,0,0,0.55)] border border-gold/35 group-hover:scale-[1.01] transition-transform duration-300">
+                    <div className="relative rounded-2xl overflow-hidden shadow-[0_25px_60px_rgba(0,0,0,0.45)] border border-gold/40 group-hover:scale-[1.01] transition-transform duration-300">
                       <Image
                         src={product.coverImage || "/images/book-cover.svg"}
                         alt={productTitle}
                         width={380}
                         height={532}
                         priority
-                        className="w-[230px] sm:w-[310px] h-auto object-cover mx-auto"
+                        className="w-[195px] sm:w-[310px] h-auto object-cover mx-auto"
                       />
                     </div>
                   </Link>
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <a
                       href="#book-preview"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gold/15 border border-gold/40 text-gold text-xs font-bold hover:bg-gold/25 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-gold/15 border border-gold/45 text-gold-dark dark:text-gold text-xs font-bold hover:bg-gold/25 transition-colors"
                     >
                       <BookOpen className="w-3.5 h-3.5" />
                       <span>
@@ -240,13 +240,13 @@ export function LandingInteractive({
               </div>
 
               {/* Hero Title + Payment CTA (order-2 below Book on mobile, order-1 on desktop) */}
-              <div className="order-2 lg:order-1 lg:col-span-7 space-y-5 animate-fade-up">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-gold/35 bg-gold/10 text-gold text-[11px] font-bold tracking-[0.18em] uppercase">
-                  <Zap className="w-3.5 h-3.5" />
+              <div className="order-2 lg:order-1 lg:col-span-7 space-y-4 sm:space-y-5 animate-fade-up">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-gold/40 bg-gold/15 text-gold-dark dark:text-gold text-[10px] sm:text-[11px] font-bold tracking-[0.14em] uppercase">
+                  <Zap className="w-3.5 h-3.5 shrink-0" />
                   <span>{t.hero.badge}</span>
                 </div>
 
-                <h1 className="font-display text-3xl sm:text-5xl lg:text-[3.6rem] font-bold leading-[1.08] tracking-tight">
+                <h1 className="font-display text-2xl sm:text-5xl lg:text-[3.6rem] font-bold leading-[1.1] tracking-tight">
                   {heroTitle}
                 </h1>
 
@@ -314,21 +314,21 @@ export function LandingInteractive({
                     <button
                       type="button"
                       onClick={scrollToCheckout}
-                      className="flex-1 py-4 px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-base shadow-xl shadow-gold/25 hover:brightness-105 transition-all flex items-center justify-center gap-2"
+                      className="flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm sm:text-base shadow-xl shadow-gold/25 hover:brightness-105 transition-all flex items-center justify-center gap-2"
                     >
                       <span>
                         {lang === "hi"
-                          ? `डिटेल भरें & पे करें • ₹${formatInr(product.price)}`
-                          : `Unlock Full Book • ₹${formatInr(product.price)}`}
+                          ? `पे एंड डिटेल देखें • ₹${formatInr(product.price)}`
+                          : `Pay and Detail Seen • ₹${formatInr(product.price)}`}
                       </span>
-                      <ArrowRight className="w-4 h-4" />
+                      <ArrowRight className="w-4 h-4 shrink-0" />
                     </button>
 
                     <a
                       href="/read?preview=1"
-                      className="py-4 px-6 rounded-xl border border-gold/45 text-gold font-semibold text-sm flex items-center justify-center gap-2 hover:bg-gold/10 transition-colors"
+                      className="py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl border border-gold/55 text-gold-dark dark:text-gold font-semibold text-sm flex items-center justify-center gap-2 hover:bg-gold/10 transition-colors"
                     >
-                      <BookOpen className="w-4 h-4" />
+                      <BookOpen className="w-4 h-4 shrink-0" />
                       <span>{lang === "hi" ? "3 पेज मुफ्त पढ़ें" : "Full PDF Preview"}</span>
                     </a>
                   </div>
@@ -630,21 +630,21 @@ export function LandingInteractive({
       />
 
       {/* STICKY MOBILE BUY BAR */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 glass-card border-x-0 border-b-0 px-4 py-3 flex items-center justify-between gap-3">
-        <div>
-          <p className="text-[11px] text-zinc-400 line-clamp-1">
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 glass-card border-x-0 border-b-0 px-3 py-2.5 flex items-center justify-between gap-2 shadow-[0_-8px_24px_rgba(0,0,0,0.2)]">
+        <div className="min-w-0">
+          <p className="text-[10px] sm:text-[11px] text-zinc-600 dark:text-zinc-300 truncate">
             Book ₹{formatInr(gst.bookPrice)} + 18% GST (₹{formatInr(gst.gstAmount)})
           </p>
-          <p className="font-display text-xl font-bold text-gold">
+          <p className="font-display text-lg sm:text-xl font-bold text-gold-dark dark:text-gold leading-tight">
             ₹{formatInr(product.price)} Total
           </p>
         </div>
         <button
           type="button"
           onClick={scrollToCheckout}
-          className="px-5 py-2.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-lg"
+          className="px-3.5 py-2.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs whitespace-nowrap shrink-0 shadow-lg"
         >
-          Pay ₹{formatInr(product.price)}
+          {lang === "hi" ? "पे एंड डिटेल देखें" : "Pay and Detail Seen"}
         </button>
       </div>
 

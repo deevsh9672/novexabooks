@@ -154,8 +154,8 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     subtitle: "",
     description: "",
     coverImage: "/images/book-cover.svg",
-    price: 499,
-    compareAtPrice: 1499,
+    price: 116.82,
+    compareAtPrice: 999,
     fileKey: "",
     totalPages: 12,
     previewVideoId: "",
@@ -280,10 +280,10 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
       subtitle: "",
       description: "",
       coverImage: "/images/book-cover.svg",
-      price: 499,
-      compareAtPrice: 1499,
+      price: 116.82,
+      compareAtPrice: 999,
       fileKey: "",
-      totalPages: 12,
+      totalPages: 22,
       previewVideoId: "",
       bonusVideoIdsCsv: "",
       published: true,
@@ -404,35 +404,48 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
   ];
 
   return (
-    <div className="dark min-h-screen bg-obsidian text-ivory flex flex-col md:flex-row">
+    <div className="dark min-h-screen bg-obsidian text-ivory flex flex-col md:flex-row overflow-x-hidden max-w-full">
       {/* Sidebar */}
-      <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-gold/20 bg-obsidian-100 p-4 flex flex-col justify-between">
-        <div className="space-y-6">
-          <div className="flex items-center justify-between px-2">
-            <div>
-              <p className="text-[11px] font-bold tracking-[0.2em] text-gold">
+      <aside className="w-full md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-gold/25 bg-obsidian-100 p-3 sm:p-4 flex flex-col justify-between">
+        <div className="space-y-4 sm:space-y-6">
+          <div className="flex items-center justify-between gap-2 px-1 sm:px-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-[11px] font-bold tracking-[0.18em] text-gold">
                 ADMIN CONSOLE
               </p>
-              <p className="font-display text-lg font-bold">NOVEXABOOKS</p>
+              <p className="font-display text-base sm:text-lg font-bold truncate">
+                NOVEXABOOKS
+              </p>
             </div>
-            <Link
-              href="/"
-              className="text-xs text-zinc-400 hover:text-gold"
-            >
-              View Site →
-            </Link>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                href="/"
+                className="text-xs text-zinc-300 hover:text-gold whitespace-nowrap"
+              >
+                View Site →
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                aria-label="Admin Sign Out"
+                className="md:hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-500/40 text-rose-400 text-[11px] font-semibold"
+              >
+                <LogOut className="w-3 h-3" />
+                <span>Exit</span>
+              </button>
+            </div>
           </div>
 
-          <nav className="flex md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0">
+          <nav className="flex md:flex-col gap-1.5 overflow-x-auto pb-1.5 md:pb-0 -mx-1 px-1">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
+                className={`flex items-center gap-2 px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                   tab === item.id
                     ? "bg-gold-gradient text-obsidian-900 font-bold"
-                    : "text-zinc-400 hover:text-ivory hover:bg-obsidian-200"
+                    : "border border-zinc-800 md:border-transparent text-zinc-300 hover:text-ivory hover:bg-obsidian-200"
                 }`}
               >
                 {item.icon}
@@ -443,11 +456,11 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
         </div>
 
         <div className="hidden md:block pt-4 border-t border-zinc-800 space-y-2">
-          <p className="text-[11px] text-zinc-500 truncate">{adminEmail}</p>
+          <p className="text-[11px] text-zinc-400 truncate">{adminEmail}</p>
           <button
             type="button"
             onClick={logout}
-            className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-zinc-800 text-xs text-zinc-400 hover:text-rose-400 hover:border-rose-500/30"
+            className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-zinc-800 text-xs text-zinc-300 hover:text-rose-400 hover:border-rose-500/30"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Sign Out</span>
@@ -456,17 +469,17 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-5 sm:p-8 overflow-y-auto space-y-6">
+      <main className="flex-1 min-w-0 p-3.5 sm:p-8 overflow-y-auto overflow-x-hidden space-y-5 sm:space-y-6">
         {toast && (
-          <div className="fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-gold text-obsidian-900 font-bold text-xs shadow-xl">
+          <div className="fixed top-4 right-3 left-3 sm:left-auto sm:right-4 z-50 px-4 py-2.5 rounded-xl bg-gold text-obsidian-900 font-bold text-xs shadow-xl text-center">
             {toast}
           </div>
         )}
 
         {/* OVERVIEW */}
         {tab === "overview" && overview && (
-          <div className="space-y-6">
-            <h1 className="font-display text-3xl font-bold">
+          <div className="space-y-5 sm:space-y-6">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">
               Revenue &amp; Funnel Overview
             </h1>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -530,14 +543,14 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
 
         {/* PRODUCTS */}
         {tab === "products" && (
-          <div className="space-y-8">
-            <h1 className="font-display text-3xl font-bold">
+          <div className="space-y-6 sm:space-y-8">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">
               Products &amp; Private Assets
             </h1>
 
             <form
               onSubmit={createProduct}
-              className="glass-card rounded-2xl p-6 border border-gold/25 grid grid-cols-1 md:grid-cols-2 gap-4"
+              className="glass-card rounded-2xl p-4 sm:p-6 border border-gold/25 grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4"
             >
               <div className="md:col-span-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold">
                 <Package className="w-4 h-4" />
@@ -653,63 +666,63 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                 className="md:col-span-2 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
               />
 
-              <div className="space-y-1">
-                <label className="text-xs text-zinc-400 flex items-center gap-1.5">
-                  <Upload className="w-3.5 h-3.5 text-gold" />
+              <div className="space-y-1.5 min-w-0">
+                <label className="text-xs text-zinc-300 flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-gold shrink-0" />
                   Upload Private PDF (R2 / Private Storage)
                 </label>
                 <input
                   type="file"
                   accept="application/pdf"
                   onChange={(e) => handleFileUpload(e, "pdf")}
-                  className="text-xs"
+                  className="w-full max-w-full text-xs text-zinc-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gold/20 file:text-gold file:font-semibold"
                 />
                 {productForm.fileKey && (
-                  <p className="text-[11px] text-emerald-400">
+                  <p className="text-[11px] text-emerald-400 break-all">
                     Key: {productForm.fileKey}
                   </p>
                 )}
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs text-zinc-400 flex items-center gap-1.5">
-                  <Upload className="w-3.5 h-3.5 text-gold" />
+              <div className="space-y-1.5 min-w-0">
+                <label className="text-xs text-zinc-300 flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-gold shrink-0" />
                   Upload Cover Image (Cloudinary)
                 </label>
                 <input
                   type="file"
                   accept="image/*"
                   onChange={(e) => handleFileUpload(e, "cover")}
-                  className="text-xs"
+                  className="w-full max-w-full text-xs text-zinc-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gold/20 file:text-gold file:font-semibold"
                 />
-                <p className="text-[11px] text-zinc-500 truncate">
+                <p className="text-[11px] text-zinc-400 truncate">
                   Cover: {productForm.coverImage}
                 </p>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs text-zinc-400 flex items-center gap-1.5">
-                  <Upload className="w-3.5 h-3.5 text-gold" />
+              <div className="space-y-1.5 min-w-0">
+                <label className="text-xs text-zinc-300 flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-gold shrink-0" />
                   Upload Teaser Video (Cloudinary)
                 </label>
                 <input
                   type="file"
                   accept="video/*"
                   onChange={(e) => handleFileUpload(e, "previewVideo")}
-                  className="text-xs"
+                  className="w-full max-w-full text-xs text-zinc-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gold/20 file:text-gold file:font-semibold"
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs text-zinc-400 flex items-center gap-1.5">
-                  <Upload className="w-3.5 h-3.5 text-gold" />
+              <div className="space-y-1.5 min-w-0">
+                <label className="text-xs text-zinc-300 flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-gold shrink-0" />
                   Upload Bonus Video (Cloudinary Authenticated)
                 </label>
                 <input
                   type="file"
                   accept="video/*"
                   onChange={(e) => handleFileUpload(e, "bonusVideo")}
-                  className="text-xs"
+                  className="w-full max-w-full text-xs text-zinc-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gold/20 file:text-gold file:font-semibold"
                 />
               </div>
 
@@ -725,7 +738,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
               {products.map((p) => (
                 <div
                   key={p._id}
-                  className="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4"
+                  className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div>
                     <div className="flex items-center gap-2">
@@ -758,9 +771,9 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
 
         {/* ORDERS */}
         {tab === "orders" && (
-          <div className="space-y-5">
+          <div className="space-y-4 sm:space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1 className="font-display text-3xl font-bold">Orders</h1>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold">Orders</h1>
               <select
                 value={orderFilter}
                 onChange={(e) => setOrderFilter(e.target.value)}
@@ -774,8 +787,8 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
               </select>
             </div>
 
-            <div className="overflow-x-auto glass-card rounded-2xl border border-zinc-800">
-              <table className="w-full text-left text-xs sm:text-sm">
+            <div className="overflow-x-auto max-w-full glass-card rounded-2xl border border-zinc-800">
+              <table className="w-full min-w-[540px] text-left text-xs sm:text-sm">
                 <thead className="border-b border-zinc-800 text-zinc-400">
                   <tr>
                     <th className="p-3.5">Order #</th>
@@ -844,9 +857,9 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
         {/* CUSTOMERS */}
         {tab === "customers" && (
           <div className="space-y-4">
-            <h1 className="font-display text-3xl font-bold">Customers</h1>
-            <div className="overflow-x-auto glass-card rounded-2xl border border-zinc-800">
-              <table className="w-full text-left text-xs sm:text-sm">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">Customers</h1>
+            <div className="overflow-x-auto max-w-full glass-card rounded-2xl border border-zinc-800">
+              <table className="w-full min-w-[520px] text-left text-xs sm:text-sm">
                 <thead className="border-b border-zinc-800 text-zinc-400">
                   <tr>
                     <th className="p-3.5">Name</th>
@@ -877,11 +890,11 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
         {/* AGENT LEADS */}
         {tab === "agents" && (
           <div className="space-y-4">
-            <h1 className="font-display text-3xl font-bold">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">
               Agent Partner Applications
             </h1>
-            <div className="overflow-x-auto glass-card rounded-2xl border border-zinc-800">
-              <table className="w-full text-left text-xs sm:text-sm">
+            <div className="overflow-x-auto max-w-full glass-card rounded-2xl border border-zinc-800">
+              <table className="w-full min-w-[540px] text-left text-xs sm:text-sm">
                 <thead className="border-b border-zinc-800 text-zinc-400">
                   <tr>
                     <th className="p-3.5">Full Name</th>
@@ -927,11 +940,11 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
         {/* SUBSCRIBERS */}
         {tab === "subscribers" && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h1 className="font-display text-3xl font-bold">Subscribers</h1>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold">Subscribers</h1>
               <a
                 href="/api/admin/subscribers/export"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs"
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export CSV</span>
@@ -941,9 +954,9 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
               {subscribers.map((s) => (
                 <div
                   key={s._id}
-                  className="p-3.5 flex items-center justify-between text-xs sm:text-sm"
+                  className="p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
                 >
-                  <span>{s.email}</span>
+                  <span className="break-all">{s.email}</span>
                   <span className="text-zinc-400 uppercase text-[11px]">
                     {s.source}
                   </span>
@@ -955,11 +968,11 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
 
         {/* COUPONS */}
         {tab === "coupons" && (
-          <div className="space-y-6">
-            <h1 className="font-display text-3xl font-bold">Coupons</h1>
+          <div className="space-y-5 sm:space-y-6">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">Coupons</h1>
             <form
               onSubmit={createCoupon}
-              className="glass-card rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-5 gap-3"
+              className="glass-card rounded-2xl p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-5 gap-3"
             >
               <input
                 required
@@ -1050,7 +1063,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
         {/* REVIEWS */}
         {tab === "reviews" && (
           <div className="space-y-4">
-            <h1 className="font-display text-3xl font-bold">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">
               Reviews Moderation
             </h1>
             <div className="space-y-3">
@@ -1095,11 +1108,11 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
         {/* SETTINGS */}
         {tab === "settings" && (
           <form onSubmit={saveSettings} className="max-w-2xl space-y-5">
-            <h1 className="font-display text-3xl font-bold">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">
               Site Settings &amp; Feature Flags
             </h1>
 
-            <div className="glass-card rounded-2xl p-6 space-y-4">
+            <div className="glass-card rounded-2xl p-4 sm:p-6 space-y-4">
               <div>
                 <label className="text-xs text-zinc-400">Brand Name</label>
                 <input

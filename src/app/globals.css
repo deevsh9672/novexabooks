@@ -3,23 +3,23 @@
 @tailwind utilities;
 
 :root {
-  --bg-primary: #fcfbf8;
+  --bg-primary: #fcfbf7;
   --bg-elevated: #ffffff;
-  --bg-glass: rgba(255, 255, 255, 0.94);
-  --text-primary: #0b0b10;
-  --text-muted: #52525b;
-  --border-subtle: rgba(182, 132, 22, 0.22);
-  --accent: #c9931b;
-  --accent-bright: #e8b931;
+  --bg-glass: rgba(255, 255, 255, 0.96);
+  --text-primary: #111116;
+  --text-muted: #3f3f46;
+  --border-subtle: rgba(176, 122, 16, 0.28);
+  --accent: #b07a10;
+  --accent-bright: #d49b1a;
 }
 
 .dark {
-  --bg-primary: #08080c;
+  --bg-primary: #07070b;
   --bg-elevated: #111118;
-  --bg-glass: rgba(17, 17, 24, 0.94);
-  --text-primary: #fcfbf8;
-  --text-muted: #a1a1aa;
-  --border-subtle: rgba(232, 185, 49, 0.24);
+  --bg-glass: rgba(17, 17, 25, 0.95);
+  --text-primary: #fdfcf7;
+  --text-muted: #d4d4d8;
+  --border-subtle: rgba(232, 185, 49, 0.28);
   --accent: #e8b931;
   --accent-bright: #fbe69b;
 }
@@ -51,7 +51,14 @@ body {
 }
 
 .gold-text {
-  background: linear-gradient(135deg, #fbe69b 0%, #e8b931 52%, #b68416 100%);
+  background: linear-gradient(135deg, #8f5e05 0%, #c4880f 55%, #9d6a08 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .gold-text {
+  background: linear-gradient(135deg, #fbe8a6 0%, #ecc03e 52%, #c9931b 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

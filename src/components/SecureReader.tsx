@@ -109,8 +109,12 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
 
     async function init() {
       try {
-        if (typeof window !== "undefined" && window.innerWidth < 640) {
-          setZoom(0.58);
+        if (typeof window !== "undefined") {
+          if (window.innerWidth < 400) {
+            setZoom(0.48);
+          } else if (window.innerWidth < 640) {
+            setZoom(0.58);
+          }
         }
         const url = previewMode
           ? "/api/reader/manifest?preview=1"
@@ -265,16 +269,16 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
     return () => clearTimeout(timer);
   }, [currentPage, manifest, loading]);
 
-  // Show Agent Partner onboarding popup while a paid buyer reads Page 2+
+  // Show Agent Partner onboarding popup while a paid buyer views the unlocked PDF
   useEffect(() => {
     if (!manifest || loading || manifest.isPreview || activeTab !== "book") return;
-    if (currentPage < 2) return;
+    if (currentPage < 1) return;
     if (typeof window === "undefined") return;
     if (localStorage.getItem("novexabooks_agent_popup_seen") === "1") return;
 
     const timer = setTimeout(() => {
       setAgentPopupOpen(true);
-    }, 1100);
+    }, 1400);
     return () => clearTimeout(timer);
   }, [currentPage, manifest, loading, activeTab]);
 
@@ -467,39 +471,39 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
       }`}
     >
       {/* Top Reader Toolbar */}
-      <header className="sticky top-0 z-30 border-b border-gold/20 backdrop-blur-md bg-obsidian-100/95 text-ivory px-4 py-3">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 border-b border-gold/25 backdrop-blur-md bg-obsidian-100/95 text-ivory px-2.5 sm:px-4 py-2.5 sm:py-3">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Link href="/" className="shrink-0">
               <Image
                 src="/images/novexabooks-logo.svg"
                 alt="NOVEXABOOKS"
                 width={145}
                 height={30}
-                className="h-7 w-auto object-contain"
+                className="h-6 sm:h-7 w-auto object-contain"
               />
             </Link>
-            <span className="text-zinc-600 hidden sm:inline">/</span>
-            <div>
-              <h1 className="text-xs sm:text-sm font-bold leading-tight">
+            <span className="text-zinc-500 hidden sm:inline">/</span>
+            <div className="min-w-0">
+              <h1 className="text-xs sm:text-sm font-bold leading-tight truncate max-w-[165px] sm:max-w-none">
                 {manifest.productTitle}
               </h1>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[10px] sm:text-[11px] text-zinc-300 truncate">
                 {manifest.isPreview
                   ? `Free Preview (${freeLimit} of ${numPages} Pages Open)`
-                  : `Order #${manifest.orderNumber} • Full 22-Page Watermarked Edition`}
+                  : `Order #${manifest.orderNumber} • Full 22-Page Edition`}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setActiveTab("book")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold ${
                 activeTab === "book"
                   ? "bg-gold text-obsidian-900"
-                  : "border border-zinc-700 text-zinc-300"
+                  : "border border-zinc-700 text-zinc-200"
               }`}
             >
               E-Book
@@ -507,50 +511,50 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
             <button
               type="button"
               onClick={() => setActiveTab("videos")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 ${
                 activeTab === "videos"
                   ? "bg-gold text-obsidian-900"
-                  : "border border-zinc-700 text-zinc-300"
+                  : "border border-zinc-700 text-zinc-200"
               }`}
             >
               {manifest.isPreview ? (
-                <Lock className="w-3.5 h-3.5" />
+                <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               ) : (
-                <PlayCircle className="w-3.5 h-3.5" />
+                <PlayCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               )}
-              <span>Bonus Videos</span>
+              <span>Videos</span>
             </button>
             {!manifest.isPreview && (
               <button
                 type="button"
                 onClick={() => setActiveTab("agent")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 ${
                   activeTab === "agent"
                     ? "bg-gold text-obsidian-900"
-                    : "border border-gold/40 text-gold"
+                    : "border border-gold/45 text-gold"
                 }`}
               >
-                <BadgeCheck className="w-3.5 h-3.5" />
-                <span>Partner Agent</span>
+                <BadgeCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <span>Agent</span>
               </button>
             )}
             {manifest.enableStartWorkingModule && !manifest.isPreview && (
               <button
                 type="button"
                 onClick={() => setActiveTab("action")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 ${
                   activeTab === "action"
                     ? "bg-gold text-obsidian-900"
-                    : "border border-zinc-700 text-zinc-300"
+                    : "border border-zinc-700 text-zinc-200"
                 }`}
               >
-                <Rocket className="w-3.5 h-3.5" />
-                <span>Start Working</span>
+                <Rocket className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <span>Action Plan</span>
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {!manifest.isPreview && (
               <>
                 <div className="hidden lg:flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-obsidian-200 border border-zinc-800 text-zinc-300">
@@ -609,12 +613,12 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                 <button
                   type="button"
                   onClick={() =>
-                    setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))
+                    setZoom((z) => Math.max(0.4, Number((z - 0.15).toFixed(2))))
                   }
                   aria-label="Zoom out"
-                  className="p-2 rounded-lg border border-zinc-700 hover:border-gold"
+                  className="p-1.5 sm:p-2 rounded-lg border border-zinc-700 hover:border-gold"
                 >
-                  <ZoomOut className="w-4 h-4" />
+                  <ZoomOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
                 <span className="text-xs font-mono w-10 text-center hidden sm:inline">
                   {Math.round(zoom * 100)}%
@@ -774,10 +778,20 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
               </button>
             </div>
 
-            <p className="mt-4 text-[11px] text-zinc-500 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-gold" />
+            <p className="mt-4 text-[11px] text-zinc-600 dark:text-zinc-400 flex items-center justify-center text-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
               <span>{manifest.watermarkText} • In-Browser Only (No Download)</span>
             </p>
+
+            {/* Scrollable Agent Onboarding Form right below paid PDF */}
+            {!manifest.isPreview && (
+              <div
+                id="reader-agent-form"
+                className="dark w-full max-w-3xl mt-10 glass-card bg-obsidian-100 text-ivory rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-gold/35 shadow-2xl"
+              >
+                <AgentPartnerForm embedded />
+              </div>
+            )}
           </>
         )}
 
@@ -962,7 +976,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
           aria-label="Partner & Insurance Agent Onboarding"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
         >
-          <div className="dark relative w-full max-w-2xl glass-card bg-obsidian-100 text-ivory rounded-3xl p-6 sm:p-8 border border-gold/40 shadow-2xl my-8">
+          <div className="dark relative w-full max-w-2xl glass-card bg-obsidian-100 text-ivory rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-gold/40 shadow-2xl my-4 sm:my-8">
             <button
               type="button"
               onClick={dismissAgentPopup}
