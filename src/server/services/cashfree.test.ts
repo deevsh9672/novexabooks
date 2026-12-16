@@ -144,4 +144,61 @@ describe("Cashfree PG v3 service & webhook verification", () => {
       "https://sandbox.cashfree.com/pg/orders/SOV-2026-48854/payments"
     );
   });
+
+  it("retries transient 504 HTML gateway timeouts and sanitizes persistent HTML errors", async () => {
+    process.env.CASHFREE_APP_ID = "TEST_APP_ID_123";
+    process.env.CASHFREE_SECRET_KEY = "cfsk_ma_test_live_unit";
+    process.env.CASHFREE_ENV = "sandbox";
+
+    const html504 =
+      "<html><head><title>504 Gateway Time-out</title></head><body><center><h1>504 Gateway Time-out</h1></center><hr><center>openresty</center></body></html>";
+
+    const fetchRetryMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 504,
+        text: async () => html504,
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          cf_order_id: 112233,
+          order_id: "SOV-2026-RETRY1",
+          payment_session_id: "session_retry_ok",
+        }),
+      });
+    globalThis.fetch = fetchRetryMock as unknown as typeof fetch;
+
+    const okResult = await createCashfreeOrder({
+      orderNumber: "SOV-2026-RETRY1",
+      amountInr: 116.82,
+      customerId: "u456",
+      customerName: "Arjun",
+      customerEmail: "arjun@novexabooks.com",
+      customerPhone: "09672520211",
+    });
+
+    expect(fetchRetryMock).toHaveBeenCalledTimes(2);
+    expect(okResult.paymentSessionId).toBe("session_retry_ok");
+
+    const fetchAlways504 = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 504,
+      text: async () => html504,
+    });
+    globalThis.fetch = fetchAlways504 as unknown as typeof fetch;
+
+    await expect(
+      createCashfreeOrder({
+        orderNumber: "SOV-2026-FAIL504",
+        amountInr: 116.82,
+        customerId: "u456",
+        customerName: "Arjun",
+        customerEmail: "arjun@novexabooks.com",
+        customerPhone: "09672520211",
+      })
+    ).rejects.toThrow("Cashfree payment gateway is temporarily busy (504)");
+    expect(fetchAlways504).toHaveBeenCalledTimes(3);
+  });
 });

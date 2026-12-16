@@ -140,9 +140,29 @@ export function CheckoutForm({
           couponCode: appliedCoupon?.code || undefined,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Please check your details and try again.");
+      const rawText = await res.text();
+      let data: {
+        error?: string;
+        isMockGateway?: boolean;
+        gatewayOrderId: string;
+        orderNumber: string;
+        amountInr: number;
+        cashfreeEnv?: string;
+        paymentSessionId: string;
+      } | null = null;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = null;
+      }
+
+      if (!res.ok || !data) {
+        const rawErr = data?.error || "";
+        const friendlyErr =
+          !rawErr || rawErr.toLowerCase().includes("<html")
+            ? "Payment gateway timed out. Please tap Pay again in a moment."
+            : rawErr;
+        setError(friendlyErr);
         setSubmitting(false);
         return;
       }

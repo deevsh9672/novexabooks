@@ -50,6 +50,10 @@ export async function POST(req: Request) {
     if (message === "PRODUCT_NOT_FOUND") {
       return NextResponse.json({ error: "Product not found." }, { status: 404 });
     }
-    return NextResponse.json({ error: message }, { status: 400 });
+    const statusCode =
+      message.includes("temporarily busy") || message.includes("timed out")
+        ? 503
+        : 400;
+    return NextResponse.json({ error: message }, { status: statusCode });
   }
 }

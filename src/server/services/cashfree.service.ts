@@ -4,6 +4,41 @@ import { timingSafeEqualHex } from "../lib/crypto";
 import { brandConfig } from "@/config/brand";
 
 const CASHFREE_API_VERSION = "2023-08-01";
+const RETRYABLE_CASHFREE_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function formatCashfreeError(status: number, rawBody: string): string {
+  const trimmed = (rawBody || "").trim();
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        message?: string;
+        error_description?: string;
+      };
+      const clean = parsed.message || parsed.error_description;
+      if (clean) return `Cashfree payment error (${status}): ${clean}`;
+    } catch {
+      // fall through
+    }
+  }
+
+  const isHtmlOrGateway =
+    trimmed.toLowerCase().includes("<html") ||
+    trimmed.toLowerCase().includes("<!doctype") ||
+    RETRYABLE_CASHFREE_STATUSES.has(status);
+
+  if (isHtmlOrGateway || status >= 500) {
+    return `Cashfree payment gateway is temporarily busy (${status}). Please tap Pay again in a moment.`;
+  }
+
+  const stripped = trimmed.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return stripped
+    ? `Cashfree order error (${status}): ${stripped.slice(0, 180)}`
+    : `Cashfree order error (${status}). Please try again.`;
+}
 
 export function isCashfreeConfigured(): boolean {
   const appId = serverEnv.cashfreeAppId;
@@ -88,50 +123,92 @@ export async function createCashfreeOrder(params: {
   const digits = params.customerPhone.replace(/\D/g, "");
   const cleanPhone = digits.length >= 10 ? digits.slice(-10) : "9999999999";
 
-  const response = await fetch(`${getCashfreeBaseUrl()}/orders`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-version": CASHFREE_API_VERSION,
-      "x-client-id": serverEnv.cashfreeAppId,
-      "x-client-secret": serverEnv.cashfreeSecretKey,
+  const requestBody = JSON.stringify({
+    order_id: params.orderNumber,
+    order_amount: Number(params.amountInr.toFixed(2)),
+    order_currency: "INR",
+    customer_details: {
+      customer_id: `cust_${params.customerId.replace(/[^a-zA-Z0-9_-]/g, "")}`,
+      customer_name: params.customerName,
+      customer_email: params.customerEmail,
+      customer_phone: cleanPhone,
     },
-    body: JSON.stringify({
-      order_id: params.orderNumber,
-      order_amount: Number(params.amountInr.toFixed(2)),
-      order_currency: "INR",
-      customer_details: {
-        customer_id: `cust_${params.customerId.replace(/[^a-zA-Z0-9_-]/g, "")}`,
-        customer_name: params.customerName,
-        customer_email: params.customerEmail,
-        customer_phone: cleanPhone,
-      },
-      order_meta: {
-        return_url: `${baseSite}/thank-you?orderId={order_id}`,
-        notify_url: `${baseSite}/api/webhooks/cashfree`,
-      },
-      order_note: params.note || "Digital E-Book Edition",
-    }),
+    order_meta: {
+      return_url: `${baseSite}/thank-you?orderId={order_id}`,
+      notify_url: `${baseSite}/api/webhooks/cashfree`,
+    },
+    order_note: params.note || "Digital E-Book Edition",
   });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Cashfree order error (${response.status}): ${errText}`);
+  const maxAttempts = 3;
+  let lastError: Error | null = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await fetch(`${getCashfreeBaseUrl()}/orders`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-version": CASHFREE_API_VERSION,
+          "x-client-id": serverEnv.cashfreeAppId,
+          "x-client-secret": serverEnv.cashfreeSecretKey,
+        },
+        body: requestBody,
+        signal: AbortSignal.timeout(12000),
+      });
+
+      if (response.ok) {
+        const data = (await response.json()) as {
+          cf_order_id?: string | number;
+          order_id: string;
+          payment_session_id: string;
+        };
+
+        return {
+          gatewayOrderId: data.order_id,
+          paymentSessionId: data.payment_session_id,
+          cfOrderId: data.cf_order_id ? String(data.cf_order_id) : undefined,
+          env: serverEnv.cashfreeEnv,
+          isMock: false,
+        };
+      }
+
+      const errText = await response.text();
+      lastError = new Error(formatCashfreeError(response.status, errText));
+      if (
+        !RETRYABLE_CASHFREE_STATUSES.has(response.status) ||
+        attempt === maxAttempts
+      ) {
+        throw lastError;
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Cashfree connection timeout";
+      const isTimeoutOrNetwork =
+        err instanceof Error &&
+        (err.name === "TimeoutError" ||
+          err.name === "AbortError" ||
+          err.name === "TypeError" ||
+          message.includes("temporarily busy"));
+
+      if (!isTimeoutOrNetwork || attempt === maxAttempts) {
+        if (err instanceof Error && err.message.startsWith("Cashfree ")) {
+          throw err;
+        }
+        throw new Error(
+          "Cashfree payment gateway timed out. Please tap Pay again in a moment."
+        );
+      }
+      lastError = new Error(message);
+    }
+
+    await waitMs(attempt * 450);
   }
 
-  const data = (await response.json()) as {
-    cf_order_id?: string | number;
-    order_id: string;
-    payment_session_id: string;
-  };
-
-  return {
-    gatewayOrderId: data.order_id,
-    paymentSessionId: data.payment_session_id,
-    cfOrderId: data.cf_order_id ? String(data.cf_order_id) : undefined,
-    env: serverEnv.cashfreeEnv,
-    isMock: false,
-  };
+  throw (
+    lastError ||
+    new Error("Cashfree payment gateway timed out. Please tap Pay again.")
+  );
 }
 
 export async function createCashfreeRefund(params: {
@@ -162,7 +239,7 @@ export async function createCashfreeRefund(params: {
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`Cashfree refund error (${response.status}): ${errText}`);
+    throw new Error(formatCashfreeError(response.status, errText));
   }
 
   return response.json();
