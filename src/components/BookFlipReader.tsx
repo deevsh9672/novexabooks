@@ -73,9 +73,10 @@ export function BookFlipReader({
   // Swipe / touch drag state for realistic finger page-turn
   const [dragOffsetX, setDragOffsetX] = useState(0);
   const [flipAnim, setFlipAnim] = useState<"next" | "prev" | null>(null);
-  const touchStartRef = useRef<{
+  const pointerStartRef = useRef<{
     x: number;
     y: number;
+    pointerId: number;
     time: number;
     lockedAxis: "h" | "v" | null;
   } | null>(null);
@@ -112,27 +113,35 @@ export function BookFlipReader({
     return () => window.removeEventListener("keydown", onKey);
   }, [currentPage, totalPages, onPageChange]);
 
-  function handleTouchStart(e: React.TouchEvent) {
-    if (e.touches.length !== 1) return;
-    touchStartRef.current = {
-      x: e.touches[0].clientX,
-      y: e.touches[0].clientY,
+  function handlePointerDown(e: React.PointerEvent) {
+    if (!e.isPrimary) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      target.closest("button, a, select, input, textarea, label")
+    ) {
+      return;
+    }
+    pointerStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      pointerId: e.pointerId,
       time: Date.now(),
       lockedAxis: null,
     };
     setDragOffsetX(0);
   }
 
-  function handleTouchMove(e: React.TouchEvent) {
-    const start = touchStartRef.current;
-    if (!start || e.touches.length !== 1) return;
-    const dx = e.touches[0].clientX - start.x;
-    const dy = e.touches[0].clientY - start.y;
+  function handlePointerMove(e: React.PointerEvent) {
+    const start = pointerStartRef.current;
+    if (!start || e.pointerId !== start.pointerId) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
 
     if (!start.lockedAxis) {
-      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.15) {
         start.lockedAxis = "h";
-      } else if (Math.abs(dy) > 14) {
+      } else if (Math.abs(dy) > 12) {
         start.lockedAxis = "v";
       }
     }
@@ -144,15 +153,19 @@ export function BookFlipReader({
     }
   }
 
-  function handleTouchEnd() {
-    const start = touchStartRef.current;
-    touchStartRef.current = null;
-    if (start && start.lockedAxis === "h") {
-      const elapsed = Math.max(1, Date.now() - start.time);
-      const velocity = Math.abs(dragOffsetX) / elapsed;
-      if (dragOffsetX < -42 || (dragOffsetX < -22 && velocity > 0.3)) {
+  function handlePointerEnd(e: React.PointerEvent) {
+    const start = pointerStartRef.current;
+    if (!start || e.pointerId !== start.pointerId) return;
+    const finalDx = e.clientX - start.x;
+    const lockedAxis = start.lockedAxis;
+    const elapsed = Math.max(1, Date.now() - start.time);
+    pointerStartRef.current = null;
+
+    if (lockedAxis === "h" || (lockedAxis === null && Math.abs(finalDx) > 45)) {
+      const velocity = Math.abs(finalDx) / elapsed;
+      if (finalDx < -42 || (finalDx < -20 && velocity > 0.28)) {
         if (currentPage < totalPages) onPageChange(currentPage + 1);
-      } else if (dragOffsetX > 42 || (dragOffsetX > 22 && velocity > 0.3)) {
+      } else if (finalDx > 42 || (finalDx > 20 && velocity > 0.28)) {
         if (currentPage > 1) onPageChange(currentPage - 1);
       }
     }
@@ -552,14 +565,18 @@ export function BookFlipReader({
           <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
         </button>
 
-        {/* REAL BOOK PAGE SHEET (Touch Swipe + 3D Flip + Spine Shadow + Watermark) */}
+        {/* REAL BOOK PAGE SHEET (Touch + Pointer Swipe + 3D Flip + Spine Shadow + Watermark) */}
         <div
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={() => {
+            pointerStartRef.current = null;
+            setDragOffsetX(0);
+          }}
           onDragStart={(e) => e.preventDefault()}
           style={pageTiltStyle}
-          className={`relative flex-1 min-w-0 rounded-2xl border shadow-[0_24px_70px_rgba(0,0,0,0.28)] overflow-hidden transition-transform duration-200 ${
+          className={`touch-pan-y cursor-grab active:cursor-grabbing relative flex-1 min-w-0 rounded-2xl border shadow-[0_24px_70px_rgba(0,0,0,0.28)] overflow-hidden transition-transform duration-200 ${
             flipAnim === "next"
               ? "animate-book-flip-next"
               : flipAnim === "prev"

@@ -4,6 +4,7 @@ import {
   READER_COOKIE_NAME,
 } from "@/server/services/auth.service";
 import { readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
+import { AccessGrant } from "@/server/models";
 
 export async function POST() {
   const ctx = await getVerifiedReaderContext();
@@ -20,10 +21,10 @@ export async function POST() {
         writeDemoDb(db);
       }
     } else {
-      ctx.grant.activeSessions = ctx.grant.activeSessions.filter(
-        (s) => s.sessionId !== ctx.sessionId
-      );
-      await ctx.grant.save();
+      await AccessGrant.updateOne(
+        { _id: ctx.grant._id },
+        { $pull: { activeSessions: { sessionId: ctx.sessionId } } }
+      ).catch(() => {});
     }
   }
 

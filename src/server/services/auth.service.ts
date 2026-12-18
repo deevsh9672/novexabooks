@@ -133,8 +133,11 @@ export async function getVerifiedReaderContext() {
   ]);
   if (!user || !product) return null;
 
-  activeSession.lastSeenAt = new Date();
-  await grant.save();
+  // Atomic timestamp update avoids Mongoose VersionError under concurrent navigation/logout
+  await AccessGrant.updateOne(
+    { _id: grant._id, "activeSessions.sessionId": payload.sessionId },
+    { $set: { "activeSessions.$.lastSeenAt": new Date() } }
+  ).catch(() => {});
 
   return {
     isDemo: false as const,
