@@ -363,7 +363,7 @@ export function LandingInteractive({
               </span>
               <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
                 {lang === "hi"
-                  ? "अपनी डिटेल भरें और तुरंत पूरी 22-पेज किताब अनलॉक करें"
+                  ? `अपनी डिटेल भरें और तुरंत पूरी ${product.totalPages || 16}-पेज किताब अनलॉक करें`
                   : "Fill Your Details First, Then Pay Securely Below"}
               </h2>
               <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
@@ -374,8 +374,8 @@ export function LandingInteractive({
               <ul className="space-y-2.5 text-sm">
                 {[
                   lang === "hi"
-                    ? "सभी 22 पेज + दोनों 60s वीडियो तुरंत अनलॉक"
-                    : "All 22 Pages + Both 1-Minute Videos Unlocked",
+                    ? `सभी ${product.totalPages || 16} पेज (सभी भाषाएँ) + दोनों 60s वीडियो तुरंत अनलॉक`
+                    : `All ${product.totalPages || 16} Pages (All Languages) + 2 Videos Unlocked`,
                   lang === "hi"
                     ? "ईमेल मैजिक लिंक + अपना पासवर्ड सेट करने की सुविधा"
                     : "Email Magic Link + Set Your Own Login Password",
@@ -604,7 +604,7 @@ export function LandingInteractive({
             {/* Bottom CTA Banner */}
             <div className="mt-14 glass-card rounded-2xl p-8 text-center border border-gold/35 space-y-4">
               <h3 className="font-display text-2xl sm:text-3xl font-bold">
-                Ready to Unlock All 22 Pages + 2 Videos?
+                Ready to Unlock All {product.totalPages || 16} Pages + 2 Videos?
               </h3>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
                 Book ₹{formatInr(gst.bookPrice)} + 18% GST (₹

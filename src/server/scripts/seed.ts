@@ -15,8 +15,6 @@ import {
   User,
 } from "../models";
 import {
-  CAPITAL_COHORT_PAGES,
-  PRICING_VAULT_PAGES,
   SAMPLE_BOOK_PAGES,
   generateSampleEbookPdf,
 } from "../services/pdf-sample.service";
@@ -25,26 +23,34 @@ import { sha256 } from "../lib/crypto";
 import { hashPassword } from "../lib/password";
 
 async function seed() {
-  console.log("Generating 22-page Master E-Book PDF + companion PDFs...");
-  const mainBook = generateSampleEbookPdf(SAMPLE_BOOK_PAGES);
-  const fileKey = await putPrivateObject(
-    "books/novexabooks-master-edition.pdf",
-    mainBook.buffer,
-    "application/pdf"
-  );
-  const pricingGuide = generateSampleEbookPdf(PRICING_VAULT_PAGES);
-  await putPrivateObject(
-    "books/asymmetric-pricing-vault.pdf",
-    pricingGuide.buffer,
-    "application/pdf"
-  );
-  const capitalGuide = generateSampleEbookPdf(CAPITAL_COHORT_PAGES);
-  await putPrivateObject(
-    "books/capital-distribution-cohort.pdf",
-    capitalGuide.buffer,
-    "application/pdf"
-  );
-  const pageCount = mainBook.pageCount;
+  console.log("Seeding Novexabooks 16-Page Digital E-Book PDF + companion PDFs...");
+  let fileKey = "books/network-business-16p.pdf";
+  let pageCount = 16;
+  try {
+    const fs = await import("fs/promises");
+    const path = await import("path");
+    const realPdfPath = path.resolve(
+      process.cwd(),
+      "storage",
+      "private",
+      "books",
+      "network-business-16p.pdf"
+    );
+    const realPdfBuf = await fs.readFile(realPdfPath);
+    fileKey = await putPrivateObject(
+      "books/network-business-16p.pdf",
+      realPdfBuf,
+      "application/pdf"
+    );
+  } catch {
+    const mainBook = generateSampleEbookPdf(SAMPLE_BOOK_PAGES);
+    fileKey = await putPrivateObject(
+      "books/novexabooks-master-edition.pdf",
+      mainBook.buffer,
+      "application/pdf"
+    );
+    pageCount = mainBook.pageCount;
+  }
 
   console.log("Seeding local demo dataset (storage/dev-demo-db.json)...");
   const demoDb = resetDemoDb();
@@ -73,13 +79,13 @@ async function seed() {
         titleHi: "द नोवेक्साबुक्स प्लेबुक",
         slug: "the-novexabooks-playbook",
         subtitle:
-          "22-Page Master Edition: High-Leverage Income, Partner Agency Systems & Capital Compounding in India",
+          "16-Page Digital Book: Network Business & Success Guide (Multi-Language)",
         subtitleHi:
-          "22-पेज मास्टर एडिशन: भारत में हाई-लेवरेज इनकम, पार्टनर एजेंसी सिस्टम और कैपिटल कंपाउंडिंग",
+          "16-पेज डिजिटल बुक: नेटवर्क व्यापार सफलता का रास्ता (सभी भाषाओं में पढ़ें)",
         description:
-          "A brutal, zero-fluff 22-page blueprint built specifically for India. Read the first 3 pages free, then unlock the complete 22-page digital edition + private video vault.",
+          "Read the first 3 pages free in Hindi, English, Hinglish or regional languages, then unlock all 16 pages + private video vault.",
         descriptionHi:
-          "भारत के लिए विशेष रूप से तैयार 22-पेज का व्यावहारिक ब्लूप्रिंट। पहले 3 पेज मुफ्त पढ़ें, फिर पूरा 22-पेज एडिशन अनलॉक करें।",
+          "पहले 3 पन्ने अपनी पसंदीदा भाषा में मुफ्त पढ़ें, फिर पूरी 16-पेज डिजिटल बुक अनलॉक करें।",
         coverImage: "/images/book-cover.svg",
         price: 116.82,
         compareAtPrice: 999,

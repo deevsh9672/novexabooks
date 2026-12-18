@@ -25,7 +25,22 @@ import {
 } from "lucide-react";
 import { DemoBriefingPlayer } from "./DemoBriefingPlayer";
 import { AgentPartnerForm } from "./AgentPartnerForm";
+import { BookFlipReader } from "./BookFlipReader";
+import { BOOK_PREVIEW_PAGES } from "@/lib/book-preview-pages";
+import type {
+  BookLangCode,
+  BookPageData,
+  BuiltInBookLang,
+} from "@/lib/book-content-types";
 import { formatInr } from "@/lib/pricing";
+
+const BUILTIN_BOOK_LANGS = new Set<BuiltInBookLang>([
+  "hi",
+  "en",
+  "hinglish",
+  "mr",
+  "gu",
+]);
 
 interface BonusVideo {
   index: number;
@@ -45,7 +60,7 @@ interface ReaderManifest {
   watermarkText: string;
   totalPages: number;
   lastPage: number;
-  mode: "pdf" | "images";
+  mode: "book" | "pdf" | "images";
   streamToken: string;
   tokenTtlSeconds: number;
   activeSessionsCount: number;
@@ -81,6 +96,11 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
   const [newPassword, setNewPassword] = useState("");
   const [pwdStatus, setPwdStatus] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
+  const [bookLang, setBookLang] = useState<BookLangCode>("hi");
+  const [bookPagesCache, setBookPagesCache] = useState<
+    Record<string, Record<number, BookPageData>>
+  >({});
+  const [loadingBookPage, setLoadingBookPage] = useState(false);
 
   const freeLimit = manifest?.freePreviewPages || 3;
   const isLockedPreviewPage = Boolean(manifest?.isPreview && currentPage > freeLimit);
@@ -110,16 +130,12 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
     async function init() {
       try {
         if (typeof window !== "undefined") {
-          if (window.innerWidth < 400) {
-            setZoom(0.48);
-          } else if (window.innerWidth < 640) {
-            setZoom(0.58);
-          }
+          const savedLang = localStorage.getItem("novexabooks_reader_lang");
+          if (savedLang) setBookLang(savedLang as BookLangCode);
         }
         const url = previewMode
           ? "/api/reader/manifest?preview=1"
           : "/api/reader/manifest";
-        const pdfjsPromise = import("pdfjs-dist");
         const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) {
           setError("Your reading session expired or was revoked.");
@@ -129,13 +145,24 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
         const data = (await res.json()) as ReaderManifest;
         if (cancelled) return;
 
+        const maxPages = data.totalPages || 16;
         setManifest(data);
-        setCurrentPage(data.isPreview ? 1 : data.lastPage || 1);
-        setNumPages(data.totalPages || 22);
+        setNumPages(maxPages);
+        setCurrentPage(
+          data.isPreview ? 1 : Math.min(Math.max(1, data.lastPage || 1), maxPages)
+        );
+
+        if (data.mode !== "book" && typeof window !== "undefined") {
+          if (window.innerWidth < 400) {
+            setZoom(0.48);
+          } else if (window.innerWidth < 640) {
+            setZoom(0.58);
+          }
+        }
 
         if (data.mode === "pdf") {
           const [pdfjs, docRes] = await Promise.all([
-            pdfjsPromise,
+            import("pdfjs-dist"),
             fetch(
               `/api/reader/document?token=${encodeURIComponent(data.streamToken)}`,
               { cache: "no-store" }
@@ -173,7 +200,15 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
   }, [previewMode]);
 
   useEffect(() => {
-    if (!manifest || activeTab !== "book" || loading || isLockedPreviewPage) return;
+    if (
+      !manifest ||
+      manifest.mode === "book" ||
+      activeTab !== "book" ||
+      loading ||
+      isLockedPreviewPage
+    ) {
+      return;
+    }
     let cancelled = false;
 
     async function renderPage() {
@@ -255,6 +290,72 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
     loading,
     isLockedPreviewPage,
     stampWatermarkOnCanvas,
+  ]);
+
+  function handleChangeBookLang(next: BookLangCode) {
+    setBookLang(next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("novexabooks_reader_lang", next);
+    }
+  }
+
+  // Fetch interactive book pages cleanly for paid reader or translated regional languages
+  useEffect(() => {
+    if (!manifest || manifest.mode !== "book" || loading || isLockedPreviewPage) {
+      return;
+    }
+    const isBuiltIn = BUILTIN_BOOK_LANGS.has(bookLang as BuiltInBookLang);
+    if (isBuiltIn && manifest.isPreview && currentPage <= freeLimit) {
+      return;
+    }
+    const cachedForLang = bookPagesCache[bookLang];
+    if (cachedForLang?.[currentPage]) {
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingBookPage(true);
+
+    const apiUrl = isBuiltIn
+      ? `/api/reader/pages?token=${encodeURIComponent(
+          manifest.streamToken
+        )}&lang=${encodeURIComponent(bookLang)}`
+      : `/api/reader/pages?token=${encodeURIComponent(
+          manifest.streamToken
+        )}&lang=${encodeURIComponent(bookLang)}&page=${currentPage}`;
+
+    fetch(apiUrl, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.pages) return;
+        const pageMap: Record<number, BookPageData> = {};
+        for (const pg of data.pages as BookPageData[]) {
+          pageMap[pg.pageNumber] = pg;
+        }
+        setBookPagesCache((prev) => ({
+          ...prev,
+          [bookLang]: {
+            ...(prev[bookLang] || {}),
+            ...pageMap,
+          },
+        }));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingBookPage(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    manifest,
+    loading,
+    isLockedPreviewPage,
+    bookLang,
+    currentPage,
+    freeLimit,
+    bookPagesCache,
   ]);
 
   useEffect(() => {
@@ -496,7 +597,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
               <p className="text-[10px] sm:text-[11px] text-zinc-300 truncate">
                 {manifest.isPreview
                   ? `Free Preview (${freeLimit} of ${numPages} Pages Open)`
-                  : `Order #${manifest.orderNumber} • Full 22-Page Edition`}
+                  : `Order #${manifest.orderNumber} • Full ${numPages}-Page Edition`}
               </p>
             </div>
           </div>
@@ -679,109 +780,140 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
       <main className="flex-1 flex flex-col items-center py-6 sm:py-8 px-3 sm:px-4 relative">
         {activeTab === "book" && (
           <>
-            {isLockedPreviewPage ? (
-              <div className="w-full max-w-xl glass-card rounded-3xl p-8 sm:p-10 border border-gold/40 text-center space-y-5 my-8 shadow-2xl">
-                <div className="w-14 h-14 rounded-2xl bg-gold/15 border border-gold/35 flex items-center justify-center mx-auto">
-                  <Lock className="w-7 h-7 text-gold" />
-                </div>
-                <span className="text-xs font-bold tracking-[0.2em] uppercase text-gold block">
-                  PREMIUM SUBSCRIPTION REQUIRED
-                </span>
-                <h2 className="font-display text-3xl font-bold">
-                  You&apos;ve Reached Page {currentPage} of {numPages}
-                </h2>
-                <p className="text-sm text-zinc-400 leading-relaxed">
-                  Pages 1 to {freeLimit} are included in the free preview.
-                  Subscribe &amp; unlock all {numPages} pages plus the complete
-                  private Video Vault—readable online with zero downloads.
-                </p>
-                <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                  <Link
-                    href="/checkout"
-                    className="flex-1 py-3.5 px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-xl shadow-gold/20"
-                  >
-                    Unlock Full 22 Pages • ₹{formatInr(manifest.priceInr || 116.82)}
-                  </Link>
-                  <Link
-                    href="/access"
-                    className="py-3.5 px-5 rounded-xl border border-gold/35 text-gold font-semibold text-sm hover:bg-gold/10"
-                  >
-                    Already Purchased? Sign In
-                  </Link>
-                </div>
-              </div>
+            {manifest.mode === "book" ? (
+              <BookFlipReader
+                currentPage={currentPage}
+                totalPages={numPages}
+                freeLimit={freeLimit}
+                isPreview={Boolean(manifest.isPreview)}
+                pageData={
+                  bookPagesCache[bookLang]?.[currentPage] ||
+                  (BUILTIN_BOOK_LANGS.has(bookLang as BuiltInBookLang) &&
+                  currentPage <= freeLimit
+                    ? (BOOK_PREVIEW_PAGES[bookLang as BuiltInBookLang] ||
+                        BOOK_PREVIEW_PAGES.hi)[currentPage - 1] || null
+                    : null)
+                }
+                bookLang={bookLang}
+                onChangeLang={handleChangeBookLang}
+                onPageChange={(p) =>
+                  setCurrentPage(Math.max(1, Math.min(numPages, p)))
+                }
+                watermarkText={manifest.watermarkText}
+                priceInr={manifest.priceInr || 116.82}
+                zoom={zoom}
+                paperTheme={readerTheme}
+                loadingPage={loadingBookPage}
+                obscured={obscured}
+                onResumeObscured={() => setObscured(false)}
+              />
             ) : (
-              <div className="relative overflow-auto max-w-full rounded-xl shadow-2xl border border-gold/25 bg-obsidian">
-                <canvas
-                  ref={canvasRef}
-                  onDragStart={(e) => e.preventDefault()}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className={`block bg-white transition-opacity duration-100 ${
-                    obscured ? "opacity-0 invisible" : "opacity-100"
-                  }`}
-                />
+              <>
+                {isLockedPreviewPage ? (
+                  <div className="w-full max-w-xl glass-card rounded-3xl p-8 sm:p-10 border border-gold/40 text-center space-y-5 my-8 shadow-2xl">
+                    <div className="w-14 h-14 rounded-2xl bg-gold/15 border border-gold/35 flex items-center justify-center mx-auto">
+                      <Lock className="w-7 h-7 text-gold" />
+                    </div>
+                    <span className="text-xs font-bold tracking-[0.2em] uppercase text-gold block">
+                      PREMIUM SUBSCRIPTION REQUIRED
+                    </span>
+                    <h2 className="font-display text-3xl font-bold">
+                      You&apos;ve Reached Page {currentPage} of {numPages}
+                    </h2>
+                    <p className="text-sm text-zinc-400 leading-relaxed">
+                      Pages 1 to {freeLimit} are included in the free preview.
+                      Subscribe &amp; unlock all {numPages} pages plus the complete
+                      private Video Vault—readable online with zero downloads.
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                      <Link
+                        href="/checkout"
+                        className="flex-1 py-3.5 px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-xl shadow-gold/20"
+                      >
+                        Detail Bhare and Pay Kare • ₹{formatInr(manifest.priceInr || 116.82)}
+                      </Link>
+                      <Link
+                        href="/access"
+                        className="py-3.5 px-5 rounded-xl border border-gold/35 text-gold font-semibold text-sm hover:bg-gold/10"
+                      >
+                        Already Purchased? Sign In
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative overflow-auto max-w-full rounded-xl shadow-2xl border border-gold/25 bg-obsidian">
+                    <canvas
+                      ref={canvasRef}
+                      onDragStart={(e) => e.preventDefault()}
+                      onContextMenu={(e) => e.preventDefault()}
+                      className={`block bg-white transition-opacity duration-100 ${
+                        obscured ? "opacity-0 invisible" : "opacity-100"
+                      }`}
+                    />
 
-                {renderingPage && !obscured && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                    <Loader2 className="w-6 h-6 text-gold animate-spin" />
+                    {renderingPage && !obscured && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                        <Loader2 className="w-6 h-6 text-gold animate-spin" />
+                      </div>
+                    )}
+
+                    {obscured && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-obsidian text-ivory">
+                        <EyeOff className="w-8 h-8 text-gold mb-2" />
+                        <p className="font-display text-xl font-bold">
+                          Screenshot &amp; Capture Blocked
+                        </p>
+                        <p className="text-xs text-zinc-400 mt-1 max-w-xs">
+                          Screen hidden automatically on screenshot shortcuts, window
+                          focus loss, or DevTools activity. Tap below to resume.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setObscured(false)}
+                          className="mt-4 px-4 py-2 rounded-lg bg-gold text-obsidian-900 font-bold text-xs"
+                        >
+                          Resume Reading
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
-                {obscured && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-obsidian text-ivory">
-                    <EyeOff className="w-8 h-8 text-gold mb-2" />
-                    <p className="font-display text-xl font-bold">
-                      Screenshot &amp; Capture Blocked
-                    </p>
-                    <p className="text-xs text-zinc-400 mt-1 max-w-xs">
-                      Screen hidden automatically on screenshot shortcuts, window
-                      focus loss, or DevTools activity. Tap below to resume.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setObscured(false)}
-                      className="mt-4 px-4 py-2 rounded-lg bg-gold text-obsidian-900 font-bold text-xs"
-                    >
-                      Resume Reading
-                    </button>
+                {/* Pagination Footer */}
+                <div className="mt-6 flex items-center gap-4 glass-card px-5 py-2.5 rounded-2xl border border-gold/25">
+                  <button
+                    type="button"
+                    disabled={currentPage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="p-2 rounded-lg hover:bg-gold/10 disabled:opacity-35"
+                    aria-label="Previous Page"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <div className="text-xs sm:text-sm font-medium">
+                    Page{" "}
+                    <span className="font-mono font-bold text-gold">
+                      {currentPage}
+                    </span>{" "}
+                    of {numPages}
+                    {manifest.isPreview && (
+                      <span className="ml-2 text-[11px] text-zinc-400">
+                        ({freeLimit} Free)
+                      </span>
+                    )}
                   </div>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    disabled={currentPage >= numPages}
+                    onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
+                    className="p-2 rounded-lg hover:bg-gold/10 disabled:opacity-35"
+                    aria-label="Next Page"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              </>
             )}
-
-            {/* Pagination Footer */}
-            <div className="mt-6 flex items-center gap-4 glass-card px-5 py-2.5 rounded-2xl border border-gold/25">
-              <button
-                type="button"
-                disabled={currentPage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="p-2 rounded-lg hover:bg-gold/10 disabled:opacity-35"
-                aria-label="Previous Page"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <div className="text-xs sm:text-sm font-medium">
-                Page{" "}
-                <span className="font-mono font-bold text-gold">
-                  {currentPage}
-                </span>{" "}
-                of {numPages}
-                {manifest.isPreview && (
-                  <span className="ml-2 text-[11px] text-zinc-400">
-                    ({freeLimit} Free)
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                disabled={currentPage >= numPages}
-                onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
-                className="p-2 rounded-lg hover:bg-gold/10 disabled:opacity-35"
-                aria-label="Next Page"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
 
             <p className="mt-4 text-[11px] text-zinc-600 dark:text-zinc-400 flex items-center justify-center text-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />

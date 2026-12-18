@@ -24,7 +24,10 @@ export async function GET(req: Request) {
 
     const publicData = await getPublicSiteData();
     const product = publicData.featuredProduct;
-    const totalPages = product?.totalPages || 22;
+    const isBuiltInInteractive =
+      !product?.slug ||
+      product.slug === "the-novexabooks-playbook";
+    const totalPages = isBuiltInInteractive ? 16 : product?.totalPages || 16;
     const freePreviewPages = product?.freePreviewPages || 3;
 
     const streamToken = signPayload(
@@ -46,7 +49,7 @@ export async function GET(req: Request) {
       watermarkText: "NOVEXABOOKS.COM • FREE 3-PAGE PREVIEW",
       totalPages,
       lastPage: 1,
-      mode: "pdf",
+      mode: isBuiltInInteractive ? "book" : "pdf",
       streamToken,
       tokenTtlSeconds: serverEnv.readerTokenTtlSeconds,
       activeSessionsCount: 1,
@@ -96,7 +99,18 @@ export async function GET(req: Request) {
     })
     .filter((v) => Boolean(v.embedUrl));
 
-  const mode = ctx.product.pagesPrefix ? "images" : "pdf";
+  const isBuiltInInteractive =
+    !ctx.product.pagesPrefix &&
+    (ctx.product.slug === "the-novexabooks-playbook" ||
+      !ctx.product.fileKey ||
+      ctx.product.fileKey.includes("novexabooks-master-edition") ||
+      ctx.product.fileKey.includes("network-business-16p"));
+
+  const mode = ctx.product.pagesPrefix
+    ? "images"
+    : isBuiltInInteractive
+      ? "book"
+      : "pdf";
 
   return NextResponse.json({
     isPreview: false,
@@ -105,7 +119,7 @@ export async function GET(req: Request) {
     productSubtitle: ctx.product.subtitle,
     orderNumber: ctx.order.orderNumber,
     watermarkText: `${ctx.user.email} - Order #${ctx.order.orderNumber}`,
-    totalPages: ctx.product.totalPages || 22,
+    totalPages: isBuiltInInteractive ? 16 : ctx.product.totalPages || 16,
     lastPage: ctx.grant.lastPage || 1,
     mode,
     streamToken,

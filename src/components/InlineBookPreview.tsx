@@ -1,17 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
-import {
-  ArrowRight,
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  Lock,
-  ShieldCheck,
-} from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { BookOpen, ShieldCheck } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
 import { getGstBreakdown, formatInr } from "@/lib/pricing";
+import { BookFlipReader } from "./BookFlipReader";
+import {
+  BOOK_PREVIEW_PAGES,
+  TOTAL_BOOK_PAGES,
+} from "@/lib/book-preview-pages";
+import type {
+  BookLangCode,
+  BookPageData,
+  BuiltInBookLang,
+} from "@/lib/book-content-types";
 
 interface InlineBookPreviewProps {
   productTitle: string;
@@ -20,56 +22,13 @@ interface InlineBookPreviewProps {
   onUnlockClick: () => void;
 }
 
-const PREVIEW_PAGES = [
-  {
-    page: 1,
-    chapter: "NOVEXABOOKS • MASTER EDITION",
-    title: "THE NOVEXABOOKS PLAYBOOK",
-    titleHi: "द नोवेक्साबुक्स प्लेबुक",
-    bullets: [
-      "Asymmetrical Income Systems, Partner Agency Leverage & Capital Compounding for Modern Builders in India.",
-      "This 22-page Master Edition gives you the exact blueprint used by top Indian digital operators and certified agency partners.",
-      "Pages 1 to 3 are open in this free preview. Unlock Premium for all 22 pages + Bonus Video Vault (no download, secure reader).",
-    ],
-    bulletsHi: [
-      "भारत के मॉडर्न बिल्डर्स के लिए हाई-लेवरेज इनकम सिस्टम, पार्टनर एजेंसी नेटवर्क और कैपिटल कंपाउंडिंग।",
-      "इस 22-पेज मास्टर एडिशन में टॉप डिजिटल ऑपरेटर्स और सर्टिफाइड एजेंट्स का पूरा ब्लूप्रिंट शामिल है।",
-      "पेज 1 से 3 फ्री प्रीव्यू में खुले हैं। पूरे 22 पेज + वीडियो वॉल्ट अनलॉक करने के लिए नीचे पेमेंट करें।",
-    ],
-  },
-  {
-    page: 2,
-    chapter: "CHAPTER 01 • THE LEVERAGE MATRIX",
-    title: "Why Linear Salary Effort Never Creates Wealth",
-    titleHi: "सीमित सैलरी से बड़ी संपत्ति क्यों नहीं बनती",
-    bullets: [
-      "Most smart professionals spend their twenties trading fixed hours instead of owning distribution, recurring commission, or digital assets.",
-      "In a market of 1.4 billion people, wealth flows to operators who combine trust, repeatable systems, and compounding cash flow.",
-      "Your first ₹10 Lakh comes from disciplined execution. Your first ₹1 Crore comes from productized leverage.",
-    ],
-    bulletsHi: [
-      "ज़्यादातर प्रोफेशनल्स अपने घंटे बेचते हैं बजाय डिस्ट्रीब्यूशन, रिकरिंग कमीशन या डिजिटल एसेट्स बनाने के।",
-      "140 करोड़ के बाजार में पैसा सिस्टम, भरोसे और लगातार बढ़ते कैश फ्लो से बनता है।",
-      "पहला ₹10 लाख अनुशासन से और ₹1 करोड़+ स्केलेबल लेवरेज से बनता है।",
-    ],
-  },
-  {
-    page: 3,
-    chapter: "CHAPTER 02 • HIGH-LEVERAGE MODELS",
-    title: "The Three Pillars of Indian Cash Flow",
-    titleHi: "भारतीय कैश फ्लो के 3 मुख्य स्तंभ",
-    bullets: [
-      "Pillar I — High-Ticket Advisory & Licensed Partner Distribution (recurring upfront + multi-year renewal trails).",
-      "Pillar II — Productized Digital Playbooks & Protected Member Vaults (95% gross margin, zero inventory).",
-      "Pillar III — Systematic Capital Sweep (moving 50% of monthly surplus into compounding reserves).",
-    ],
-    bulletsHi: [
-      "स्तंभ 1 — सर्टिफाइड पार्टनर एजेंसी मॉडल (अपफ्रंट + हर साल रिन्यूअल कमीशन)।",
-      "स्तंभ 2 — डिजिटल प्लेबुक और प्रोटेक्टेड वीडियो वॉल्ट (95% मार्जिन, कोई इन्वेंटरी नहीं)।",
-      "स्तंभ 3 — सिस्टेमैटिक कैपिटल स्वीप (मासिक बचत का 50% कंपाउंडिंग में लगाना)।",
-    ],
-  },
-];
+const BUILTIN_LANGS = new Set<BuiltInBookLang>([
+  "hi",
+  "en",
+  "hinglish",
+  "mr",
+  "gu",
+]);
 
 export function InlineBookPreview({
   productTitle,
@@ -77,159 +36,119 @@ export function InlineBookPreview({
   totalPages,
   onUnlockClick,
 }: InlineBookPreviewProps) {
-  const { lang } = useThemeLang();
+  const { theme, lang } = useThemeLang();
   const [activePage, setActivePage] = useState<number>(1);
-  const current = PREVIEW_PAGES.find((p) => p.page === activePage);
-  const isLocked = activePage > 3;
+  const [bookLang, setBookLang] = useState<BookLangCode>("hi");
+  const [customTouchedLang, setCustomTouchedLang] = useState(false);
+  const [translatedPages, setTranslatedPages] = useState<
+    Record<string, BookPageData>
+  >({});
+  const [translating, setTranslating] = useState(false);
+
+  const effectiveTotalPages =
+    totalPages && totalPages !== 22 ? totalPages : TOTAL_BOOK_PAGES;
   const gst = getGstBreakdown(priceInr);
+
+  // Sync default preview language with global language switch unless reader chose a custom one
+  useEffect(() => {
+    if (!customTouchedLang) {
+      setBookLang(lang === "en" ? "en" : "hi");
+    }
+  }, [lang, customTouchedLang]);
+
+  // Fetch dynamically translated preview page (1-3) for non-built-in languages
+  useEffect(() => {
+    if (BUILTIN_LANGS.has(bookLang as BuiltInBookLang) || activePage > 3) return;
+    const cacheKey = `${bookLang}:${activePage}`;
+    if (translatedPages[cacheKey]) return;
+
+    let cancelled = false;
+    setTranslating(true);
+    fetch(
+      `/api/reader/pages?preview=1&lang=${encodeURIComponent(
+        bookLang
+      )}&page=${activePage}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.pages?.[0]) return;
+        setTranslatedPages((prev) => ({
+          ...prev,
+          [cacheKey]: data.pages[0] as BookPageData,
+        }));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setTranslating(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bookLang, activePage, translatedPages]);
+
+  const currentPageData: BookPageData | null = BUILTIN_LANGS.has(
+    bookLang as BuiltInBookLang
+  )
+    ? (BOOK_PREVIEW_PAGES[bookLang as BuiltInBookLang] || BOOK_PREVIEW_PAGES.hi)[
+        activePage - 1
+      ] || null
+    : translatedPages[`${bookLang}:${activePage}`] ||
+      BOOK_PREVIEW_PAGES.en[activePage - 1] ||
+      null;
+
+  function handleChangeBookLang(next: BookLangCode) {
+    setCustomTouchedLang(true);
+    setBookLang(next);
+  }
 
   return (
     <section
       id="book-preview"
       className="py-10 sm:py-16 border-b border-zinc-200/70 dark:border-zinc-900 bg-ivory-muted/50 dark:bg-obsidian-200/50"
     >
-      <div className="max-w-3xl mx-auto px-3 sm:px-6 space-y-5 sm:space-y-6">
+      <div className="max-w-4xl mx-auto px-3 sm:px-6 space-y-5 sm:space-y-6">
         <div className="text-center space-y-2">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 border border-gold/40 text-[10px] sm:text-[11px] font-bold tracking-[0.16em] uppercase text-gold-dark dark:text-gold">
             <BookOpen className="w-3.5 h-3.5" />
             {lang === "hi"
-              ? "बुक प्रीव्यू • पहले 3 पेज फ्री पढ़ें"
-              : `FREE BOOK PREVIEW • PAGES 1–3 OF ${totalPages}`}
+              ? `बुक प्रीव्यू • पहले 3 पन्ने फ्री पढ़ें (${effectiveTotalPages} पन्नों की किताब)`
+              : `FREE INTERACTIVE PREVIEW • PAGES 1–3 OF ${effectiveTotalPages}`}
           </span>
           <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight">
             {lang === "hi"
-              ? "पेमेंट से पहले किताब के पहले 3 पेज पढ़ें"
-              : "Read the First 3 Pages Before You Pay"}
+              ? "अपनी भाषा चुनें और असली किताब की तरह पन्ने पलटकर पढ़ें"
+              : `Read ${productTitle} in Any Language — Swipe Like a Real Book`}
           </h2>
-          <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+          <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 max-w-2xl mx-auto">
             {lang === "hi"
-              ? `पेज 1 से 3 मुफ्त खुले हैं। पेज 4 से ${totalPages} अनलॉक करने के लिए नीचे अपनी डिटेल भरें।`
-              : `Pages 1–3 are open free below. Enter your details right underneath to unlock Pages 4–${totalPages}.`}
+              ? `हिंदी, English, Hinglish, मराठी, ગુજરાતી या अन्य भाषा चुनें। पहले 3 पन्ने फ्री पढ़ें — पूरे ${effectiveTotalPages} पन्ने ₹${formatInr(
+                  priceInr
+                )} (₹${formatInr(gst.bookPrice)} + 18% GST) में अनलॉक करें।`
+              : `Switch between Hindi, English, Hinglish, Marathi, Gujarati & regional languages. Swipe pages naturally or use Previous/Next buttons. Pages 1–3 free!`}
           </p>
         </div>
 
-        {/* Page Selector Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-          {[1, 2, 3, 4].map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setActivePage(p)}
-              className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold flex items-center gap-1 transition-all ${
-                activePage === p
-                  ? "bg-gold-gradient text-obsidian-900 shadow-lg shadow-gold/25"
-                  : "bg-white/95 dark:bg-obsidian-100 border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-gold"
-              }`}
-            >
-              {p > 3 && <Lock className="w-3 h-3" />}
-              <span>
-                {p <= 3
-                  ? `Page ${p} (Free)`
-                  : `Pages 4–${totalPages} (Locked)`}
-              </span>
-            </button>
-          ))}
-        </div>
+        <BookFlipReader
+          currentPage={activePage}
+          totalPages={effectiveTotalPages}
+          freeLimit={3}
+          isPreview
+          pageData={currentPageData}
+          bookLang={bookLang}
+          onChangeLang={handleChangeBookLang}
+          onPageChange={(p) => setActivePage(Math.max(1, Math.min(4, p)))}
+          watermarkText="NOVEXABOOKS.COM • FREE PREVIEW"
+          priceInr={priceInr}
+          paperTheme={theme === "dark" ? "dark" : "light"}
+          loadingPage={translating}
+          onUnlockClick={onUnlockClick}
+        />
 
-        {/* Interactive Folio Surface */}
-        <div className="relative glass-card rounded-3xl border border-gold/40 p-5 sm:p-8 shadow-[0_24px_70px_rgba(0,0,0,0.22)] select-none space-y-6">
-          {!isLocked && current ? (
-            <>
-              <div className="flex items-center justify-between border-b border-gold/20 pb-3">
-                <span className="text-[11px] font-bold tracking-[0.18em] uppercase text-gold">
-                  {current.chapter}
-                </span>
-                <span className="text-xs font-mono text-zinc-400">
-                  Page {current.page} / {totalPages}
-                </span>
-              </div>
-
-              <div className="space-y-4">
-                <h3 className="font-display text-2xl sm:text-3xl font-bold">
-                  {lang === "hi" ? current.titleHi : current.title}
-                </h3>
-                <ul className="space-y-3 text-sm sm:text-base text-zinc-700 dark:text-zinc-300 leading-relaxed">
-                  {(lang === "hi" ? current.bulletsHi : current.bullets).map(
-                    (b, idx) => (
-                      <li key={idx} className="flex items-start gap-2.5">
-                        <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-gold shrink-0" />
-                        <span>{b}</span>
-                      </li>
-                    )
-                  )}
-                </ul>
-              </div>
-            </>
-          ) : (
-            <div className="py-6 text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-gold/15 border border-gold/35 flex items-center justify-center mx-auto">
-                <Lock className="w-7 h-7 text-gold" />
-              </div>
-              <span className="text-xs font-bold tracking-[0.2em] uppercase text-gold block">
-                PAGES 4–{totalPages} LOCKED
-              </span>
-              <h3 className="font-display text-2xl sm:text-3xl font-bold">
-                {lang === "hi"
-                  ? `पूरे ${totalPages} पेज अनलॉक करने के लिए भुगतान करें`
-                  : `Unlock All ${totalPages} Pages of ${productTitle}`}
-              </h3>
-              <p className="text-sm text-zinc-600 dark:text-zinc-300 max-w-lg mx-auto">
-                {lang === "hi"
-                  ? `बुक ₹${formatInr(gst.bookPrice)} + 18% GST (₹${formatInr(gst.gstAmount)}) = ₹${formatInr(priceInr)}। पेमेंट होते ही पूरी 22-पेज PDF और दोनों वीडियो खुल जाएंगे, और ईमेल पर मैजिक लिंक जाएगा।`
-                  : `Book ₹${formatInr(gst.bookPrice)} + 18% GST (₹${formatInr(gst.gstAmount)}) = ₹${formatInr(priceInr)} Total. Pay once via UPI/Card to unlock all 22 pages in-browser, set your password, and watch bonus videos.`}
-              </p>
-            </div>
-          )}
-
-          {/* Footer Navigation + Direct Unlock CTA */}
-          <div className="pt-4 border-t border-gold/20 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                disabled={activePage <= 1}
-                onClick={() => setActivePage((p) => Math.max(1, p - 1))}
-                className="px-2.5 sm:px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40 hover:border-gold"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span>Prev</span>
-              </button>
-              <button
-                type="button"
-                disabled={activePage >= 4}
-                onClick={() => setActivePage((p) => Math.min(4, p + 1))}
-                className="px-2.5 sm:px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40 hover:border-gold"
-              >
-                <span>{activePage === 3 ? "Next (Unlock Page 4)" : "Next"}</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-              <Link
-                href="/read?preview=1"
-                className="px-2.5 sm:px-3 py-2 rounded-xl border border-gold/55 text-gold-dark dark:text-gold text-xs font-semibold hover:bg-gold/10"
-              >
-                Open Full Screen Reader
-              </Link>
-            </div>
-
-            <button
-              type="button"
-              onClick={onUnlockClick}
-              className="w-full sm:w-auto px-5 sm:px-6 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs sm:text-sm shadow-xl shadow-gold/25 hover:brightness-105 flex items-center justify-center gap-2"
-            >
-              <span>
-                {lang === "hi"
-                  ? `डिटेल भरें और पे करें • ₹${formatInr(priceInr)}`
-                  : `Detail Bhare and Pay Kare • ₹${formatInr(priceInr)}`}
-              </span>
-              <ArrowRight className="w-4 h-4 shrink-0" />
-            </button>
-          </div>
-        </div>
-
-        <p className="text-center text-[11px] text-zinc-500 flex items-center justify-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-gold" />
+        <p className="text-center text-[11px] text-zinc-600 dark:text-zinc-400 flex items-center justify-center gap-1.5">
+          <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
           <span>
-            Online Secure Reader Only (No PDF Download) • Instant Magic Link +
-            Email/Password Login
+            Online Secure Flip-Book Reader (Zero Download) • Multi-Language Support
           </span>
         </p>
       </div>

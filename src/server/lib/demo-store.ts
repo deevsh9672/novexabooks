@@ -201,18 +201,18 @@ export function createInitialDemoDatabase(): DemoDatabase {
         titleHi: "द नोवेक्साबुक्स प्लेबुक",
         slug: "the-novexabooks-playbook",
         subtitle:
-          "22-Page Master Edition: High-Leverage Income, Partner Agency Systems & Capital Compounding in India",
+          "16-Page Master Edition: Network Business & Success Guide (Multi-Language)",
         subtitleHi:
-          "22-पेज मास्टर एडिशन: भारत में हाई-लेवरेज इनकम, पार्टनर एजेंसी सिस्टम और कैपिटल कंपाउंडिंग",
+          "16-पेज डिजिटल बुक: नेटवर्क व्यापार सफलता का रास्ता (सभी भाषाओं में पढ़ें)",
         description:
-          "A brutal, zero-fluff 22-page blueprint built specifically for India. Read the first 3 pages free, then unlock the complete 22-page digital edition + private video vault.",
+          "Read the first 3 pages free in Hindi, English, Hinglish or regional languages, then unlock all 16 pages + private video vault.",
         descriptionHi:
-          "भारत के लिए विशेष रूप से तैयार 22-पेज का व्यावहारिक ब्लूप्रिंट। पहले 3 पेज मुफ्त पढ़ें, फिर पूरा 22-पेज एडिशन और वीडियो वॉल्ट अनलॉक करें।",
+          "पहले 3 पन्ने अपनी पसंदीदा भाषा में मुफ्त पढ़ें, फिर पूरी 16-पेज डिजिटल बुक और वीडियो वॉल्ट अनलॉक करें।",
         coverImage: "/images/book-cover.svg",
         price: 116.82,
         compareAtPrice: 999,
-        fileKey: "books/novexabooks-master-edition.pdf",
-        totalPages: 22,
+        fileKey: "books/network-business-16p.pdf",
+        totalPages: 16,
         freePreviewPages: 3,
         previewVideoId: "demo:teaser",
         secondaryVideoId: "demo:bonus-1",
