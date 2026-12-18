@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -27,11 +26,6 @@ import {
   type VideoPlaybackDescriptor,
 } from "./VideoPreviewSection";
 import { brandConfig } from "@/config/brand";
-
-const ExitIntentPopup = dynamic(
-  () => import("./ExitIntentPopup").then((m) => m.ExitIntentPopup),
-  { ssr: false }
-);
 
 export interface PublicProduct {
   _id: string;
@@ -94,7 +88,6 @@ export function LandingInteractive({
   const t = dictionary[lang];
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [prefillCoupon, setPrefillCoupon] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewForm, setReviewForm] = useState({
@@ -392,7 +385,7 @@ export function LandingInteractive({
             </div>
 
             <div className="lg:col-span-7">
-              <CheckoutForm product={product} initialCoupon={prefillCoupon} />
+              <CheckoutForm product={product} />
             </div>
           </div>
         </section>
@@ -658,7 +651,6 @@ export function LandingInteractive({
         >
           <CheckoutForm
             product={product}
-            initialCoupon={prefillCoupon}
             isModal
             onClose={() => setCheckoutOpen(false)}
           />
@@ -737,14 +729,6 @@ export function LandingInteractive({
           </div>
         </div>
       )}
-
-      {/* EXIT INTENT POPUP */}
-      <ExitIntentPopup
-        onApplyCoupon={(code) => {
-          setPrefillCoupon(code);
-          setCheckoutOpen(true);
-        }}
-      />
     </div>
   );
 }

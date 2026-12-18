@@ -372,9 +372,30 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
     return () => clearTimeout(timer);
   }, [currentPage, manifest, loading]);
 
-  // Show Agent Partner onboarding popup while a paid buyer views the unlocked PDF
+  // Show Account Sign-Up / Set Password popup after buying when returning/opening /read without a password
   useEffect(() => {
-    if (!manifest || loading || manifest.isPreview || activeTab !== "book") return;
+    if (!manifest || loading || manifest.isPreview || manifest.hasPassword) return;
+    if (typeof window === "undefined") return;
+    if (sessionStorage.getItem("novexabooks_pwd_popup_seen") === "1") return;
+
+    const timer = setTimeout(() => {
+      sessionStorage.setItem("novexabooks_pwd_popup_seen", "1");
+      setPwdModalOpen(true);
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [manifest, loading]);
+
+  // Show Agent Partner onboarding popup while a paid buyer views the unlocked book
+  useEffect(() => {
+    if (
+      !manifest ||
+      loading ||
+      manifest.isPreview ||
+      activeTab !== "book" ||
+      pwdModalOpen
+    ) {
+      return;
+    }
     if (currentPage < 1) return;
     if (typeof window === "undefined") return;
     if (
@@ -388,7 +409,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
       setAgentPopupOpen(true);
     }, 1200);
     return () => clearTimeout(timer);
-  }, [currentPage, manifest, loading, activeTab]);
+  }, [currentPage, manifest, loading, activeTab, pwdModalOpen]);
 
   function dismissAgentPopup() {
     if (typeof window !== "undefined") {
@@ -1088,11 +1109,14 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
               <X className="w-5 h-5" />
             </button>
             <h3 className="font-display text-2xl font-bold">
-              {manifest.hasPassword ? "Update Account Password" : "Set Account Password"}
+              {manifest.hasPassword
+                ? "Update Account Password"
+                : "Complete Your Reader Sign-Up (Set Password)"}
             </h3>
             <p className="text-xs text-zinc-400">
-              Account: <strong>{manifest.userEmail}</strong>. After logging out,
-              you can sign back in anytime using your email and this password.
+              Account: <strong>{manifest.userEmail}</strong>. Set your password
+              once so whenever you return to read later, you can sign right back
+              in with your Email &amp; Password.
             </p>
             <form onSubmit={handleSavePassword} className="space-y-3">
               <input
