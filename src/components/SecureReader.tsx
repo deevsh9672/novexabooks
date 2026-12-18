@@ -128,6 +128,8 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
     let cancelled = false;
 
     async function init() {
+      setError("");
+      setLoading(true);
       try {
         if (typeof window !== "undefined") {
           const savedLang = localStorage.getItem("novexabooks_reader_lang");
@@ -432,10 +434,12 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
         e.preventDefault();
         triggerBlackout(false);
       }
-      if (k === "arrowright") {
-        setCurrentPage((p) => Math.min(numPages, p + 1));
-      } else if (k === "arrowleft") {
-        setCurrentPage((p) => Math.max(1, p - 1));
+      if (manifest?.mode !== "book") {
+        if (k === "arrowright") {
+          setCurrentPage((p) => Math.min(numPages, p + 1));
+        } else if (k === "arrowleft") {
+          setCurrentPage((p) => Math.max(1, p - 1));
+        }
       }
     };
 
@@ -524,7 +528,9 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
 
   async function handleLogout() {
     setLoggingOut(true);
-    await fetch("/api/auth/logout", { method: "POST" });
+    try {
+      await fetch("/api/auth/logout", { method: "POST", keepalive: true });
+    } catch {}
     router.replace("/access");
     router.refresh();
   }

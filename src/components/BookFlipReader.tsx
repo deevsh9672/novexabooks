@@ -122,54 +122,75 @@ export function BookFlipReader({
     ) {
       return;
     }
-    pointerStartRef.current = {
+    const startState = {
       x: e.clientX,
       y: e.clientY,
       pointerId: e.pointerId,
       time: Date.now(),
-      lockedAxis: null,
+      lockedAxis: null as "h" | "v" | null,
     };
+    pointerStartRef.current = startState;
     setDragOffsetX(0);
-  }
 
-  function handlePointerMove(e: React.PointerEvent) {
-    const start = pointerStartRef.current;
-    if (!start || e.pointerId !== start.pointerId) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
+    const onWindowMove = (ev: PointerEvent) => {
+      const start = pointerStartRef.current;
+      if (!start || ev.pointerId !== start.pointerId) return;
+      const dx = ev.clientX - start.x;
+      const dy = ev.clientY - start.y;
 
-    if (!start.lockedAxis) {
-      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.15) {
-        start.lockedAxis = "h";
-      } else if (Math.abs(dy) > 12) {
-        start.lockedAxis = "v";
+      if (!start.lockedAxis) {
+        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          start.lockedAxis = "h";
+        } else if (Math.abs(dy) > 12) {
+          start.lockedAxis = "v";
+        }
       }
-    }
 
-    if (start.lockedAxis === "h") {
-      // Clamp visual tilt between -120 and +120px
-      const clamped = Math.max(-120, Math.min(120, dx));
-      setDragOffsetX(clamped);
-    }
-  }
-
-  function handlePointerEnd(e: React.PointerEvent) {
-    const start = pointerStartRef.current;
-    if (!start || e.pointerId !== start.pointerId) return;
-    const finalDx = e.clientX - start.x;
-    const lockedAxis = start.lockedAxis;
-    const elapsed = Math.max(1, Date.now() - start.time);
-    pointerStartRef.current = null;
-
-    if (lockedAxis === "h" || (lockedAxis === null && Math.abs(finalDx) > 45)) {
-      const velocity = Math.abs(finalDx) / elapsed;
-      if (finalDx < -42 || (finalDx < -20 && velocity > 0.28)) {
-        if (currentPage < totalPages) onPageChange(currentPage + 1);
-      } else if (finalDx > 42 || (finalDx > 20 && velocity > 0.28)) {
-        if (currentPage > 1) onPageChange(currentPage - 1);
+      if (start.lockedAxis === "h") {
+        setDragOffsetX(Math.max(-120, Math.min(120, dx)));
       }
-    }
-    setDragOffsetX(0);
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onWindowMove);
+      window.removeEventListener("pointerup", onWindowUp);
+      window.removeEventListener("pointercancel", onWindowCancel);
+    };
+
+    const onWindowUp = (ev: PointerEvent) => {
+      const start = pointerStartRef.current;
+      if (!start || ev.pointerId !== start.pointerId) return;
+      const finalDx = ev.clientX - start.x;
+      const lockedAxis = start.lockedAxis;
+      const elapsed = Math.max(1, Date.now() - start.time);
+      pointerStartRef.current = null;
+      cleanup();
+
+      if (
+        lockedAxis === "h" ||
+        (lockedAxis === null && Math.abs(finalDx) > 40)
+      ) {
+        const velocity = Math.abs(finalDx) / elapsed;
+        if (finalDx < -40 || (finalDx < -18 && velocity > 0.25)) {
+          if (currentPage < totalPages) onPageChange(currentPage + 1);
+        } else if (finalDx > 40 || (finalDx > 18 && velocity > 0.25)) {
+          if (currentPage > 1) onPageChange(currentPage - 1);
+        }
+      }
+      setDragOffsetX(0);
+    };
+
+    const onWindowCancel = (ev: PointerEvent) => {
+      const start = pointerStartRef.current;
+      if (!start || ev.pointerId !== start.pointerId) return;
+      pointerStartRef.current = null;
+      cleanup();
+      setDragOffsetX(0);
+    };
+
+    window.addEventListener("pointermove", onWindowMove);
+    window.addEventListener("pointerup", onWindowUp);
+    window.addEventListener("pointercancel", onWindowCancel);
   }
 
   // Clamp zoom effect safely so mobile doesn't horizontally blow out
@@ -568,12 +589,6 @@ export function BookFlipReader({
         {/* REAL BOOK PAGE SHEET (Touch + Pointer Swipe + 3D Flip + Spine Shadow + Watermark) */}
         <div
           onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerEnd}
-          onPointerCancel={() => {
-            pointerStartRef.current = null;
-            setDragOffsetX(0);
-          }}
           onDragStart={(e) => e.preventDefault()}
           style={pageTiltStyle}
           className={`touch-pan-y cursor-grab active:cursor-grabbing relative flex-1 min-w-0 rounded-2xl border shadow-[0_24px_70px_rgba(0,0,0,0.28)] overflow-hidden transition-transform duration-200 ${
