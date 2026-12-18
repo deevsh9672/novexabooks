@@ -88,9 +88,9 @@ export const dictionary = {
     author: {
       eyebrow: "ABOUT THE AUTHOR",
       title: "Built From Real Indian Trenches, Not Borrowed Theory",
-      bio: "Arjun Kumar built and scaled multiple bootstrapped digital products and advisory systems across India, advising over 140 Indian founders and solo operators. Every framework inside this edition was battle-tested in INR markets.",
+      bio: "",
       stats: [
-        { value: "14,200+", label: "Readers Across India" },
+        { value: "1000+", label: "Readers Across India" },
         { value: "4.9/5", label: "Verified Reader Rating" },
         { value: "90 Days", label: "Average ROI Window" },
       ],
@@ -227,9 +227,9 @@ export const dictionary = {
     author: {
       eyebrow: "लेखक के बारे में",
       title: "किताबी सिद्धांत नहीं, वास्तविक भारतीय अनुभव पर आधारित",
-      bio: "अर्जुन कुमार ने पूरे भारत में कई बूटस्ट्रैप्ड डिजिटल प्रोडक्ट्स बनाए हैं और 140 से अधिक भारतीय फाउंडर्स व सोलो ऑपरेटर्स को सलाह दी है। इस किताब का हर फ्रेमवर्क भारतीय बाज़ार में परखा हुआ है।",
+      bio: "",
       stats: [
-        { value: "14,200+", label: "पूरे भारत में पाठक" },
+        { value: "1000+", label: "पूरे भारत में पाठक" },
         { value: "4.9/5", label: "सत्यापित रेटिंग" },
         { value: "90 दिन", label: "औसत परिणाम समय" },
       ],

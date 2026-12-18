@@ -480,9 +480,11 @@ export function LandingInteractive({
                 <h2 className="font-display text-2xl sm:text-3xl font-bold">
                   {t.author.title}
                 </h2>
-                <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                  {t.author.bio}
-                </p>
+                {t.author.bio && (
+                  <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                    {t.author.bio}
+                  </p>
+                )}
                 <div className="grid grid-cols-3 gap-4 pt-3 border-t border-zinc-200 dark:border-zinc-800">
                   {t.author.stats.map((s) => (
                     <div key={s.label}>
