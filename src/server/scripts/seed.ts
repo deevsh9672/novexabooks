@@ -162,37 +162,40 @@ async function seed() {
   const testOrder = await Order.findOneAndUpdate(
     { orderNumber: "SOV-2026-TEST01" },
     {
-      $setOnInsert: {
-        orderNumber: "SOV-2026-TEST01",
+      $set: {
         user: testUser._id,
         productId: product._id,
+        status: "paid",
+      },
+      $setOnInsert: {
+        orderNumber: "SOV-2026-TEST01",
         couponCode: "SOVEREIGN10",
         discountAmount: 50,
-        amount: 449,
+        amount: 116.82,
         currency: "INR",
         paymentGateway: "cashfree",
         gatewayOrderId: "SOV-2026-TEST01",
         razorpayOrderId: "order_test_account_01",
         paymentId: "cf_test_account_01",
-        status: "paid",
         paidAt: new Date(),
       },
     },
     { upsert: true, new: true }
   );
 
+  const testTokenHash = sha256("test-account-token");
   await AccessGrant.findOneAndUpdate(
-    { orderId: testOrder._id },
+    { $or: [{ tokenHash: testTokenHash }, { orderId: testOrder._id }] },
     {
       $set: {
-        tokenHash: sha256("test-account-token"),
+        tokenHash: testTokenHash,
+        userId: testUser._id,
+        productId: product._id,
+        orderId: testOrder._id,
         revoked: false,
         maxDevices: 5,
       },
       $setOnInsert: {
-        userId: testUser._id,
-        productId: product._id,
-        orderId: testOrder._id,
         lastPage: 1,
       },
     },
