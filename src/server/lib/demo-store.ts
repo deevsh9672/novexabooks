@@ -319,7 +319,8 @@ export function createInitialDemoDatabase(): DemoDatabase {
         freePreviewPages: 3,
         previewVideoId:
           "https://res.cloudinary.com/lnr0jwrw/video/upload/vc_h264,q_auto/v1797955696/novexabooks-ebook/videos/novexabooks-preview-1797955458655.mp4",
-        secondaryVideoId: "demo:bonus-1",
+        secondaryVideoId:
+          "https://res.cloudinary.com/lnr0jwrw/video/upload/vc_h264,q_auto/v1797959111/novexabooks-ebook/videos/novexabooks-influencer-1797958889005.mp4",
         bonusVideoIds: ["demo:bonus-1", "demo:bonus-2"],
         language: "bilingual",
         published: true,

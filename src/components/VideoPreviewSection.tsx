@@ -117,14 +117,14 @@ export function VideoPreviewSection({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <SingleVideoCard
             playback={playback}
-            badge="VIDEO 01 • 01:00 BRIEFING"
-            title="Inside The 22-Page Novexabooks Playbook"
+            badge="VIDEO 01 • BOOK PREVIEW"
+            title="Inside The 16-Page Novexabooks Playbook"
           />
 
           <SingleVideoCard
             playback={secondaryPlayback}
-            badge="VIDEO 02 • 01:00 AGENT MODEL"
-            title="How Partner Agents Earn Recurring Income"
+            badge="VIDEO 02 • CREATOR & AGENT MODEL"
+            title="Earn Recurring Income & 20% Commission"
           />
         </div>
       </div>
