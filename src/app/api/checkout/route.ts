@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { checkoutSchema } from "@/server/lib/validation";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { createCheckoutOrder } from "@/server/services/order.service";
+import { ATTRIBUTION_COOKIE_NAME } from "@/server/services/creator.service";
 import { signPayload } from "@/server/lib/crypto";
 import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
 
@@ -26,7 +28,45 @@ export async function POST(req: Request) {
     }
 
     const { siteUrl, isHttps } = resolveSiteOrigin(req);
-    const result = await createCheckoutOrder({ ...parsed.data, siteUrl });
+    const cookieStore = await cookies();
+    const refRaw = cookieStore.get(ATTRIBUTION_COOKIE_NAME)?.value || "";
+    let refSlug = "";
+    let refSource: "instagram" | "facebook" | "youtube" | "direct" = "direct";
+    if (refRaw) {
+      try {
+        const refParsed = JSON.parse(refRaw) as {
+          slug?: string;
+          src?: string;
+        };
+        refSlug = (refParsed.slug || "").trim().toLowerCase();
+        if (
+          refParsed.src === "instagram" ||
+          refParsed.src === "facebook" ||
+          refParsed.src === "youtube"
+        ) {
+          refSource = refParsed.src;
+        }
+      } catch {}
+    }
+
+    const bodyCreatorSlug =
+      typeof (body as { creatorSlug?: unknown }).creatorSlug === "string"
+        ? (body as { creatorSlug: string }).creatorSlug.trim().toLowerCase()
+        : "";
+    const bodySource = (body as { sourcePlatform?: unknown }).sourcePlatform;
+    const finalSource =
+      bodySource === "instagram" ||
+      bodySource === "facebook" ||
+      bodySource === "youtube"
+        ? bodySource
+        : refSource;
+
+    const result = await createCheckoutOrder({
+      ...parsed.data,
+      creatorSlug: bodyCreatorSlug || refSlug || undefined,
+      sourcePlatform: finalSource,
+      siteUrl,
+    });
 
     // Bind a short-lived HttpOnly nonce cookie to this browser session so
     // /thank-you can auto-open the reader ONLY after server payment verification.

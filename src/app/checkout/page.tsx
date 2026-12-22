@@ -24,7 +24,7 @@ export default async function CheckoutPage({
     _id: "000000000000000000000000",
     title: "The Novexabooks Playbook",
     titleHi: "द नोवेक्साबुक्स प्लेबुक",
-    price: 116.82,
+    price: 159,
     compareAtPrice: 999,
   };
 

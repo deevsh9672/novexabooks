@@ -185,3 +185,71 @@ export const siteSettingSchema = z.object({
     })
     .optional(),
 });
+
+export const creatorRegisterSchema = z.object({
+  name: z.string().trim().min(2, "Please enter your full name").max(100),
+  phone: z
+    .string()
+    .trim()
+    .regex(
+      /^(\+?\d{1,3}[\s-]?)?[6-9]\d{9}$|^\+?\d{10,15}$/,
+      "Please enter a valid 10-digit mobile number"
+    ),
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address")
+    .max(160)
+    .transform((v) => v.toLowerCase()),
+  password: z
+    .string()
+    .min(6, "Password must be at least 6 characters")
+    .max(100, "Password is too long"),
+});
+
+export const creatorLoginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address")
+    .transform((v) => v.toLowerCase()),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export const creatorSocialLinkSchema = z.object({
+  platform: z.enum(["instagram", "facebook", "youtube"]),
+  handle: z.string().trim().min(2, "Enter your handle or channel name").max(100),
+  profileUrl: z
+    .string()
+    .trim()
+    .url("Please enter a valid full profile/channel URL (https://...)")
+    .max(300),
+  followersCount: z.coerce.number().int().min(0).max(500000000).default(0),
+});
+
+export const creatorCommentSettingsSchema = z.object({
+  keywords: z
+    .array(z.string().trim().min(1).max(30).transform((s) => s.toUpperCase()))
+    .min(1, "Select at least one trigger keyword")
+    .max(15),
+  dmMessageTemplate: z.string().trim().min(5).max(500),
+  youtubeReplyTemplate: z.string().trim().min(5).max(500),
+  instagramEnabled: z.boolean().default(true),
+  facebookEnabled: z.boolean().default(true),
+  youtubeEnabled: z.boolean().default(true),
+});
+
+export const creatorWithdrawalSchema = z.object({
+  amountInr: z.coerce.number().min(1, "Enter withdrawal amount"),
+  method: z.enum(["upi", "bank"]),
+  upiId: z.string().trim().max(120).optional(),
+  accountHolderName: z.string().trim().max(120).optional(),
+  bankName: z.string().trim().max(120).optional(),
+  accountNumber: z.string().trim().max(40).optional(),
+  ifscCode: z
+    .string()
+    .trim()
+    .max(20)
+    .optional()
+    .transform((v) => (v ? v.toUpperCase() : undefined)),
+});

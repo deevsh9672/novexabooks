@@ -7,6 +7,7 @@ import {
   AccessGrant,
   AgentLead,
   Coupon,
+  Creator,
   Order,
   Product,
   Review,
@@ -87,7 +88,7 @@ async function seed() {
         descriptionHi:
           "पहले 3 पन्ने अपनी पसंदीदा भाषा में मुफ्त पढ़ें, फिर पूरी 16-पेज डिजिटल बुक अनलॉक करें।",
         coverImage: "/images/book-cover.svg",
-        price: 116.82,
+        price: 159,
         compareAtPrice: 999,
         fileKey,
         totalPages: pageCount,
@@ -171,7 +172,7 @@ async function seed() {
         orderNumber: "SOV-2026-TEST01",
         couponCode: "SOVEREIGN10",
         discountAmount: 50,
-        amount: 116.82,
+        amount: 159,
         currency: "INR",
         paymentGateway: "cashfree",
         gatewayOrderId: "SOV-2026-TEST01",
@@ -230,6 +231,70 @@ async function seed() {
       }))
     );
   }
+
+  await Creator.findOneAndUpdate(
+    { creatorSlug: "creator123" },
+    {
+      $setOnInsert: {
+        name: "Aarav Creator",
+        phone: "9876501234",
+        email: "creator@novexabooks.com",
+        passwordHash: hashPassword("Creator@123"),
+        creatorSlug: "creator123",
+        status: "active",
+        eligibilityStatus: "eligible",
+        socialAccounts: {
+          instagram: {
+            connected: true,
+            handle: "@aarav_creates",
+            profileUrl: "https://instagram.com/aarav_creates",
+            followersCount: 1240,
+            verifiedBy: "admin",
+            eligible: true,
+          },
+          facebook: {
+            connected: false,
+            followersCount: 0,
+            verifiedBy: "none",
+            eligible: false,
+          },
+          youtube: {
+            connected: true,
+            handle: "@AaravReads",
+            profileUrl: "https://youtube.com/@AaravReads",
+            followersCount: 320,
+            verifiedBy: "admin",
+            eligible: true,
+          },
+        },
+        commentSettings: {
+          keywords: ["LINK", "BUY", "BOOK", "MY BOOK", "PRICE"],
+          dmMessageTemplate:
+            "Hi! Thanks for commenting. Get The Novexabooks Playbook (₹159) instant access here: {{link}}",
+          youtubeReplyTemplate:
+            "Thanks for asking! Get instant access to The Novexabooks Playbook here: {{link}}",
+          instagramEnabled: true,
+          facebookEnabled: true,
+          youtubeEnabled: true,
+        },
+        payoutDetails: { method: "upi", upiId: "aarav@okaxis" },
+        stats: {
+          totalClicks: 18,
+          totalSalesCount: 2,
+          instagramSales: 1,
+          facebookSales: 0,
+          youtubeSales: 1,
+          directSales: 0,
+          totalEarningsInr: 53.9,
+          pendingCommissionInr: 0,
+          availableBalanceInr: 53.9,
+          pendingWithdrawalInr: 0,
+          completedPayoutInr: 0,
+        },
+      },
+    },
+    { upsert: true }
+  );
 
   console.log("MongoDB seed completed successfully.");
   process.exit(0);

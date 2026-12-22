@@ -120,3 +120,39 @@ export function signBunnyStreamUrl(
     signed: true,
   };
 }
+
+/**
+ * AES-256-GCM symmetric encryption for storing third-party social OAuth tokens at rest.
+ */
+export function encryptSecret(plaintext: string, secret = serverEnv.appSecret): string {
+  if (!plaintext) return "";
+  const key = crypto.createHash("sha256").update(secret, "utf8").digest();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const enc = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${enc.toString("base64url")}`;
+}
+
+export function decryptSecret(ciphertext: string, secret = serverEnv.appSecret): string {
+  if (!ciphertext || !ciphertext.includes(".")) return "";
+  try {
+    const parts = ciphertext.split(".");
+    if (parts.length !== 3) return "";
+    const [ivB64, tagB64, encB64] = parts;
+    const key = crypto.createHash("sha256").update(secret, "utf8").digest();
+    const decipher = crypto.createDecipheriv(
+      "aes-256-gcm",
+      key,
+      Buffer.from(ivB64, "base64url")
+    );
+    decipher.setAuthTag(Buffer.from(tagB64, "base64url"));
+    const dec = Buffer.concat([
+      decipher.update(Buffer.from(encB64, "base64url")),
+      decipher.final(),
+    ]);
+    return dec.toString("utf8");
+  } catch {
+    return "";
+  }
+}

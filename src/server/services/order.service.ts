@@ -7,8 +7,10 @@ import {
   sha256,
   verifyRazorpayWebhookSignature,
 } from "../lib/crypto";
-import { AccessGrant, Coupon, Order, Product, User } from "../models";
+import { AccessGrant, Coupon, Creator, Order, Product, User } from "../models";
 import { validateCouponForPrice } from "./coupon.service";
+import { resolveActiveEligibleCreatorBySlug } from "./creator.service";
+import { getCreatorCommissionBreakdown, round2 } from "@/lib/pricing";
 import {
   createCashfreeOrder,
   createCashfreeRefund,
@@ -34,9 +36,15 @@ export async function createCheckoutOrder(input: {
   email: string;
   phone: string;
   couponCode?: string;
+  creatorSlug?: string;
+  sourcePlatform?: "instagram" | "facebook" | "youtube" | "direct";
   siteUrl?: string;
 }) {
   const conn = await tryConnectDB();
+  const sourcePlatform = input.sourcePlatform || "direct";
+  const matchedCreator = input.creatorSlug
+    ? await resolveActiveEligibleCreatorBySlug(input.creatorSlug)
+    : null;
 
   if (!conn) {
     const db = readDemoDb();
@@ -91,6 +99,10 @@ export async function createCheckoutOrder(input: {
       siteUrl: input.siteUrl,
     });
 
+    const comm = getCreatorCommissionBreakdown(
+      finalAmount,
+      Boolean(matchedCreator)
+    );
     const order = {
       _id: newDemoId(),
       orderNumber,
@@ -105,8 +117,26 @@ export async function createCheckoutOrder(input: {
       paymentSessionId: cfOrder.paymentSessionId,
       razorpayOrderId: cfOrder.gatewayOrderId,
       status: "pending" as const,
+      creatorId: matchedCreator ? String(matchedCreator._id) : undefined,
+      creatorSlug: matchedCreator ? matchedCreator.creatorSlug : undefined,
+      sourcePlatform: matchedCreator ? sourcePlatform : "direct",
+      gstAmountInr: comm.gstAmount,
+      creatorCommissionInr: comm.creatorCommissionInr,
+      gatewayFeeInr: comm.gatewayFeeInr,
+      netCompanyShareInr: comm.netCompanyShareInr,
+      commissionCredited: false,
       createdAt: new Date().toISOString(),
     };
+    if (matchedCreator && comm.creatorCommissionInr > 0) {
+      const demoCreator = db.creators.find(
+        (c) => c._id === String(matchedCreator._id)
+      );
+      if (demoCreator) {
+        demoCreator.stats.pendingCommissionInr = round2(
+          demoCreator.stats.pendingCommissionInr + comm.creatorCommissionInr
+        );
+      }
+    }
     db.orders.unshift(order);
     writeDemoDb(db);
 
@@ -174,6 +204,10 @@ export async function createCheckoutOrder(input: {
     siteUrl: input.siteUrl,
   });
 
+  const comm = getCreatorCommissionBreakdown(
+    finalAmount,
+    Boolean(matchedCreator)
+  );
   const order = await Order.create({
     orderNumber,
     user: user._id,
@@ -187,7 +221,22 @@ export async function createCheckoutOrder(input: {
     paymentSessionId: cfOrder.paymentSessionId,
     razorpayOrderId: cfOrder.gatewayOrderId,
     status: "pending",
+    creatorId: matchedCreator ? matchedCreator._id : undefined,
+    creatorSlug: matchedCreator ? matchedCreator.creatorSlug : undefined,
+    sourcePlatform: matchedCreator ? sourcePlatform : "direct",
+    gstAmountInr: comm.gstAmount,
+    creatorCommissionInr: comm.creatorCommissionInr,
+    gatewayFeeInr: comm.gatewayFeeInr,
+    netCompanyShareInr: comm.netCompanyShareInr,
+    commissionCredited: false,
   });
+
+  if (matchedCreator && comm.creatorCommissionInr > 0) {
+    await Creator.updateOne(
+      { _id: matchedCreator._id },
+      { $inc: { "stats.pendingCommissionInr": comm.creatorCommissionInr } }
+    );
+  }
 
   return {
     orderId: String(order._id),
@@ -242,6 +291,33 @@ async function settleOrderPaid(
     order.status = "paid";
     order.paymentId = paymentId;
     order.paidAt = new Date().toISOString();
+
+    if (
+      order.creatorId &&
+      order.creatorCommissionInr &&
+      order.creatorCommissionInr > 0 &&
+      !order.commissionCredited
+    ) {
+      const creator = db.creators.find((c) => c._id === order.creatorId);
+      if (creator) {
+        creator.stats.totalSalesCount += 1;
+        if (order.sourcePlatform === "instagram") creator.stats.instagramSales += 1;
+        else if (order.sourcePlatform === "facebook") creator.stats.facebookSales += 1;
+        else if (order.sourcePlatform === "youtube") creator.stats.youtubeSales += 1;
+        else creator.stats.directSales += 1;
+
+        creator.stats.totalEarningsInr = round2(
+          creator.stats.totalEarningsInr + order.creatorCommissionInr
+        );
+        creator.stats.availableBalanceInr = round2(
+          creator.stats.availableBalanceInr + order.creatorCommissionInr
+        );
+        creator.stats.pendingCommissionInr = round2(
+          Math.max(0, creator.stats.pendingCommissionInr - order.creatorCommissionInr)
+        );
+      }
+      order.commissionCredited = true;
+    }
 
     if (order.couponCode) {
       const coupon = db.coupons.find((c) => c.code === order.couponCode);
@@ -326,6 +402,47 @@ async function settleOrderPaid(
       { code: updatedOrder.couponCode },
       { $inc: { usedCount: 1 } }
     );
+  }
+
+  if (
+    updatedOrder.creatorId &&
+    updatedOrder.creatorCommissionInr &&
+    updatedOrder.creatorCommissionInr > 0 &&
+    !updatedOrder.commissionCredited
+  ) {
+    const creditedFlag = await Order.findOneAndUpdate(
+      { _id: updatedOrder._id, commissionCredited: { $ne: true } },
+      { $set: { commissionCredited: true } }
+    );
+    if (creditedFlag) {
+      const platField =
+        updatedOrder.sourcePlatform === "instagram"
+          ? "stats.instagramSales"
+          : updatedOrder.sourcePlatform === "facebook"
+            ? "stats.facebookSales"
+            : updatedOrder.sourcePlatform === "youtube"
+              ? "stats.youtubeSales"
+              : "stats.directSales";
+      const creatorDoc = await Creator.findByIdAndUpdate(
+        updatedOrder.creatorId,
+        {
+          $inc: {
+            "stats.totalSalesCount": 1,
+            [platField]: 1,
+            "stats.totalEarningsInr": updatedOrder.creatorCommissionInr,
+            "stats.availableBalanceInr": updatedOrder.creatorCommissionInr,
+            "stats.pendingCommissionInr": -updatedOrder.creatorCommissionInr,
+          },
+        },
+        { new: true }
+      );
+      if (creatorDoc && creatorDoc.stats.pendingCommissionInr < 0) {
+        await Creator.updateOne(
+          { _id: creatorDoc._id },
+          { $set: { "stats.pendingCommissionInr": 0 } }
+        );
+      }
+    }
   }
 
   const rawMagicToken = generateOpaqueToken(32);
@@ -678,6 +795,19 @@ export async function markOrderRefundedByAdmin(orderId: string) {
     if (order.status === "refunded") return order;
     order.status = "refunded";
     order.refundedAt = new Date().toISOString();
+    if (order.commissionCredited && order.creatorId && order.creatorCommissionInr) {
+      const creator = db.creators.find((c) => c._id === order.creatorId);
+      if (creator) {
+        creator.stats.totalSalesCount = Math.max(0, creator.stats.totalSalesCount - 1);
+        creator.stats.totalEarningsInr = round2(
+          Math.max(0, creator.stats.totalEarningsInr - order.creatorCommissionInr)
+        );
+        creator.stats.availableBalanceInr = round2(
+          Math.max(0, creator.stats.availableBalanceInr - order.creatorCommissionInr)
+        );
+      }
+      order.commissionCredited = false;
+    }
     const grant = db.accessGrants.find((g) => g.orderId === order._id);
     if (grant) {
       grant.revoked = true;
@@ -730,6 +860,38 @@ export async function markOrderRefundedByAdmin(orderId: string) {
 
   order.status = "refunded";
   order.refundedAt = new Date();
+  if (order.commissionCredited && order.creatorId && order.creatorCommissionInr) {
+    order.commissionCredited = false;
+    const updatedCreator = await Creator.findByIdAndUpdate(
+      order.creatorId,
+      {
+        $inc: {
+          "stats.totalSalesCount": -1,
+          "stats.totalEarningsInr": -order.creatorCommissionInr,
+          "stats.availableBalanceInr": -order.creatorCommissionInr,
+        },
+      },
+      { new: true }
+    );
+    if (updatedCreator) {
+      if (
+        updatedCreator.stats.totalSalesCount < 0 ||
+        updatedCreator.stats.totalEarningsInr < 0 ||
+        updatedCreator.stats.availableBalanceInr < 0
+      ) {
+        await Creator.updateOne(
+          { _id: updatedCreator._id },
+          {
+            $set: {
+              "stats.totalSalesCount": Math.max(0, updatedCreator.stats.totalSalesCount),
+              "stats.totalEarningsInr": Math.max(0, updatedCreator.stats.totalEarningsInr),
+              "stats.availableBalanceInr": Math.max(0, updatedCreator.stats.availableBalanceInr),
+            },
+          }
+        );
+      }
+    }
+  }
   await order.save();
 
   await revokeAccessForOrder(String(order._id));

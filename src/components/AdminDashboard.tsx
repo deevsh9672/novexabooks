@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Settings,
   ShoppingBag,
+  Sparkles,
   Tag,
   Upload,
   Users,
@@ -25,6 +26,7 @@ import {
 
 type Tab =
   | "overview"
+  | "creator-club"
   | "products"
   | "orders"
   | "customers"
@@ -154,7 +156,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     subtitle: "",
     description: "",
     coverImage: "/images/book-cover.svg",
-    price: 116.82,
+    price: 159,
     compareAtPrice: 999,
     fileKey: "",
     totalPages: 12,
@@ -172,6 +174,60 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     usageLimit: 500,
   });
 
+  const [creatorClubData, setCreatorClubData] = useState<{
+    metrics: {
+      totalCreators: number;
+      eligibleCreators: number;
+      pendingVerification: number;
+      totalBookSales: number;
+      instagramSales: number;
+      facebookSales: number;
+      youtubeSales: number;
+      directSales: number;
+      totalCommissionInr: number;
+      pendingWithdrawalsCount: number;
+      pendingWithdrawalsInr: number;
+      completedPaymentsCount: number;
+      completedPaymentsInr: number;
+    };
+    creators: Array<{
+      _id: string;
+      name: string;
+      phone: string;
+      email: string;
+      creatorSlug: string;
+      status: "active" | "blocked";
+      eligibilityStatus: "pending" | "eligible" | "not_eligible";
+      socialAccounts: {
+        instagram: { connected: boolean; handle?: string; followersCount: number; eligible: boolean };
+        facebook: { connected: boolean; handle?: string; followersCount: number; eligible: boolean };
+        youtube: { connected: boolean; handle?: string; followersCount: number; eligible: boolean };
+      };
+      stats: {
+        totalSalesCount: number;
+        instagramSales: number;
+        facebookSales: number;
+        youtubeSales: number;
+        totalEarningsInr: number;
+        pendingCommissionInr: number;
+        availableBalanceInr: number;
+      };
+    }>;
+    withdrawals: Array<{
+      _id: string;
+      creatorId: string;
+      creatorName: string;
+      creatorEmail: string;
+      creatorSlug: string;
+      amountInr: number;
+      method: "upi" | "bank";
+      payoutSnapshot: { upiId?: string; bankName?: string; accountNumber?: string; ifscCode?: string };
+      status: "pending" | "approved" | "paid" | "rejected";
+      utrReference?: string;
+      createdAt: string;
+    }>;
+  } | null>(null);
+
   const notify = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3500);
@@ -181,6 +237,9 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     if (activeTab === "overview") {
       const r = await fetch("/api/admin/overview");
       if (r.ok) setOverview(await r.json());
+    } else if (activeTab === "creator-club") {
+      const r = await fetch("/api/admin/creators");
+      if (r.ok) setCreatorClubData(await r.json());
     } else if (activeTab === "products") {
       const r = await fetch("/api/admin/products");
       if (r.ok) setProducts((await r.json()).products || []);
@@ -280,7 +339,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
       subtitle: "",
       description: "",
       coverImage: "/images/book-cover.svg",
-      price: 116.82,
+      price: 159,
       compareAtPrice: 999,
       fileKey: "",
       totalPages: 22,
@@ -393,6 +452,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
 
   const navItems: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
     { id: "overview", label: "Overview", icon: <BarChart3 className="w-4 h-4" /> },
+    { id: "creator-club", label: "Creator Club", icon: <Sparkles className="w-4 h-4" /> },
     { id: "products", label: "Products", icon: <BookOpen className="w-4 h-4" /> },
     { id: "orders", label: "Orders", icon: <ShoppingBag className="w-4 h-4" /> },
     { id: "customers", label: "Customers", icon: <Users className="w-4 h-4" /> },
@@ -1214,6 +1274,315 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
               </button>
             </div>
           </form>
+        )}
+
+        {/* CREATOR CLUB */}
+        {tab === "creator-club" && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold">
+                  Creator Club Management
+                </h1>
+                <p className="text-xs sm:text-sm text-zinc-400">
+                  Verify creators, track Instagram / Facebook / YouTube sales, and process withdrawals.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => loadTabData("creator-club")}
+                className="px-3.5 py-2 rounded-xl border border-gold/40 text-gold text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            {creatorClubData && (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                  {[
+                    { label: "Total Creators", val: creatorClubData.metrics.totalCreators },
+                    { label: "Eligible Creators", val: creatorClubData.metrics.eligibleCreators },
+                    { label: "Pending Verification", val: creatorClubData.metrics.pendingVerification },
+                    { label: "Total Book Sales", val: creatorClubData.metrics.totalBookSales },
+                    { label: "Instagram Sales", val: creatorClubData.metrics.instagramSales },
+                    { label: "Facebook Sales", val: creatorClubData.metrics.facebookSales },
+                    { label: "YouTube Sales", val: creatorClubData.metrics.youtubeSales },
+                    { label: "Total Commission", val: `₹${creatorClubData.metrics.totalCommissionInr.toFixed(2)}` },
+                    {
+                      label: "Pending Withdrawals",
+                      val: `${creatorClubData.metrics.pendingWithdrawalsCount} (₹${creatorClubData.metrics.pendingWithdrawalsInr.toFixed(0)})`,
+                    },
+                    {
+                      label: "Completed Payments",
+                      val: `${creatorClubData.metrics.completedPaymentsCount} (₹${creatorClubData.metrics.completedPaymentsInr.toFixed(0)})`,
+                    },
+                  ].map((m) => (
+                    <div
+                      key={m.label}
+                      className="rounded-xl border border-zinc-800 bg-obsidian-100 p-3.5 space-y-1"
+                    >
+                      <p className="text-[11px] text-zinc-400">{m.label}</p>
+                      <p className="font-display text-lg sm:text-xl font-bold text-gold">
+                        {m.val}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Creators Table */}
+                <div className="rounded-2xl border border-zinc-800 bg-obsidian-100 p-4 sm:p-5 space-y-3">
+                  <h2 className="font-display text-lg font-bold">
+                    Creator-Wise Sales &amp; Verification
+                  </h2>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs min-w-[780px]">
+                      <thead>
+                        <tr className="border-b border-zinc-800 text-left text-zinc-400">
+                          <th className="py-2 pr-3">Creator</th>
+                          <th className="py-2 pr-3">Social Channels</th>
+                          <th className="py-2 pr-3">Eligibility / Status</th>
+                          <th className="py-2 pr-3">Sales (IG/FB/YT)</th>
+                          <th className="py-2 pr-3">Earnings / Bal</th>
+                          <th className="py-2">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-800/70">
+                        {creatorClubData.creators.map((cr) => (
+                          <tr key={cr._id}>
+                            <td className="py-3 pr-3">
+                              <p className="font-bold text-ivory">{cr.name}</p>
+                              <p className="text-zinc-400 font-mono">@{cr.creatorSlug}</p>
+                              <p className="text-zinc-500">{cr.email} • {cr.phone}</p>
+                            </td>
+                            <td className="py-3 pr-3 space-y-0.5 text-[11px]">
+                              <p>
+                                IG:{" "}
+                                {cr.socialAccounts.instagram.connected
+                                  ? `${cr.socialAccounts.instagram.handle} (${cr.socialAccounts.instagram.followersCount})`
+                                  : "—"}
+                              </p>
+                              <p>
+                                FB:{" "}
+                                {cr.socialAccounts.facebook.connected
+                                  ? `${cr.socialAccounts.facebook.handle} (${cr.socialAccounts.facebook.followersCount})`
+                                  : "—"}
+                              </p>
+                              <p>
+                                YT:{" "}
+                                {cr.socialAccounts.youtube.connected
+                                  ? `${cr.socialAccounts.youtube.handle} (${cr.socialAccounts.youtube.followersCount})`
+                                  : "—"}
+                              </p>
+                            </td>
+                            <td className="py-3 pr-3 space-y-1">
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                  cr.eligibilityStatus === "eligible"
+                                    ? "bg-emerald-500/20 text-emerald-300"
+                                    : cr.eligibilityStatus === "not_eligible"
+                                      ? "bg-rose-500/20 text-rose-300"
+                                      : "bg-amber-500/20 text-amber-300"
+                                }`}
+                              >
+                                {cr.eligibilityStatus}
+                              </span>
+                              <p className="text-[10px] text-zinc-400">
+                                Account: {cr.status.toUpperCase()}
+                              </p>
+                            </td>
+                            <td className="py-3 pr-3">
+                              <p className="font-bold">{cr.stats.totalSalesCount} sales</p>
+                              <p className="text-zinc-400">
+                                {cr.stats.instagramSales}/{cr.stats.facebookSales}/{cr.stats.youtubeSales}
+                              </p>
+                            </td>
+                            <td className="py-3 pr-3">
+                              <p className="text-emerald-400 font-bold">
+                                ₹{cr.stats.totalEarningsInr.toFixed(2)}
+                              </p>
+                              <p className="text-zinc-400">
+                                Bal: ₹{cr.stats.availableBalanceInr.toFixed(2)}
+                              </p>
+                            </td>
+                            <td className="py-3">
+                              <div className="flex flex-wrap gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const r = await fetch(`/api/admin/creators/${cr._id}`, {
+                                      method: "PATCH",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ action: "approve" }),
+                                    });
+                                    if (r.ok) {
+                                      notify(`Approved @${cr.creatorSlug}`);
+                                      loadTabData("creator-club");
+                                    }
+                                  }}
+                                  className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 font-semibold"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const r = await fetch(`/api/admin/creators/${cr._id}`, {
+                                      method: "PATCH",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ action: "reject" }),
+                                    });
+                                    if (r.ok) {
+                                      notify(`Marked @${cr.creatorSlug} not eligible`);
+                                      loadTabData("creator-club");
+                                    }
+                                  }}
+                                  className="px-2 py-1 rounded bg-amber-500/20 text-amber-300 font-semibold"
+                                >
+                                  Reject
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const nextAction = cr.status === "blocked" ? "unblock" : "block";
+                                    const r = await fetch(`/api/admin/creators/${cr._id}`, {
+                                      method: "PATCH",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ action: nextAction }),
+                                    });
+                                    if (r.ok) {
+                                      notify(`${nextAction.toUpperCase()}ed @${cr.creatorSlug}`);
+                                      loadTabData("creator-club");
+                                    }
+                                  }}
+                                  className="px-2 py-1 rounded bg-rose-500/20 text-rose-300 font-semibold"
+                                >
+                                  {cr.status === "blocked" ? "Unblock" : "Block"}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Withdrawals Queue */}
+                <div className="rounded-2xl border border-zinc-800 bg-obsidian-100 p-4 sm:p-5 space-y-3">
+                  <h2 className="font-display text-lg font-bold">
+                    Creator Withdrawal Requests
+                  </h2>
+                  {creatorClubData.withdrawals.length === 0 ? (
+                    <p className="text-xs text-zinc-400">No withdrawal requests yet.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs min-w-[700px]">
+                        <thead>
+                          <tr className="border-b border-zinc-800 text-left text-zinc-400">
+                            <th className="py-2 pr-3">Creator</th>
+                            <th className="py-2 pr-3">Amount</th>
+                            <th className="py-2 pr-3">Payout Details</th>
+                            <th className="py-2 pr-3">Status</th>
+                            <th className="py-2">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-800/70">
+                          {creatorClubData.withdrawals.map((w) => (
+                            <tr key={w._id}>
+                              <td className="py-3 pr-3">
+                                <p className="font-bold">{w.creatorName}</p>
+                                <p className="text-zinc-400 font-mono">@{w.creatorSlug}</p>
+                              </td>
+                              <td className="py-3 pr-3 font-bold text-gold">
+                                ₹{w.amountInr.toFixed(2)}
+                              </td>
+                              <td className="py-3 pr-3">
+                                {w.method === "upi"
+                                  ? `UPI: ${w.payoutSnapshot.upiId}`
+                                  : `Bank: ${w.payoutSnapshot.bankName || ""} • ${w.payoutSnapshot.accountNumber || ""} (${w.payoutSnapshot.ifscCode || ""})`}
+                                {w.utrReference && (
+                                  <p className="text-[11px] text-emerald-400 font-mono">
+                                    UTR: {w.utrReference}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="py-3 pr-3 uppercase font-bold">
+                                {w.status}
+                              </td>
+                              <td className="py-3">
+                                {w.status === "pending" || w.status === "approved" ? (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {w.status === "pending" && (
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          const r = await fetch(`/api/admin/withdrawals/${w._id}`, {
+                                            method: "PATCH",
+                                            headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({ status: "approved" }),
+                                          });
+                                          if (r.ok) {
+                                            notify("Withdrawal approved.");
+                                            loadTabData("creator-club");
+                                          }
+                                        }}
+                                        className="px-2 py-1 rounded bg-sky-500/20 text-sky-300 font-semibold"
+                                      >
+                                        Approve
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const utr = window.prompt("Enter UTR / Payment Reference:") || `UTR-${Date.now()}`;
+                                        const r = await fetch(`/api/admin/withdrawals/${w._id}`, {
+                                          method: "PATCH",
+                                          headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ status: "paid", utrReference: utr }),
+                                        });
+                                        if (r.ok) {
+                                          notify("Marked as PAID.");
+                                          loadTabData("creator-club");
+                                        }
+                                      }}
+                                      className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 font-semibold"
+                                    >
+                                      Mark Paid
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const r = await fetch(`/api/admin/withdrawals/${w._id}`, {
+                                          method: "PATCH",
+                                          headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ status: "rejected", adminNote: "Refunded to creator balance" }),
+                                        });
+                                        if (r.ok) {
+                                          notify("Rejected & refunded balance.");
+                                          loadTabData("creator-club");
+                                        }
+                                      }}
+                                      className="px-2 py-1 rounded bg-rose-500/20 text-rose-300 font-semibold"
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-zinc-500">Processed</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         )}
       </main>
     </div>

@@ -70,4 +70,13 @@ describe("coupon discount calculator", () => {
       totalInr: 116.82,
     });
   });
+
+  it("computes exact ₹159 Creator Club sale price with 18% GST included", () => {
+    expect(getGstBreakdown(159)).toEqual({
+      bookPrice: 134.75,
+      gstAmount: 24.25,
+      gstRatePct: 18,
+      totalInr: 159,
+    });
+  });
 });

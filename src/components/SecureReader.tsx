@@ -827,7 +827,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                   setCurrentPage(Math.max(1, Math.min(numPages, p)))
                 }
                 watermarkText={manifest.watermarkText}
-                priceInr={manifest.priceInr || 116.82}
+                priceInr={manifest.priceInr || 159}
                 zoom={zoom}
                 paperTheme={readerTheme}
                 loadingPage={loadingBookPage}
@@ -857,7 +857,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                         href="/checkout"
                         className="flex-1 py-3.5 px-6 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-xl shadow-gold/20"
                       >
-                        Detail Bhare and Pay Kare • ₹{formatInr(manifest.priceInr || 116.82)}
+                        Detail Bhare and Pay Kare • ₹{formatInr(manifest.priceInr || 159)}
                       </Link>
                       <Link
                         href="/access"
@@ -982,7 +982,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                   href="/checkout"
                   className="inline-block px-6 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
                 >
-                  Unlock Full Edition • ₹{formatInr(manifest.priceInr || 116.82)}
+                  Unlock Full Edition • ₹{formatInr(manifest.priceInr || 159)}
                 </Link>
               </div>
             ) : (

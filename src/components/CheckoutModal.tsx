@@ -36,6 +36,8 @@ export interface CheckoutProductInfo {
 interface CheckoutFormProps {
   product: CheckoutProductInfo;
   initialCoupon?: string;
+  creatorSlug?: string;
+  sourcePlatform?: "instagram" | "facebook" | "youtube" | "direct";
   onClose?: () => void;
   isModal?: boolean;
 }
@@ -56,6 +58,8 @@ function loadCashfreeScript(): Promise<boolean> {
 export function CheckoutForm({
   product,
   initialCoupon = "",
+  creatorSlug,
+  sourcePlatform,
   onClose,
   isModal = false,
 }: CheckoutFormProps) {
@@ -138,6 +142,8 @@ export function CheckoutForm({
           email,
           phone,
           couponCode: appliedCoupon?.code || undefined,
+          creatorSlug: creatorSlug || undefined,
+          sourcePlatform: sourcePlatform || undefined,
         }),
       });
       const rawText = await res.text();
@@ -273,6 +279,16 @@ export function CheckoutForm({
         <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1">
           {t.subtitle}
         </p>
+        {creatorSlug && (
+          <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+            <span>
+              Creator Club Partner Link: @{creatorSlug}
+              {sourcePlatform && sourcePlatform !== "direct"
+                ? ` via ${sourcePlatform}`
+                : ""}
+            </span>
+          </div>
+        )}
       </div>
 
       {devOrder ? (

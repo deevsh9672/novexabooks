@@ -59,7 +59,7 @@ export default async function HomePage() {
     subtitle: "16-Page Master Edition: Network Business & Success Guide (Multi-Language)",
     description: "Read 3 pages free, then unlock all 16 pages + bonus video vault.",
     coverImage: "/images/book-cover.svg",
-    price: 116.82,
+    price: 159,
     compareAtPrice: 999,
     totalPages: 16,
     previewVideoId: "",

@@ -7,3 +7,6 @@ export * from "./Review";
 export * from "./Subscriber";
 export * from "./SiteSetting";
 export * from "./AgentLead";
+export * from "./Creator";
+export * from "./CreatorWithdrawal";
+export * from "./CommentAutomationLog";

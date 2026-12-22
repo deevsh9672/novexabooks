@@ -2,6 +2,7 @@ import mongoose, { Schema, type Document, type Model, type Types } from "mongoos
 
 export type OrderStatus = "pending" | "paid" | "failed" | "refunded";
 export type PaymentGateway = "cashfree" | "razorpay";
+export type OrderSourcePlatform = "instagram" | "facebook" | "youtube" | "direct";
 
 export interface IOrder extends Document {
   orderNumber: string;
@@ -17,6 +18,14 @@ export interface IOrder extends Document {
   razorpayOrderId?: string;
   paymentId?: string;
   status: OrderStatus;
+  creatorId?: Types.ObjectId;
+  creatorSlug?: string;
+  sourcePlatform?: OrderSourcePlatform;
+  gstAmountInr?: number;
+  creatorCommissionInr?: number;
+  gatewayFeeInr?: number;
+  netCompanyShareInr?: number;
+  commissionCredited?: boolean;
   abandonedEmailSentAt?: Date;
   paidAt?: Date;
   refundedAt?: Date;
@@ -53,6 +62,18 @@ const OrderSchema = new Schema<IOrder>(
       default: "pending",
       index: true,
     },
+    creatorId: { type: Schema.Types.ObjectId, ref: "Creator", index: true },
+    creatorSlug: { type: String, lowercase: true, trim: true, index: true },
+    sourcePlatform: {
+      type: String,
+      enum: ["instagram", "facebook", "youtube", "direct"],
+      default: "direct",
+    },
+    gstAmountInr: { type: Number, default: 0 },
+    creatorCommissionInr: { type: Number, default: 0 },
+    gatewayFeeInr: { type: Number, default: 0 },
+    netCompanyShareInr: { type: Number, default: 0 },
+    commissionCredited: { type: Boolean, default: false },
     abandonedEmailSentAt: { type: Date },
     paidAt: { type: Date },
     refundedAt: { type: Date },

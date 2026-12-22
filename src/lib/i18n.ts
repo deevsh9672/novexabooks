@@ -12,11 +12,11 @@ export const dictionary = {
     },
     hero: {
       badge: "EDITION I • INDIA'S #1 HIGH-LEVERAGE PLAYBOOK",
-      ctaPrimary: "Detail Bhare and Pay Kare • ₹116.82",
+      ctaPrimary: "Detail Bhare and Pay Kare • ₹159",
       ctaSecondary: "Watch 60s Preview",
       trustLine:
-        "Book ₹99 + 18% GST = ₹116.82 • Instant Reader + 2 Videos • No Download",
-      priceLabel: "Book ₹99 + 18% GST",
+        "Book ₹134.75 + 18% GST (₹24.25) = ₹159 • Instant Reader + 2 Videos • No Download",
+      priceLabel: "Book ₹134.75 + 18% GST",
       saveLabel: "Save",
       pagesLabel: "Pages + Video Vault",
       deviceLabel: "Up to 3 Devices",
@@ -151,11 +151,11 @@ export const dictionary = {
     },
     hero: {
       badge: "एडिशन I • भारत की #1 हाई-लेवरेज प्लेबुक",
-      ctaPrimary: "डिटेल भरें और पे करें • ₹116.82",
+      ctaPrimary: "डिटेल भरें और पे करें • ₹159",
       ctaSecondary: "60 सेकंड प्रीव्यू देखें",
       trustLine:
-        "बुक ₹99 + 18% GST = ₹116.82 • तुरंत रीडर + वीडियो वॉल्ट • बिना डाउनलोड",
-      priceLabel: "बुक ₹99 + 18% GST",
+        "बुक ₹134.75 + 18% GST (₹24.25) = ₹159 • तुरंत रीडर + वीडियो वॉल्ट • बिना डाउनलोड",
+      priceLabel: "बुक ₹134.75 + 18% GST",
       saveLabel: "बचत",
       pagesLabel: "पेज + वीडियो वॉल्ट",
       deviceLabel: "3 डिवाइस तक",

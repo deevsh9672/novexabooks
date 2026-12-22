@@ -57,6 +57,14 @@ export interface DemoOrder {
   razorpayOrderId: string;
   paymentId?: string;
   status: "pending" | "paid" | "failed" | "refunded";
+  creatorId?: string;
+  creatorSlug?: string;
+  sourcePlatform?: "instagram" | "facebook" | "youtube" | "direct";
+  gstAmountInr?: number;
+  creatorCommissionInr?: number;
+  gatewayFeeInr?: number;
+  netCompanyShareInr?: number;
+  commissionCredited?: boolean;
   abandonedEmailSentAt?: string;
   paidAt?: string;
   refundedAt?: string;
@@ -150,6 +158,98 @@ export interface DemoSiteSetting {
   };
 }
 
+export interface DemoSocialAccount {
+  connected: boolean;
+  handle?: string;
+  profileUrl?: string;
+  accountId?: string;
+  followersCount: number;
+  verifiedBy: "none" | "oauth" | "admin" | "pending_admin";
+  eligible: boolean;
+  encryptedAccessToken?: string;
+  encryptedRefreshToken?: string;
+  connectedAt?: string;
+}
+
+export interface DemoCreator {
+  _id: string;
+  name: string;
+  phone: string;
+  email: string;
+  passwordHash: string;
+  creatorSlug: string;
+  status: "active" | "blocked";
+  eligibilityStatus: "pending" | "eligible" | "not_eligible";
+  adminNote?: string;
+  socialAccounts: {
+    instagram: DemoSocialAccount;
+    facebook: DemoSocialAccount;
+    youtube: DemoSocialAccount;
+  };
+  commentSettings: {
+    keywords: string[];
+    dmMessageTemplate: string;
+    youtubeReplyTemplate: string;
+    instagramEnabled: boolean;
+    facebookEnabled: boolean;
+    youtubeEnabled: boolean;
+  };
+  payoutDetails: {
+    method: "upi" | "bank";
+    upiId?: string;
+    accountHolderName?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+  };
+  stats: {
+    totalClicks: number;
+    totalSalesCount: number;
+    instagramSales: number;
+    facebookSales: number;
+    youtubeSales: number;
+    directSales: number;
+    totalEarningsInr: number;
+    pendingCommissionInr: number;
+    availableBalanceInr: number;
+    pendingWithdrawalInr: number;
+    completedPayoutInr: number;
+  };
+  createdAt: string;
+}
+
+export interface DemoCreatorWithdrawal {
+  _id: string;
+  creatorId: string;
+  amountInr: number;
+  method: "upi" | "bank";
+  payoutSnapshot: {
+    upiId?: string;
+    accountHolderName?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+  };
+  status: "pending" | "approved" | "paid" | "rejected";
+  utrReference?: string;
+  adminNote?: string;
+  processedAt?: string;
+  createdAt: string;
+}
+
+export interface DemoCommentAutomationLog {
+  _id: string;
+  creatorId: string;
+  platform: "instagram" | "facebook" | "youtube";
+  commentId?: string;
+  commenterHandle: string;
+  commentText: string;
+  matchedKeyword: string;
+  replyStatus: "sent" | "queued" | "skipped" | "failed";
+  detail?: string;
+  createdAt: string;
+}
+
 export interface DemoDatabase {
   products: DemoProduct[];
   users: DemoUser[];
@@ -159,6 +259,9 @@ export interface DemoDatabase {
   reviews: DemoReview[];
   subscribers: DemoSubscriber[];
   agentLeads: DemoAgentLead[];
+  creators: DemoCreator[];
+  creatorWithdrawals: DemoCreatorWithdrawal[];
+  commentAutomationLogs: DemoCommentAutomationLog[];
   settings: DemoSiteSetting;
 }
 
@@ -209,7 +312,7 @@ export function createInitialDemoDatabase(): DemoDatabase {
         descriptionHi:
           "पहले 3 पन्ने अपनी पसंदीदा भाषा में मुफ्त पढ़ें, फिर पूरी 16-पेज डिजिटल बुक और वीडियो वॉल्ट अनलॉक करें।",
         coverImage: "/images/book-cover.svg",
-        price: 116.82,
+        price: 159,
         compareAtPrice: 999,
         fileKey: "books/network-business-16p.pdf",
         totalPages: 16,
@@ -628,12 +731,80 @@ export function createInitialDemoDatabase(): DemoDatabase {
         linkedin: "https://linkedin.com",
       },
       seo: {
-        title: "NOVEXABOOKS — The 22-Page Wealth & Partner Playbook",
+        title: "NOVEXABOOKS — The 16-Page Business & Success Playbook",
         description:
-          "Read 3 pages free, then unlock the 22-page Novexabooks digital playbook & private videos with Cashfree UPI checkout.",
+          "Read 3 pages free, then unlock the 16-page Novexabooks digital book & private videos with Cashfree UPI checkout.",
         ogImage: "/images/book-cover.svg",
       },
     },
+    creators: [
+      {
+        _id: "675800000000000000000001",
+        name: "Creator Demo",
+        phone: "9811223344",
+        email: "creator@novexabooks.com",
+        passwordHash: hashPassword("Creator@123"),
+        creatorSlug: "creator123",
+        status: "active",
+        eligibilityStatus: "eligible",
+        socialAccounts: {
+          instagram: {
+            connected: true,
+            handle: "@creator123_in",
+            profileUrl: "https://instagram.com/creator123_in",
+            followersCount: 1250,
+            verifiedBy: "admin",
+            eligible: true,
+            connectedAt: daysAgo(5),
+          },
+          facebook: {
+            connected: false,
+            followersCount: 0,
+            verifiedBy: "none",
+            eligible: false,
+          },
+          youtube: {
+            connected: true,
+            handle: "@Creator123Official",
+            profileUrl: "https://youtube.com/@Creator123Official",
+            followersCount: 420,
+            verifiedBy: "admin",
+            eligible: true,
+            connectedAt: daysAgo(5),
+          },
+        },
+        commentSettings: {
+          keywords: ["LINK", "BUY", "BOOK"],
+          dmMessageTemplate:
+            "Namaste! Here is your exclusive link to read & unlock the digital book (₹159): {{link}}",
+          youtubeReplyTemplate:
+            "Namaste! Read 3 free pages & unlock the full digital book here: {{link}}",
+          instagramEnabled: true,
+          facebookEnabled: true,
+          youtubeEnabled: true,
+        },
+        payoutDetails: {
+          method: "upi",
+          upiId: "creator123@upi",
+        },
+        stats: {
+          totalClicks: 42,
+          totalSalesCount: 2,
+          instagramSales: 1,
+          facebookSales: 0,
+          youtubeSales: 1,
+          directSales: 0,
+          totalEarningsInr: 53.9,
+          pendingCommissionInr: 0,
+          availableBalanceInr: 53.9,
+          pendingWithdrawalInr: 0,
+          completedPayoutInr: 0,
+        },
+        createdAt: daysAgo(5),
+      },
+    ],
+    creatorWithdrawals: [],
+    commentAutomationLogs: [],
   };
 }
 
@@ -650,6 +821,9 @@ export function readDemoDb(): DemoDatabase {
   const raw = fs.readFileSync(DEMO_DB_PATH, "utf8");
   const parsed = JSON.parse(raw) as DemoDatabase;
   if (!parsed.agentLeads) parsed.agentLeads = [];
+  if (!parsed.creators) parsed.creators = [];
+  if (!parsed.creatorWithdrawals) parsed.creatorWithdrawals = [];
+  if (!parsed.commentAutomationLogs) parsed.commentAutomationLogs = [];
   return parsed;
 }
 

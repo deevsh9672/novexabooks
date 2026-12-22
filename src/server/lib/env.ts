@@ -127,6 +127,24 @@ export const serverEnv = {
     const parsed = Number(process.env.READER_TOKEN_TTL_SECONDS || "120");
     return Number.isFinite(parsed) && parsed >= 30 ? parsed : 120;
   },
+  get metaAppId() {
+    return process.env.META_APP_ID || "";
+  },
+  get metaAppSecret() {
+    return process.env.META_APP_SECRET || "";
+  },
+  get metaWebhookVerifyToken() {
+    return process.env.META_WEBHOOK_VERIFY_TOKEN || "novexabooks_meta_verify_2026";
+  },
+  get googleClientId() {
+    return process.env.GOOGLE_CLIENT_ID || "";
+  },
+  get googleClientSecret() {
+    return process.env.GOOGLE_CLIENT_SECRET || "";
+  },
+  get youtubeApiKey() {
+    return process.env.YOUTUBE_API_KEY || "";
+  },
 };
 
 /**

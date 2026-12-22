@@ -9,7 +9,9 @@ import {
   Check,
   ChevronDown,
   Lock,
+  PlayCircle,
   Shield,
+  Sparkles,
   Star,
   X,
   Zap,
@@ -324,6 +326,25 @@ export function LandingInteractive({
                       <BookOpen className="w-4 h-4 shrink-0" />
                       <span>{lang === "hi" ? "3 पेज मुफ्त पढ़ें" : "Full PDF Preview"}</span>
                     </a>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <a
+                      href="#preview-video"
+                      className="py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 font-medium text-xs sm:text-sm flex items-center justify-center gap-2 hover:border-gold/50 hover:text-gold transition-colors"
+                    >
+                      <PlayCircle className="w-4 h-4 text-gold shrink-0" />
+                      <span>{lang === "hi" ? "डेमो वीडियो देखें" : "Watch Demo Video"}</span>
+                    </a>
+
+                    <Link
+                      href="/creator-club"
+                      data-testid="hero-creator-club-cta"
+                      className="py-2.5 px-4 rounded-xl border border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 hover:bg-emerald-500/20 hover:border-emerald-400 transition-all shadow-sm"
+                    >
+                      <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span>CREATOR CLUB – Earn 20% Commission</span>
+                    </Link>
                   </div>
 
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">

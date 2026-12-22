@@ -1,0 +1,1822 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import QRCode from "qrcode";
+import {
+  AlertTriangle,
+  Award,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  IndianRupee,
+  Link2,
+  LogOut,
+  MessageSquareText,
+  QrCode,
+  RefreshCw,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+import { Navbar } from "./Navbar";
+import { Footer } from "./Footer";
+import { formatInr, getCreatorCommissionBreakdown } from "@/lib/pricing";
+import { brandConfig } from "@/config/brand";
+
+type SocialPlatform = "instagram" | "facebook" | "youtube";
+
+interface SocialAccountState {
+  connected: boolean;
+  handle?: string;
+  profileUrl?: string;
+  accountId?: string;
+  followersCount: number;
+  verifiedBy: "oauth" | "admin" | "pending_admin" | "none";
+  eligible: boolean;
+  connectedAt?: string;
+}
+
+interface CreatorProfile {
+  _id: string;
+  name: string;
+  phone: string;
+  email: string;
+  creatorSlug: string;
+  status: "active" | "blocked";
+  eligibilityStatus: "pending" | "eligible" | "not_eligible";
+  adminNote?: string;
+  socialAccounts: {
+    instagram: SocialAccountState;
+    facebook: SocialAccountState;
+    youtube: SocialAccountState;
+  };
+  commentSettings: {
+    keywords: string[];
+    dmMessageTemplate: string;
+    youtubeReplyTemplate: string;
+    instagramEnabled: boolean;
+    facebookEnabled: boolean;
+    youtubeEnabled: boolean;
+  };
+  payoutDetails: {
+    method: "upi" | "bank";
+    upiId?: string;
+    accountHolderName?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+  };
+  stats: {
+    totalClicks: number;
+    totalSalesCount: number;
+    instagramSales: number;
+    facebookSales: number;
+    youtubeSales: number;
+    directSales: number;
+    totalEarningsInr: number;
+    pendingCommissionInr: number;
+    availableBalanceInr: number;
+    pendingWithdrawalInr: number;
+    completedPayoutInr: number;
+  };
+}
+
+interface WithdrawalRecord {
+  _id: string;
+  amountInr: number;
+  method: "upi" | "bank";
+  payoutSnapshot: {
+    upiId?: string;
+    accountHolderName?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+  };
+  status: "pending" | "approved" | "paid" | "rejected";
+  utrReference?: string;
+  adminNote?: string;
+  createdAt: string;
+  processedAt?: string;
+}
+
+interface AutomationLogRecord {
+  _id: string;
+  platform: SocialPlatform;
+  commenterHandle?: string;
+  commentText: string;
+  matchedKeyword: string;
+  replyStatus: "sent" | "queued" | "failed" | "skipped";
+  detail?: string;
+  createdAt: string;
+}
+
+interface CreatorMePayload {
+  creator: CreatorProfile;
+  withdrawals: WithdrawalRecord[];
+  automationLogs: AutomationLogRecord[];
+  siteUrl: string;
+  oauthReady: {
+    meta: boolean;
+    google: boolean;
+    youtubeApi: boolean;
+  };
+  webhookVerifyToken: string;
+}
+
+function PlatformIcon({ platform }: { platform: SocialPlatform }) {
+  if (platform === "instagram") {
+    return (
+      <span className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white flex items-center justify-center shrink-0 shadow">
+        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current">
+          <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3Z" />
+        </svg>
+      </span>
+    );
+  }
+  if (platform === "facebook") {
+    return (
+      <span className="w-9 h-9 rounded-xl bg-[#1877F2] text-white flex items-center justify-center shrink-0 shadow">
+        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current">
+          <path d="M12 2.04c-5.5 0-10 4.49-10 10.02 0 5 3.66 9.15 8.44 9.9v-7H7.9v-2.9h2.54V9.85c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.23.19 2.23.19v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.78l-.45 2.9h-2.33v7a10 10 0 0 0 8.44-9.9c0-5.53-4.5-10.02-10-10.02Z" />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <span className="w-9 h-9 rounded-xl bg-[#FF0000] text-white flex items-center justify-center shrink-0 shadow">
+      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current">
+        <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814ZM9.545 15.568V8.432L15.818 12l-6.273 3.568Z" />
+      </svg>
+    </span>
+  );
+}
+
+const PRESET_KEYWORDS = ["LINK", "BUY", "BOOK", "MY BOOK", "PRICE"];
+
+export function CreatorClubApp() {
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<CreatorMePayload | null>(null);
+  const [toast, setToast] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  // Auth form state
+  const [authMode, setAuthMode] = useState<"register" | "login">("register");
+  const [regForm, setRegForm] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    password: "",
+  });
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [authBusy, setAuthBusy] = useState(false);
+
+  // Dashboard UI nav section
+  const [section, setSection] = useState<
+    "overview" | "social" | "comments" | "withdraw"
+  >("overview");
+
+  // Social form inputs per platform
+  const [socialDrafts, setSocialDrafts] = useState<
+    Record<
+      SocialPlatform,
+      { handle: string; profileUrl: string; followersCount: string }
+    >
+  >({
+    instagram: { handle: "", profileUrl: "", followersCount: "50" },
+    facebook: { handle: "", profileUrl: "", followersCount: "50" },
+    youtube: { handle: "", profileUrl: "", followersCount: "10" },
+  });
+  const [linkingPlatform, setLinkingPlatform] = useState<SocialPlatform | null>(
+    null
+  );
+
+  // QR Code
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [copiedKey, setCopiedKey] = useState("");
+
+  // Comment settings draft
+  const [keywordsDraft, setKeywordsDraft] = useState<string[]>([
+    "LINK",
+    "BUY",
+    "BOOK",
+  ]);
+  const [customKeyword, setCustomKeyword] = useState("");
+  const [dmTemplateDraft, setDmTemplateDraft] = useState("");
+  const [ytReplyDraft, setYtReplyDraft] = useState("");
+  const [igAuto, setIgAuto] = useState(true);
+  const [fbAuto, setFbAuto] = useState(true);
+  const [ytAuto, setYtAuto] = useState(true);
+  const [testPlatform, setTestPlatform] =
+    useState<SocialPlatform>("instagram");
+  const [testHandle, setTestHandle] = useState("@demo_reader");
+  const [testComment, setTestComment] = useState("LINK please");
+  const [testResult, setTestResult] = useState("");
+  const [savingComments, setSavingComments] = useState(false);
+  const [syncingYt, setSyncingYt] = useState(false);
+
+  // Withdrawal form
+  const [wdMethod, setWdMethod] = useState<"upi" | "bank">("upi");
+  const [wdAmount, setWdAmount] = useState("");
+  const [upiId, setUpiId] = useState("");
+  const [accountHolderName, setAccountHolderName] = useState("");
+  const [bankName, setBankName] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [ifscCode, setIfscCode] = useState("");
+  const [wdBusy, setWdBusy] = useState(false);
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 4000);
+  };
+
+  const fetchMe = useCallback(async () => {
+    try {
+      const res = await fetch("/api/creator/me", { cache: "no-store" });
+      if (!res.ok) {
+        setData(null);
+        setLoading(false);
+        return;
+      }
+      const payload = (await res.json()) as CreatorMePayload;
+      setData(payload);
+
+      const c = payload.creator;
+      setKeywordsDraft(c.commentSettings.keywords || ["LINK"]);
+      setDmTemplateDraft(c.commentSettings.dmMessageTemplate || "");
+      setYtReplyDraft(c.commentSettings.youtubeReplyTemplate || "");
+      setIgAuto(c.commentSettings.instagramEnabled);
+      setFbAuto(c.commentSettings.facebookEnabled);
+      setYtAuto(c.commentSettings.youtubeEnabled);
+      setWdMethod(c.payoutDetails?.method || "upi");
+      setUpiId(c.payoutDetails?.upiId || "");
+      setAccountHolderName(c.payoutDetails?.accountHolderName || "");
+      setBankName(c.payoutDetails?.bankName || "");
+      setAccountNumber(c.payoutDetails?.accountNumber || "");
+      setIfscCode(c.payoutDetails?.ifscCode || "");
+
+      setSocialDrafts({
+        instagram: {
+          handle: c.socialAccounts.instagram.handle || "",
+          profileUrl: c.socialAccounts.instagram.profileUrl || "",
+          followersCount: String(
+            c.socialAccounts.instagram.followersCount || 50
+          ),
+        },
+        facebook: {
+          handle: c.socialAccounts.facebook.handle || "",
+          profileUrl: c.socialAccounts.facebook.profileUrl || "",
+          followersCount: String(
+            c.socialAccounts.facebook.followersCount || 50
+          ),
+        },
+        youtube: {
+          handle: c.socialAccounts.youtube.handle || "",
+          profileUrl: c.socialAccounts.youtube.profileUrl || "",
+          followersCount: String(
+            c.socialAccounts.youtube.followersCount || 10
+          ),
+        },
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchMe();
+  }, [fetchMe]);
+
+  useEffect(() => {
+    if (!data?.creator) return;
+    const base = (
+      data.siteUrl ||
+      (typeof window !== "undefined" ? window.location.origin : "")
+    ).replace(/\/$/, "");
+    const bookUrl = `${base}/book/${data.creator.creatorSlug}`;
+    QRCode.toDataURL(bookUrl, {
+      width: 280,
+      margin: 2,
+      color: { dark: "#0A0A0D", light: "#FFFFFF" },
+    })
+      .then(setQrDataUrl)
+      .catch(() => {});
+  }, [data?.creator, data?.siteUrl]);
+
+  async function handleRegister(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg("");
+    setAuthBusy(true);
+    try {
+      const res = await fetch("/api/creator/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(regForm),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setErrorMsg(out.error || "Registration failed.");
+        return;
+      }
+      notify("Creator Club account created! Check Eligibility below.");
+      await fetchMe();
+      setSection("social");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg("");
+    setAuthBusy(true);
+    try {
+      const res = await fetch("/api/creator/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(loginForm),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setErrorMsg(out.error || "Login failed.");
+        return;
+      }
+      notify("Welcome back to Creator Club!");
+      await fetchMe();
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/creator/logout", { method: "POST" });
+    setData(null);
+    notify("Signed out.");
+  }
+
+  async function handleLinkSocial(platform: SocialPlatform, e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg("");
+    setLinkingPlatform(platform);
+    try {
+      const draft = socialDrafts[platform];
+      const res = await fetch("/api/creator/social/link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          platform,
+          handle: draft.handle,
+          profileUrl: draft.profileUrl,
+          followersCount: Number(draft.followersCount || 0),
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setErrorMsg(out.error || "Failed to link profile.");
+        return;
+      }
+      notify(
+        `${platform.toUpperCase()} linked! Eligibility status updated.`
+      );
+      await fetchMe();
+    } finally {
+      setLinkingPlatform(null);
+    }
+  }
+
+  async function handleDisconnectSocial(platform: SocialPlatform) {
+    const res = await fetch(
+      `/api/creator/social/link?platform=${encodeURIComponent(platform)}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      notify(`${platform} disconnected.`);
+      await fetchMe();
+    }
+  }
+
+  function toggleKeyword(kw: string) {
+    const upper = kw.trim().toUpperCase();
+    if (!upper) return;
+    setKeywordsDraft((prev) =>
+      prev.includes(upper) ? prev.filter((k) => k !== upper) : [...prev, upper]
+    );
+  }
+
+  function addCustomKeyword() {
+    const upper = customKeyword.trim().toUpperCase();
+    if (!upper) return;
+    if (!keywordsDraft.includes(upper)) {
+      setKeywordsDraft((prev) => [...prev, upper]);
+    }
+    setCustomKeyword("");
+  }
+
+  async function handleSaveCommentSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingComments(true);
+    try {
+      const res = await fetch("/api/creator/comment-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          keywords: keywordsDraft,
+          dmMessageTemplate: dmTemplateDraft,
+          youtubeReplyTemplate: ytReplyDraft,
+          instagramEnabled: igAuto,
+          facebookEnabled: fbAuto,
+          youtubeEnabled: ytAuto,
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        notify(out.error || "Could not save settings.");
+        return;
+      }
+      notify("Comment automation settings saved!");
+      await fetchMe();
+    } finally {
+      setSavingComments(false);
+    }
+  }
+
+  async function handleTestCommentAutomation() {
+    setTestResult("Running automation test...");
+    const res = await fetch("/api/creator/comment-settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        platform: testPlatform,
+        commentText: testComment,
+        commenterHandle: testHandle,
+      }),
+    });
+    const out = await res.json();
+    if (!res.ok) {
+      setTestResult(out.error || "Test failed.");
+      return;
+    }
+    setTestResult(
+      out.matchedKeyword
+        ? `Matched "${out.matchedKeyword}" → Status: ${out.replyStatus.toUpperCase()} (${out.detail})`
+        : "No configured keyword matched this comment."
+    );
+    await fetchMe();
+  }
+
+  async function handleYoutubeSync() {
+    setSyncingYt(true);
+    try {
+      const res = await fetch("/api/creator/youtube-sync", { method: "POST" });
+      const out = await res.json();
+      if (!res.ok) {
+        notify(out.error || "YouTube sync failed.");
+        return;
+      }
+      notify(`YouTube sync complete: ${out.repliedCount || 0} comment(s) replied.`);
+      await fetchMe();
+    } finally {
+      setSyncingYt(false);
+    }
+  }
+
+  async function handleWithdrawal(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg("");
+    setWdBusy(true);
+    try {
+      const res = await fetch("/api/creator/withdrawals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amountInr: Number(wdAmount),
+          method: wdMethod,
+          upiId: wdMethod === "upi" ? upiId : undefined,
+          accountHolderName:
+            wdMethod === "bank" ? accountHolderName : undefined,
+          bankName: wdMethod === "bank" ? bankName : undefined,
+          accountNumber: wdMethod === "bank" ? accountNumber : undefined,
+          ifscCode: wdMethod === "bank" ? ifscCode : undefined,
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setErrorMsg(out.error || "Withdrawal failed.");
+        return;
+      }
+      setWdAmount("");
+      notify("Withdrawal request submitted for Admin approval!");
+      await fetchMe();
+    } finally {
+      setWdBusy(false);
+    }
+  }
+
+  function copyText(key: string, val: string) {
+    navigator.clipboard.writeText(val);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(""), 2000);
+  }
+
+  const commission = getCreatorCommissionBreakdown(159, true);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-obsidian text-ivory">
+        <Navbar brandName={brandConfig.name} showShop={false} />
+        <main className="flex-1 flex items-center justify-center p-8">
+          <div className="animate-pulse text-gold font-medium">
+            Loading Novexabooks Creator Club...
+          </div>
+        </main>
+        <Footer brandName={brandConfig.name} />
+      </div>
+    );
+  }
+
+  // LOGGED-OUT VIEW: REGISTER + LOGIN
+  if (!data?.creator) {
+    return (
+      <div className="min-h-screen flex flex-col bg-obsidian text-ivory">
+        <Navbar brandName={brandConfig.name} showShop={false} />
+
+        <main className="flex-1 py-10 sm:py-16 bg-obsidian-radial">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left Info */}
+            <div className="lg:col-span-6 space-y-6">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-xs font-bold tracking-wider uppercase text-emerald-300">
+                <Sparkles className="w-3.5 h-3.5" />
+                NOVEXABOOKS CREATOR CLUB
+              </span>
+
+              <h1 className="font-display text-3xl sm:text-5xl font-bold leading-tight">
+                Promote Our Digital Book &amp; Earn{" "}
+                <span className="text-gold-gradient">20% Commission</span>
+              </h1>
+
+              <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
+                Make Reels, Shorts, or Videos on Instagram, Facebook, or
+                YouTube. Share your unique Creator Link or enable Auto-DM on
+                comments like &ldquo;LINK&rdquo;, and earn{" "}
+                <strong className="text-gold">
+                  ₹{formatInr(commission.creatorCommissionInr)}
+                </strong>{" "}
+                for every ₹159 book sale!
+              </p>
+
+              {/* Commission Breakdown Card */}
+              <div className="rounded-2xl border border-gold/30 bg-obsidian-100/90 p-5 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-gold">
+                  Transparent ₹159 Sale Commission Breakdown
+                </p>
+                <div className="grid grid-cols-2 gap-2 text-xs sm:text-sm">
+                  <span className="text-zinc-400">Customer Pays (Incl. GST)</span>
+                  <span className="text-right font-semibold">₹159.00</span>
+                  <span className="text-zinc-400">18% GST Included</span>
+                  <span className="text-right text-zinc-300">
+                    - ₹{formatInr(commission.gstAmount)}
+                  </span>
+                  <span className="text-zinc-400">Book Base Value</span>
+                  <span className="text-right text-zinc-300">
+                    ₹{formatInr(commission.bookPrice)}
+                  </span>
+                  <span className="text-emerald-400 font-bold">
+                    Your 20% Commission
+                  </span>
+                  <span className="text-right text-emerald-400 font-bold text-base">
+                    ₹{formatInr(commission.creatorCommissionInr)} / sale
+                  </span>
+                </div>
+              </div>
+
+              {/* Minimum Eligibility Criteria */}
+              <div className="rounded-2xl border border-zinc-800 bg-obsidian-100/80 p-5 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                  Minimum Eligibility Criteria
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  <div className="rounded-xl border border-zinc-800 bg-obsidian-200 p-3 flex items-center gap-2.5">
+                    <PlatformIcon platform="instagram" />
+                    <div>
+                      <p className="font-bold">Instagram</p>
+                      <p className="text-gold">Min 50 Followers</p>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-obsidian-200 p-3 flex items-center gap-2.5">
+                    <PlatformIcon platform="facebook" />
+                    <div>
+                      <p className="font-bold">Facebook</p>
+                      <p className="text-gold">Min 50 Followers</p>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-obsidian-200 p-3 flex items-center gap-2.5">
+                    <PlatformIcon platform="youtube" />
+                    <div>
+                      <p className="font-bold">YouTube</p>
+                      <p className="text-gold">Min 10 Subscribers</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Auth Box */}
+            <div className="lg:col-span-6">
+              <div className="glass-card rounded-2xl border border-gold/35 bg-obsidian-100 p-6 sm:p-8 shadow-2xl space-y-5">
+                <div className="grid grid-cols-2 rounded-xl bg-obsidian-200 p-1 border border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("register");
+                      setErrorMsg("");
+                    }}
+                    className={`py-2.5 rounded-lg text-sm font-bold transition-colors ${
+                      authMode === "register"
+                        ? "bg-gold-gradient text-obsidian-900"
+                        : "text-zinc-400 hover:text-ivory"
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("login");
+                      setErrorMsg("");
+                    }}
+                    className={`py-2.5 rounded-lg text-sm font-bold transition-colors ${
+                      authMode === "login"
+                        ? "bg-gold-gradient text-obsidian-900"
+                        : "text-zinc-400 hover:text-ivory"
+                    }`}
+                  >
+                    Creator Login
+                  </button>
+                </div>
+
+                {errorMsg && (
+                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-300">
+                    {errorMsg}
+                  </div>
+                )}
+
+                {authMode === "register" ? (
+                  <form onSubmit={handleRegister} className="space-y-4">
+                    <div>
+                      <label className="text-xs text-zinc-400 uppercase tracking-wider">
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        placeholder="e.g. Rohan Verma"
+                        value={regForm.name}
+                        onChange={(e) =>
+                          setRegForm({ ...regForm, name: e.target.value })
+                        }
+                        className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-zinc-400 uppercase tracking-wider">
+                        Mobile Number
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        minLength={10}
+                        placeholder="10-digit WhatsApp / Mobile"
+                        value={regForm.phone}
+                        onChange={(e) =>
+                          setRegForm({ ...regForm, phone: e.target.value })
+                        }
+                        className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-zinc-400 uppercase tracking-wider">
+                        Email ID
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="you@example.com"
+                        value={regForm.email}
+                        onChange={(e) =>
+                          setRegForm({ ...regForm, email: e.target.value })
+                        }
+                        className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-zinc-400 uppercase tracking-wider">
+                        Password (min 6 characters)
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        placeholder="Create strong password"
+                        value={regForm.password}
+                        onChange={(e) =>
+                          setRegForm({ ...regForm, password: e.target.value })
+                        }
+                        className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={authBusy}
+                      className="w-full py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm hover:brightness-105 transition-all disabled:opacity-60"
+                    >
+                      {authBusy
+                        ? "Creating Creator Account..."
+                        : "Register & Open Creator Dashboard →"}
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleLogin} className="space-y-4">
+                    <div>
+                      <label className="text-xs text-zinc-400 uppercase tracking-wider">
+                        Email ID
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="creator@novexabooks.com"
+                        value={loginForm.email}
+                        onChange={(e) =>
+                          setLoginForm({ ...loginForm, email: e.target.value })
+                        }
+                        className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-zinc-400 uppercase tracking-wider">
+                        Password
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        placeholder="Your Creator Club password"
+                        value={loginForm.password}
+                        onChange={(e) =>
+                          setLoginForm({
+                            ...loginForm,
+                            password: e.target.value,
+                          })
+                        }
+                        className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={authBusy}
+                      className="w-full py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm hover:brightness-105 transition-all disabled:opacity-60"
+                    >
+                      {authBusy ? "Signing in..." : "Login to Creator Dashboard"}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <Footer brandName={brandConfig.name} />
+      </div>
+    );
+  }
+
+  // LOGGED-IN CREATOR DASHBOARD
+  const c = data.creator;
+  const siteBase = (
+    data.siteUrl ||
+    (typeof window !== "undefined" ? window.location.origin : "")
+  ).replace(/\/$/, "");
+  const mainBookLink = `${siteBase}/book/${c.creatorSlug}`;
+  const igBookLink = `${mainBookLink}?src=instagram`;
+  const fbBookLink = `${mainBookLink}?src=facebook`;
+  const ytBookLink = `${mainBookLink}?src=youtube`;
+
+  const eligibilityBadge =
+    c.status === "blocked"
+      ? {
+          label: "ACCOUNT BLOCKED",
+          cls: "bg-rose-500/20 text-rose-300 border-rose-500/40",
+        }
+      : c.eligibilityStatus === "eligible"
+        ? {
+            label: "ELIGIBLE FOR 20% COMMISSION",
+            cls: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+          }
+        : c.eligibilityStatus === "not_eligible"
+          ? {
+              label: "NOT ELIGIBLE",
+              cls: "bg-rose-500/20 text-rose-300 border-rose-500/40",
+            }
+          : {
+              label: "PENDING ELIGIBILITY CHECK",
+              cls: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+            };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-obsidian text-ivory">
+      <Navbar brandName={brandConfig.name} showShop={false} />
+
+      <main className="flex-1 py-6 sm:py-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          {toast && (
+            <div className="fixed bottom-4 right-4 z-50 px-4 py-3 rounded-xl bg-gold text-obsidian-900 font-semibold text-sm shadow-xl">
+              {toast}
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs sm:text-sm text-rose-300">
+              {errorMsg}
+            </div>
+          )}
+
+          {/* Header Bar */}
+          <div className="rounded-2xl border border-gold/30 bg-obsidian-100 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-widest text-gold">
+                  CREATOR CLUB DASHBOARD
+                </span>
+                <span
+                  data-testid="creator-eligibility-badge"
+                  className={`px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${eligibilityBadge.cls}`}
+                >
+                  {eligibilityBadge.label}
+                </span>
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold">
+                {c.name}{" "}
+                <span className="text-sm font-mono text-zinc-400">
+                  (@{c.creatorSlug})
+                </span>
+              </h1>
+              <p className="text-xs text-zinc-400">
+                {c.email} • {c.phone}
+                {c.adminNote ? ` • Note: ${c.adminNote}` : ""}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <Link
+                href={`/book/${c.creatorSlug}`}
+                target="_blank"
+                className="px-3.5 py-2 rounded-xl border border-gold/40 text-xs font-semibold text-gold hover:bg-gold/10 inline-flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Preview Book Link</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="px-3.5 py-2 rounded-xl border border-zinc-700 text-xs font-semibold text-zinc-300 hover:border-rose-500/50 hover:text-rose-300 inline-flex items-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+
+          {/* KPI Grid */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="rounded-2xl border border-zinc-800 bg-obsidian-100 p-4 space-y-1">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>Total Book Sales</span>
+                <TrendingUp className="w-4 h-4 text-gold" />
+              </div>
+              <p className="font-display text-2xl sm:text-3xl font-bold text-ivory">
+                {c.stats.totalSalesCount}
+              </p>
+              <p className="text-[11px] text-zinc-400">
+                IG: {c.stats.instagramSales} • FB: {c.stats.facebookSales} • YT:{" "}
+                {c.stats.youtubeSales} • Clicks: {c.stats.totalClicks}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-zinc-800 bg-obsidian-100 p-4 space-y-1">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>Total Earnings</span>
+                <IndianRupee className="w-4 h-4 text-emerald-400" />
+              </div>
+              <p className="font-display text-2xl sm:text-3xl font-bold text-emerald-400">
+                ₹{formatInr(c.stats.totalEarningsInr)}
+              </p>
+              <p className="text-[11px] text-zinc-400">
+                20% commission per ₹159 book (₹26.95)
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-zinc-800 bg-obsidian-100 p-4 space-y-1">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>Pending Commission</span>
+                <Award className="w-4 h-4 text-amber-400" />
+              </div>
+              <p className="font-display text-2xl sm:text-3xl font-bold text-amber-400">
+                ₹{formatInr(c.stats.pendingCommissionInr)}
+              </p>
+              <p className="text-[11px] text-zinc-400">
+                Unpaid / checkout-initiated orders
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-gold/35 bg-obsidian-100 p-4 space-y-1">
+              <div className="flex items-center justify-between text-xs text-gold">
+                <span>Available Balance</span>
+                <Wallet className="w-4 h-4 text-gold" />
+              </div>
+              <p className="font-display text-2xl sm:text-3xl font-bold text-gold">
+                ₹{formatInr(c.stats.availableBalanceInr)}
+              </p>
+              <p className="text-[11px] text-zinc-400">
+                Paid out: ₹{formatInr(c.stats.completedPayoutInr)}
+              </p>
+            </div>
+          </div>
+
+          {/* Navigation Tabs */}
+          <nav className="flex gap-2 overflow-x-auto pb-1">
+            {[
+              {
+                id: "overview" as const,
+                label: "Links & QR Code",
+                icon: <Link2 className="w-4 h-4" />,
+              },
+              {
+                id: "social" as const,
+                label: "Eligibility & Social Accounts",
+                icon: <ShieldCheck className="w-4 h-4" />,
+              },
+              {
+                id: "comments" as const,
+                label: "Comment Settings",
+                icon: <MessageSquareText className="w-4 h-4" />,
+              },
+              {
+                id: "withdraw" as const,
+                label: "Withdraw Money & History",
+                icon: <Wallet className="w-4 h-4" />,
+              },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSection(item.id)}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  section === item.id
+                    ? "bg-gold-gradient text-obsidian-900 font-bold"
+                    : "border border-zinc-800 bg-obsidian-100 text-zinc-300 hover:text-ivory"
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+
+          {/* SECTION 1: LINKS & QR CODE */}
+          {section === "overview" && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-7 rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-xl font-bold">
+                    My Book Selling Link &amp; Platform Tracking Links
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Share these links in your Instagram Bio/Story, Facebook
+                    Posts, or YouTube Description. Every customer purchase via
+                    these links credits ₹{formatInr(commission.creatorCommissionInr)} to
+                    your balance.
+                  </p>
+                </div>
+
+                {c.eligibilityStatus !== "eligible" && (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-200 flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      Complete{" "}
+                      <button
+                        type="button"
+                        onClick={() => setSection("social")}
+                        className="underline font-bold text-gold"
+                      >
+                        Eligibility &amp; Social Linking
+                      </button>{" "}
+                      (IG/FB ≥ 50 followers or YT ≥ 10 subscribers) to unlock
+                      live commission tracking.
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  {[
+                    {
+                      key: "main",
+                      label: "Primary Book Selling Link",
+                      url: mainBookLink,
+                    },
+                    {
+                      key: "ig",
+                      label: "Instagram Tracking Link (?src=instagram)",
+                      url: igBookLink,
+                    },
+                    {
+                      key: "fb",
+                      label: "Facebook Tracking Link (?src=facebook)",
+                      url: fbBookLink,
+                    },
+                    {
+                      key: "yt",
+                      label: "YouTube Tracking Link (?src=youtube)",
+                      url: ytBookLink,
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.key}
+                      className="rounded-xl border border-zinc-800 bg-obsidian-200 p-3.5 space-y-1.5"
+                    >
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-gold">
+                        {item.label}
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          value={item.url}
+                          className="flex-1 bg-transparent text-xs sm:text-sm font-mono text-zinc-200 outline-none truncate"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => copyText(item.key, item.url)}
+                          className="px-3 py-1.5 rounded-lg bg-gold/15 border border-gold/30 text-gold text-xs font-semibold inline-flex items-center gap-1 shrink-0 hover:bg-gold/25"
+                        >
+                          {copiedKey === item.key ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* QR CODE CARD */}
+              <div className="lg:col-span-5 rounded-2xl border border-gold/30 bg-obsidian-100 p-5 sm:p-6 flex flex-col items-center text-center justify-between space-y-4">
+                <div className="space-y-1">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gold">
+                    <QrCode className="w-4 h-4" /> My QR Code
+                  </span>
+                  <h3 className="font-display text-xl font-bold">
+                    Scan &amp; Buy QR Sticker
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    Add to video overlays, WhatsApp statuses, or print handouts.
+                  </p>
+                </div>
+
+                {qrDataUrl ? (
+                  <div className="p-3 rounded-2xl bg-white shadow-xl">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrDataUrl}
+                      alt={`QR Code for ${c.creatorSlug}`}
+                      className="w-48 h-48 sm:w-56 sm:h-56"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-48 h-48 rounded-2xl bg-obsidian-200 animate-pulse" />
+                )}
+
+                {qrDataUrl && (
+                  <a
+                    href={qrDataUrl}
+                    download={`novexabooks-${c.creatorSlug}-qr.png`}
+                    className="w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm inline-flex items-center justify-center gap-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download QR Code PNG</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 2: ELIGIBILITY & SOCIAL ACCOUNTS */}
+          {section === "social" && (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-gold/30 bg-obsidian-100 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-xl font-bold">
+                    Eligibility Check &amp; Official Social Linking
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Minimum rules: Instagram ≥ 50 Followers • Facebook ≥ 50
+                    Followers • YouTube ≥ 10 Subscribers.{" "}
+                    <strong className="text-emerald-300">
+                      We NEVER ask for your social media password.
+                    </strong>
+                  </p>
+                </div>
+                <span
+                  className={`px-3 py-1 rounded-full border text-xs font-bold whitespace-nowrap ${eligibilityBadge.cls}`}
+                >
+                  {eligibilityBadge.label}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                {(
+                  [
+                    {
+                      platform: "instagram" as const,
+                      title: "Instagram",
+                      rule: "Minimum 50 Followers",
+                      oauthHref: data.oauthReady.meta
+                        ? "/api/creator/oauth/meta/start"
+                        : null,
+                      oauthLabel: "Connect via Meta OAuth",
+                      handlePlaceholder: "@yourhandle",
+                      urlPlaceholder: "https://instagram.com/yourhandle",
+                      countLabel: "Followers Count",
+                    },
+                    {
+                      platform: "facebook" as const,
+                      title: "Facebook Page / Profile",
+                      rule: "Minimum 50 Followers",
+                      oauthHref: data.oauthReady.meta
+                        ? "/api/creator/oauth/meta/start"
+                        : null,
+                      oauthLabel: "Connect via Meta OAuth",
+                      handlePlaceholder: "@yourpage",
+                      urlPlaceholder: "https://facebook.com/yourpage",
+                      countLabel: "Followers Count",
+                    },
+                    {
+                      platform: "youtube" as const,
+                      title: "YouTube Channel",
+                      rule: "Minimum 10 Subscribers",
+                      oauthHref: data.oauthReady.google
+                        ? "/api/creator/oauth/google/start"
+                        : null,
+                      oauthLabel: "Connect via Google OAuth",
+                      handlePlaceholder: "@yourchannel",
+                      urlPlaceholder: "https://youtube.com/@yourchannel",
+                      countLabel: "Subscribers Count",
+                    },
+                  ] as const
+                ).map((cfg) => {
+                  const acc = c.socialAccounts[cfg.platform];
+                  const draft = socialDrafts[cfg.platform];
+
+                  const statusPill = !acc.connected
+                    ? {
+                        text: "Not Linked",
+                        cls: "border-zinc-700 text-zinc-400",
+                      }
+                    : acc.eligible
+                      ? {
+                          text: "ELIGIBLE",
+                          cls: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+                        }
+                      : acc.verifiedBy === "pending_admin"
+                        ? {
+                            text: "PENDING ADMIN CHECK",
+                            cls: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+                          }
+                        : {
+                            text: "NOT ELIGIBLE",
+                            cls: "border-rose-500/40 bg-rose-500/15 text-rose-300",
+                          };
+
+                  return (
+                    <div
+                      key={cfg.platform}
+                      className="rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 flex flex-col justify-between space-y-4"
+                    >
+                      <div className="space-y-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-3">
+                            <PlatformIcon platform={cfg.platform} />
+                            <div>
+                              <h3 className="font-bold text-base">
+                                {cfg.title}
+                              </h3>
+                              <p className="text-xs text-gold">{cfg.rule}</p>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap ${statusPill.cls}`}
+                          >
+                            {statusPill.text}
+                          </span>
+                        </div>
+
+                        {acc.connected && (
+                          <div className="rounded-xl bg-obsidian-200 border border-zinc-800 p-3 text-xs space-y-1">
+                            <p>
+                              <span className="text-zinc-400">Handle:</span>{" "}
+                              <strong>{acc.handle}</strong>
+                            </p>
+                            <p>
+                              <span className="text-zinc-400">Count:</span>{" "}
+                              <strong>
+                                {acc.followersCount.toLocaleString("en-IN")}
+                              </strong>{" "}
+                              <span className="text-zinc-500">
+                                ({acc.verifiedBy})
+                              </span>
+                            </p>
+                          </div>
+                        )}
+
+                        {cfg.oauthHref && (
+                          <a
+                            href={cfg.oauthHref}
+                            className="w-full py-2.5 px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-bold flex items-center justify-center gap-2 hover:bg-emerald-500/20"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>{cfg.oauthLabel}</span>
+                          </a>
+                        )}
+
+                        <form
+                          onSubmit={(e) => handleLinkSocial(cfg.platform, e)}
+                          className="space-y-2.5"
+                        >
+                          <div>
+                            <label className="text-[11px] text-zinc-400">
+                              Handle / Channel Name
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              placeholder={cfg.handlePlaceholder}
+                              value={draft.handle}
+                              onChange={(e) =>
+                                setSocialDrafts((prev) => ({
+                                  ...prev,
+                                  [cfg.platform]: {
+                                    ...prev[cfg.platform],
+                                    handle: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="w-full mt-0.5 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[11px] text-zinc-400">
+                              Public Profile / Channel URL
+                            </label>
+                            <input
+                              type="url"
+                              required
+                              placeholder={cfg.urlPlaceholder}
+                              value={draft.profileUrl}
+                              onChange={(e) =>
+                                setSocialDrafts((prev) => ({
+                                  ...prev,
+                                  [cfg.platform]: {
+                                    ...prev[cfg.platform],
+                                    profileUrl: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="w-full mt-0.5 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[11px] text-zinc-400">
+                              {cfg.countLabel}
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              required
+                              value={draft.followersCount}
+                              onChange={(e) =>
+                                setSocialDrafts((prev) => ({
+                                  ...prev,
+                                  [cfg.platform]: {
+                                    ...prev[cfg.platform],
+                                    followersCount: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="w-full mt-0.5 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs"
+                            />
+                          </div>
+
+                          <div className="flex gap-2 pt-1">
+                            <button
+                              type="submit"
+                              disabled={linkingPlatform === cfg.platform}
+                              className="flex-1 py-2.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs disabled:opacity-60"
+                            >
+                              {linkingPlatform === cfg.platform
+                                ? "Checking..."
+                                : acc.connected
+                                  ? "Update & Check Eligibility"
+                                  : "Link & Check Eligibility"}
+                            </button>
+                            {acc.connected && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDisconnectSocial(cfg.platform)
+                                }
+                                title="Disconnect"
+                                className="px-3 py-2.5 rounded-xl border border-zinc-700 text-zinc-400 hover:text-rose-400 hover:border-rose-500/40"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 3: COMMENT AUTOMATION SETTINGS */}
+          {section === "comments" && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleSaveCommentSettings}
+                className="lg:col-span-7 rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 sm:p-6 space-y-5"
+              >
+                <div>
+                  <h2 className="font-display text-xl font-bold">
+                    Comment Settings (Auto-DM &amp; Reply Automation)
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Tell viewers: &ldquo;Jise yeh kitab kharidni hai, comment me{" "}
+                    <strong className="text-gold">LINK</strong> likhein.&rdquo;
+                    Matched Instagram &amp; Facebook comments auto-DM your link;
+                    YouTube replies &amp; pinned copy stay ready.
+                  </p>
+                </div>
+
+                {/* Keywords */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-gold">
+                    Trigger Keywords
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {Array.from(
+                      new Set([...PRESET_KEYWORDS, ...keywordsDraft])
+                    ).map((kw) => {
+                      const active = keywordsDraft.includes(kw);
+                      return (
+                        <button
+                          key={kw}
+                          type="button"
+                          onClick={() => toggleKeyword(kw)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                            active
+                              ? "bg-gold-gradient text-obsidian-900 border-gold"
+                              : "border-zinc-700 bg-obsidian-200 text-zinc-400"
+                          }`}
+                        >
+                          {active ? "✓ " : "+ "}
+                          {kw}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      type="text"
+                      placeholder="Add custom keyword (e.g. GUIDE)"
+                      value={customKeyword}
+                      onChange={(e) => setCustomKeyword(e.target.value)}
+                      className="flex-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={addCustomKeyword}
+                      className="px-4 py-2 rounded-xl border border-gold/40 text-gold text-xs font-bold"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+
+                {/* Templates */}
+                <div>
+                  <label className="text-xs text-zinc-400">
+                    Instagram / Facebook Auto-DM Template ({"{{link}}"} =
+                    your tracking URL)
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={dmTemplateDraft}
+                    onChange={(e) => setDmTemplateDraft(e.target.value)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs text-zinc-400">
+                    YouTube Comment Reply &amp; Pinned Comment Template
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={ytReplyDraft}
+                    onChange={(e) => setYtReplyDraft(e.target.value)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs sm:text-sm"
+                  />
+                  <div className="mt-2 rounded-xl bg-obsidian-200 border border-zinc-800 p-3 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-zinc-300 truncate">
+                      Pinned Copy:{" "}
+                      {ytReplyDraft
+                        .replace(/\{\{link\}\}/g, ytBookLink)
+                        .replace(/\{\{BOOK_LINK\}\}/g, ytBookLink)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(
+                          "ytpin",
+                          ytReplyDraft
+                            .replace(/\{\{link\}\}/g, ytBookLink)
+                            .replace(/\{\{BOOK_LINK\}\}/g, ytBookLink)
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-lg border border-gold/40 text-gold font-semibold shrink-0"
+                    >
+                      {copiedKey === "ytpin" ? "Copied" : "Copy Pinned Text"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Platform Switches */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  <label className="flex items-center justify-between rounded-xl border border-zinc-800 bg-obsidian-200 px-3 py-2.5">
+                    <span>Instagram Auto-DM</span>
+                    <input
+                      type="checkbox"
+                      checked={igAuto}
+                      onChange={(e) => setIgAuto(e.target.checked)}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between rounded-xl border border-zinc-800 bg-obsidian-200 px-3 py-2.5">
+                    <span>Facebook Auto-DM</span>
+                    <input
+                      type="checkbox"
+                      checked={fbAuto}
+                      onChange={(e) => setFbAuto(e.target.checked)}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between rounded-xl border border-zinc-800 bg-obsidian-200 px-3 py-2.5">
+                    <span>YouTube Auto-Reply</span>
+                    <input
+                      type="checkbox"
+                      checked={ytAuto}
+                      onChange={(e) => setYtAuto(e.target.checked)}
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="submit"
+                    disabled={savingComments}
+                    className="flex-1 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
+                  >
+                    {savingComments ? "Saving..." : "Save Comment Settings"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleYoutubeSync}
+                    disabled={syncingYt}
+                    className="px-4 py-3 rounded-xl border border-red-500/40 bg-red-500/10 text-red-300 font-semibold text-xs inline-flex items-center gap-1.5"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${syncingYt ? "animate-spin" : ""}`}
+                    />
+                    <span>Sync YouTube Comments</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Right Column: Live Test + Logs */}
+              <div className="lg:col-span-5 space-y-5">
+                <div className="rounded-2xl border border-gold/30 bg-obsidian-100 p-5 space-y-3">
+                  <h3 className="font-display text-lg font-bold">
+                    Test Comment Automation Live
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    Simulate a viewer comment to verify your keyword rule and
+                    auto-DM/reply message right now.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={testPlatform}
+                      onChange={(e) =>
+                        setTestPlatform(e.target.value as SocialPlatform)
+                      }
+                      className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs"
+                    >
+                      <option value="instagram">Instagram</option>
+                      <option value="facebook">Facebook</option>
+                      <option value="youtube">YouTube</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={testHandle}
+                      onChange={(e) => setTestHandle(e.target.value)}
+                      placeholder="@viewer"
+                      className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={testComment}
+                      onChange={(e) => setTestComment(e.target.value)}
+                      placeholder="Comment text (e.g. LINK)"
+                      className="flex-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleTestCommentAutomation}
+                      className="px-4 py-2 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs inline-flex items-center gap-1"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Trigger</span>
+                    </button>
+                  </div>
+                  {testResult && (
+                    <div className="rounded-xl bg-obsidian-200 border border-zinc-800 p-3 text-xs text-emerald-300">
+                      {testResult}
+                    </div>
+                  )}
+
+                  <div className="pt-2 border-t border-zinc-800 text-[11px] text-zinc-400 space-y-1">
+                    <p>
+                      <strong>Meta Webhook URL:</strong>{" "}
+                      <code>{siteBase}/api/webhooks/meta-comments</code>
+                    </p>
+                    <p>
+                      <strong>Verify Token:</strong>{" "}
+                      <code>{data.webhookVerifyToken}</code>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Recent Logs */}
+                <div className="rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 space-y-3">
+                  <h3 className="font-bold text-sm">
+                    Recent Comment Automation Activity
+                  </h3>
+                  {data.automationLogs.length === 0 ? (
+                    <p className="text-xs text-zinc-500">
+                      No automated replies dispatched yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                      {data.automationLogs.slice(0, 12).map((log) => (
+                        <div
+                          key={log._id}
+                          className="rounded-xl bg-obsidian-200 border border-zinc-800 p-3 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold uppercase text-gold">
+                              {log.platform} • {log.matchedKeyword}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold">
+                              {log.replyStatus}
+                            </span>
+                          </div>
+                          <p className="text-zinc-300">
+                            {log.commenterHandle || "User"}: &ldquo;
+                            {log.commentText}&rdquo;
+                          </p>
+                          {log.detail && (
+                            <p className="text-[11px] text-zinc-500">
+                              {log.detail}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 4: WITHDRAW MONEY & PAYMENT HISTORY */}
+          {section === "withdraw" && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleWithdrawal}
+                className="lg:col-span-5 rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 sm:p-6 space-y-4"
+              >
+                <div>
+                  <h2 className="font-display text-xl font-bold">
+                    Withdraw Money
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Available to withdraw:{" "}
+                    <strong className="text-gold">
+                      ₹{formatInr(c.stats.availableBalanceInr)}
+                    </strong>{" "}
+                    (Pending: ₹{formatInr(c.stats.pendingWithdrawalInr)})
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 rounded-xl bg-obsidian-200 p-1 border border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => setWdMethod("upi")}
+                    className={`py-2 rounded-lg text-xs font-bold ${
+                      wdMethod === "upi"
+                        ? "bg-gold-gradient text-obsidian-900"
+                        : "text-zinc-400"
+                    }`}
+                  >
+                    UPI ID
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWdMethod("bank")}
+                    className={`py-2 rounded-lg text-xs font-bold ${
+                      wdMethod === "bank"
+                        ? "bg-gold-gradient text-obsidian-900"
+                        : "text-zinc-400"
+                    }`}
+                  >
+                    Bank Transfer
+                  </button>
+                </div>
+
+                <div>
+                  <label className="text-xs text-zinc-400">
+                    Withdrawal Amount (INR)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min={1}
+                    max={c.stats.availableBalanceInr || undefined}
+                    required
+                    placeholder="e.g. 500"
+                    value={wdAmount}
+                    onChange={(e) => setWdAmount(e.target.value)}
+                    className="w-full mt-1 px-3 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                  />
+                </div>
+
+                {wdMethod === "upi" ? (
+                  <div>
+                    <label className="text-xs text-zinc-400">Your UPI ID</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="yourname@okaxis"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      className="w-full mt-1 px-3 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Account Holder Name"
+                      value={accountHolderName}
+                      onChange={(e) => setAccountHolderName(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Bank Name (e.g. HDFC / SBI)"
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Account Number"
+                      value={accountNumber}
+                      onChange={(e) => setAccountNumber(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="IFSC Code (e.g. HDFC0001234)"
+                      value={ifscCode}
+                      onChange={(e) => setIfscCode(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={wdBusy || c.stats.availableBalanceInr < 1}
+                  className="w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm disabled:opacity-50"
+                >
+                  {wdBusy ? "Submitting..." : "Submit Withdrawal Request"}
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 sm:p-6 space-y-4">
+                <h2 className="font-display text-xl font-bold">
+                  Payment History
+                </h2>
+                {data.withdrawals.length === 0 ? (
+                  <p className="text-sm text-zinc-400">
+                    No withdrawal requests yet.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs sm:text-sm min-w-[540px]">
+                      <thead>
+                        <tr className="border-b border-zinc-800 text-left text-zinc-400">
+                          <th className="py-2 pr-3">Date</th>
+                          <th className="py-2 pr-3">Amount</th>
+                          <th className="py-2 pr-3">Destination</th>
+                          <th className="py-2 pr-3">Status</th>
+                          <th className="py-2">UTR / Note</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-800/70">
+                        {data.withdrawals.map((w) => (
+                          <tr key={w._id}>
+                            <td className="py-3 pr-3 text-zinc-400">
+                              {new Date(w.createdAt).toLocaleDateString("en-IN")}
+                            </td>
+                            <td className="py-3 pr-3 font-bold text-gold">
+                              ₹{formatInr(w.amountInr)}
+                            </td>
+                            <td className="py-3 pr-3 text-zinc-300">
+                              {w.method === "upi"
+                                ? w.payoutSnapshot.upiId
+                                : `${w.payoutSnapshot.bankName || "Bank"} (${w.payoutSnapshot.ifscCode || ""})`}
+                            </td>
+                            <td className="py-3 pr-3">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                                  w.status === "paid"
+                                    ? "bg-emerald-500/20 text-emerald-300"
+                                    : w.status === "approved"
+                                      ? "bg-sky-500/20 text-sky-300"
+                                      : w.status === "rejected"
+                                        ? "bg-rose-500/20 text-rose-300"
+                                        : "bg-amber-500/20 text-amber-300"
+                                }`}
+                              >
+                                {w.status}
+                              </span>
+                            </td>
+                            <td className="py-3 text-zinc-400 font-mono text-xs">
+                              {w.utrReference || w.adminNote || "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+
+      <Footer brandName={brandConfig.name} />
+    </div>
+  );
+}
