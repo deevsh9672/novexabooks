@@ -217,6 +217,7 @@ export function CreatorClubApp() {
   const [testHandle, setTestHandle] = useState("@demo_reader");
   const [testComment, setTestComment] = useState("LINK please");
   const [testResult, setTestResult] = useState("");
+  const [testMessagePreview, setTestMessagePreview] = useState("");
   const [savingComments, setSavingComments] = useState(false);
   const [syncingYt, setSyncingYt] = useState(false);
 
@@ -447,6 +448,7 @@ export function CreatorClubApp() {
 
   async function handleTestCommentAutomation() {
     setTestResult("Running automation test...");
+    setTestMessagePreview("");
     const res = await fetch("/api/creator/comment-settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -466,6 +468,9 @@ export function CreatorClubApp() {
         ? `Matched "${out.matchedKeyword}" → Status: ${out.replyStatus.toUpperCase()} (${out.detail})`
         : "No configured keyword matched this comment."
     );
+    if (out.messagePreview) {
+      setTestMessagePreview(out.messagePreview);
+    }
     await fetchMe();
   }
 
@@ -1134,7 +1139,13 @@ export function CreatorClubApp() {
                     Followers • YouTube ≥ 10 Subscribers.{" "}
                     <strong className="text-emerald-300">
                       We NEVER ask for your social media password.
-                    </strong>
+                    </strong>{" "}
+                    {!data.oauthReady.meta && !data.oauthReady.google && (
+                      <span className="text-zinc-300">
+                        YouTube channels check publicly when reachable; Admin
+                        also verifies handles directly in /admin.
+                      </span>
+                    )}
                   </p>
                 </div>
                 <span
@@ -1428,7 +1439,7 @@ export function CreatorClubApp() {
                 {/* Templates */}
                 <div>
                   <label className="text-xs text-zinc-400">
-                    Instagram / Facebook Auto-DM Template ({"{{link}}"} =
+                    Instagram / Facebook Auto-DM &amp; Quick-Reply Template ({"{{link}}"} =
                     your tracking URL)
                   </label>
                   <textarea
@@ -1438,6 +1449,44 @@ export function CreatorClubApp() {
                     onChange={(e) => setDmTemplateDraft(e.target.value)}
                     className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs sm:text-sm"
                   />
+                  <div className="mt-2 rounded-xl bg-obsidian-200 border border-zinc-800 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-zinc-300 truncate flex-1">
+                      IG/FB Quick-Reply:{" "}
+                      {dmTemplateDraft
+                        .replace(/\{\{link\}\}/g, igBookLink)
+                        .replace(/\{\{BOOK_LINK\}\}/g, igBookLink)}
+                    </span>
+                    <div className="flex gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyText(
+                            "igdm",
+                            dmTemplateDraft
+                              .replace(/\{\{link\}\}/g, igBookLink)
+                              .replace(/\{\{BOOK_LINK\}\}/g, igBookLink)
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg border border-gold/40 text-gold font-semibold"
+                      >
+                        {copiedKey === "igdm" ? "Copied" : "Copy IG DM"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyText(
+                            "fbdm",
+                            dmTemplateDraft
+                              .replace(/\{\{link\}\}/g, fbBookLink)
+                              .replace(/\{\{BOOK_LINK\}\}/g, fbBookLink)
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg border border-zinc-700 text-zinc-200 font-semibold"
+                      >
+                        {copiedKey === "fbdm" ? "Copied" : "Copy FB DM"}
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <div>
@@ -1511,17 +1560,19 @@ export function CreatorClubApp() {
                   >
                     {savingComments ? "Saving..." : "Save Comment Settings"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleYoutubeSync}
-                    disabled={syncingYt}
-                    className="px-4 py-3 rounded-xl border border-red-500/40 bg-red-500/10 text-red-300 font-semibold text-xs inline-flex items-center gap-1.5"
-                  >
-                    <RefreshCw
-                      className={`w-3.5 h-3.5 ${syncingYt ? "animate-spin" : ""}`}
-                    />
-                    <span>Sync YouTube Comments</span>
-                  </button>
+                  {data.oauthReady.google && (
+                    <button
+                      type="button"
+                      onClick={handleYoutubeSync}
+                      disabled={syncingYt}
+                      className="px-4 py-3 rounded-xl border border-red-500/40 bg-red-500/10 text-red-300 font-semibold text-xs inline-flex items-center gap-1.5"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${syncingYt ? "animate-spin" : ""}`}
+                      />
+                      <span>Sync YouTube Comments</span>
+                    </button>
+                  )}
                 </div>
               </form>
 
@@ -1573,21 +1624,49 @@ export function CreatorClubApp() {
                     </button>
                   </div>
                   {testResult && (
-                    <div className="rounded-xl bg-obsidian-200 border border-zinc-800 p-3 text-xs text-emerald-300">
-                      {testResult}
+                    <div className="rounded-xl bg-obsidian-200 border border-zinc-800 p-3 text-xs text-emerald-300 space-y-2">
+                      <p>{testResult}</p>
+                      {testMessagePreview && (
+                        <div className="pt-2 border-t border-zinc-800 flex items-center justify-between gap-2 text-zinc-200">
+                          <span className="truncate">{testMessagePreview}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyText("testpreview", testMessagePreview)
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-gold/15 border border-gold/30 text-gold font-semibold shrink-0"
+                          >
+                            {copiedKey === "testpreview"
+                              ? "Copied!"
+                              : "Copy Reply"}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 
-                  <div className="pt-2 border-t border-zinc-800 text-[11px] text-zinc-400 space-y-1">
-                    <p>
-                      <strong>Meta Webhook URL:</strong>{" "}
-                      <code>{siteBase}/api/webhooks/meta-comments</code>
-                    </p>
-                    <p>
-                      <strong>Verify Token:</strong>{" "}
-                      <code>{data.webhookVerifyToken}</code>
-                    </p>
-                  </div>
+                  {data.oauthReady.meta ? (
+                    <div className="pt-2 border-t border-zinc-800 text-[11px] text-zinc-400 space-y-1">
+                      <p>
+                        <strong>Meta Webhook URL:</strong>{" "}
+                        <code>{siteBase}/api/webhooks/meta-comments</code>
+                      </p>
+                      <p>
+                        <strong>Verify Token:</strong>{" "}
+                        <code>{data.webhookVerifyToken}</code>
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="pt-2 border-t border-zinc-800 text-[11px] text-zinc-400">
+                      <strong className="text-emerald-300">
+                        Keyless Mode Active:
+                      </strong>{" "}
+                      Use &ldquo;Copy IG DM&rdquo;, &ldquo;Copy FB DM&rdquo;,
+                      and &ldquo;Copy Pinned Text&rdquo; with your Instagram
+                      Saved Replies &amp; YouTube Pinned Comments — zero Meta or
+                      YouTube API keys required.
+                    </div>
+                  )}
                 </div>
 
                 {/* Recent Logs */}

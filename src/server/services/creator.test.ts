@@ -4,6 +4,7 @@ import {
   ELIGIBILITY_THRESHOLDS,
   evaluateSocialEligibility,
   matchCommentKeyword,
+  parseYouTubeSubscriberText,
 } from "./creator.service";
 import type { DemoSocialAccount } from "../lib/demo-store";
 import type { SocialPlatform } from "../models";
@@ -78,5 +79,12 @@ describe("Creator Club eligibility thresholds & keyword matcher", () => {
     expect(matchCommentKeyword("How to buy?", kws)).toBe("BUY");
     expect(matchCommentKeyword("What is the price?", kws)).toBe("PRICE");
     expect(matchCommentKeyword("Nice video", kws)).toBeNull();
+  });
+
+  it("parses keyless public YouTube subscriber counts (plain, K, M)", () => {
+    expect(parseYouTubeSubscriberText("15 subscribers")).toBe(15);
+    expect(parseYouTubeSubscriberText("1.23K subscribers")).toBe(1230);
+    expect(parseYouTubeSubscriberText("2.5M subscribers")).toBe(2500000);
+    expect(parseYouTubeSubscriberText("")).toBeNull();
   });
 });

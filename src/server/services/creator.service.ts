@@ -311,51 +311,104 @@ export async function loginCreator(email: string, password: string) {
   return sanitizeCreatorForClient(creator);
 }
 
+export function parseYouTubeSubscriberText(raw?: string): number | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/,/g, "").trim();
+  const m = cleaned.match(/(\d+(?:\.\d+)?)\s*([KMB])?/i);
+  if (!m) return null;
+  const base = Number(m[1]);
+  if (!Number.isFinite(base)) return null;
+  const suffix = (m[2] || "").toUpperCase();
+  if (suffix === "K") return Math.round(base * 1_000);
+  if (suffix === "M") return Math.round(base * 1_000_000);
+  if (suffix === "B") return Math.round(base * 1_000_000_000);
+  return Math.round(base);
+}
+
 /**
- * Queries official YouTube Data API v3 when YOUTUBE_API_KEY is configured
- * to fetch real subscriberCount from a handle (@name) or channel URL without a password.
+ * Resolves live YouTube subscriber count from a handle (@name) or channel URL without a password.
+ * Uses YouTube Data API v3 when YOUTUBE_API_KEY is configured, or falls back to keyless
+ * public channel metadata lookup when no API key is provided.
  */
 async function fetchLiveYouTubeSubscribers(
   profileUrl: string,
   handle: string
 ): Promise<{ subscribersCount: number; channelId: string; resolvedHandle: string } | null> {
+  const cleanHandle = handle.startsWith("@")
+    ? handle
+    : profileUrl.match(/@([a-zA-Z0-9._-]+)/)?.[0] || "";
+  const channelMatch = profileUrl.match(/\/channel\/(UC[a-zA-Z0-9_-]+)/);
+
   const apiKey = serverEnv.youtubeApiKey;
-  if (!apiKey) return null;
+  if (apiKey) {
+    try {
+      let url = "";
+      if (channelMatch?.[1]) {
+        url = `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=${encodeURIComponent(
+          channelMatch[1]
+        )}&key=${encodeURIComponent(apiKey)}`;
+      } else if (cleanHandle) {
+        url = `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&forHandle=${encodeURIComponent(
+          cleanHandle
+        )}&key=${encodeURIComponent(apiKey)}`;
+      }
 
-  try {
-    const cleanHandle = handle.startsWith("@")
-      ? handle
-      : profileUrl.match(/@([a-zA-Z0-9._-]+)/)?.[0] || "";
-    const channelMatch = profileUrl.match(/\/channel\/(UC[a-zA-Z0-9_-]+)/);
-
-    let url = "";
-    if (channelMatch?.[1]) {
-      url = `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=${encodeURIComponent(
-        channelMatch[1]
-      )}&key=${encodeURIComponent(apiKey)}`;
-    } else if (cleanHandle) {
-      url = `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&forHandle=${encodeURIComponent(
-        cleanHandle
-      )}&key=${encodeURIComponent(apiKey)}`;
+      if (url) {
+        const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            items?: Array<{
+              id: string;
+              snippet?: { title?: string; customUrl?: string };
+              statistics?: { subscriberCount?: string };
+            }>;
+          };
+          const item = data.items?.[0];
+          if (item) {
+            return {
+              subscribersCount: Number(item.statistics?.subscriberCount || 0),
+              channelId: item.id,
+              resolvedHandle: item.snippet?.customUrl || item.snippet?.title || handle,
+            };
+          }
+        }
+      }
+    } catch {
+      // Fall through to keyless public lookup
     }
+  }
 
-    if (!url) return null;
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  // Keyless public channel lookup (no YOUTUBE_API_KEY needed)
+  try {
+    const publicUrl = channelMatch?.[1]
+      ? `https://www.youtube.com/channel/${encodeURIComponent(channelMatch[1])}`
+      : cleanHandle
+        ? `https://www.youtube.com/${encodeURIComponent(cleanHandle)}`
+        : "";
+    if (!publicUrl) return null;
+
+    const res = await fetch(publicUrl, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+      signal: AbortSignal.timeout(6000),
+    });
     if (!res.ok) return null;
-    const data = (await res.json()) as {
-      items?: Array<{
-        id: string;
-        snippet?: { title?: string; customUrl?: string };
-        statistics?: { subscriberCount?: string };
-      }>;
-    };
-    const item = data.items?.[0];
-    if (!item) return null;
+    const html = await res.text();
+    const subMatch =
+      html.match(/"subscriberCountText":\{"accessibility":\{"accessibilityData":\{"label":"([^"]+)"/) ||
+      html.match(/"subscriberCountText":\{"simpleText":"([^"]+)"/) ||
+      html.match(/"subscriberCountText":\{"runs":\[\{"text":"([^"]+)"/);
+    const parsedSubs = parseYouTubeSubscriberText(subMatch?.[1]);
+    if (parsedSubs === null) return null;
 
+    const extIdMatch = html.match(/"externalId":"(UC[a-zA-Z0-9_-]+)"/);
     return {
-      subscribersCount: Number(item.statistics?.subscriberCount || 0),
-      channelId: item.id,
-      resolvedHandle: item.snippet?.customUrl || item.snippet?.title || handle,
+      subscribersCount: parsedSubs,
+      channelId: extIdMatch?.[1] || channelMatch?.[1] || "",
+      resolvedHandle: cleanHandle || handle,
     };
   } catch {
     return null;
@@ -611,7 +664,7 @@ export async function dispatchCommentAutoReply(params: {
     }
   } else if (!accessToken) {
     replyStatus = "queued";
-    detail = `Matched keyword "${matched}". Connect official ${params.platform} OAuth to auto-send live DM/reply.`;
+    detail = `Matched keyword "${matched}". Generated ready-to-send reply with ${params.platform} tracking link (${bookLink}).`;
   }
 
   if (!conn) {

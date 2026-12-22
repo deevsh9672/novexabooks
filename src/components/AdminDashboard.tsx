@@ -199,9 +199,9 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
       status: "active" | "blocked";
       eligibilityStatus: "pending" | "eligible" | "not_eligible";
       socialAccounts: {
-        instagram: { connected: boolean; handle?: string; followersCount: number; eligible: boolean };
-        facebook: { connected: boolean; handle?: string; followersCount: number; eligible: boolean };
-        youtube: { connected: boolean; handle?: string; followersCount: number; eligible: boolean };
+        instagram: { connected: boolean; handle?: string; profileUrl?: string; followersCount: number; eligible: boolean };
+        facebook: { connected: boolean; handle?: string; profileUrl?: string; followersCount: number; eligible: boolean };
+        youtube: { connected: boolean; handle?: string; profileUrl?: string; followersCount: number; eligible: boolean };
       };
       stats: {
         totalSalesCount: number;
@@ -1333,50 +1333,64 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
 
                 {/* Creators Table */}
                 <div className="rounded-2xl border border-zinc-800 bg-obsidian-100 p-4 sm:p-5 space-y-3">
-                  <h2 className="font-display text-lg font-bold">
-                    Creator-Wise Sales &amp; Verification
-                  </h2>
+                  <div>
+                    <h2 className="font-display text-lg font-bold">
+                      Creator-Wise Sales &amp; Verification
+                    </h2>
+                    <p className="text-[11px] text-zinc-400">
+                      Click any social handle to check live followers/subscribers and Approve without needing Meta or YouTube API keys.
+                    </p>
+                  </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs min-w-[780px]">
+                    <table className="w-full text-[11px] sm:text-xs">
                       <thead>
                         <tr className="border-b border-zinc-800 text-left text-zinc-400">
-                          <th className="py-2 pr-3">Creator</th>
-                          <th className="py-2 pr-3">Social Channels</th>
-                          <th className="py-2 pr-3">Eligibility / Status</th>
-                          <th className="py-2 pr-3">Sales (IG/FB/YT)</th>
-                          <th className="py-2 pr-3">Earnings / Bal</th>
+                          <th className="py-2 pr-2">Creator</th>
+                          <th className="py-2 pr-2">Social Channels</th>
+                          <th className="py-2 pr-2">Status</th>
+                          <th className="py-2 pr-2">Sales</th>
+                          <th className="py-2 pr-2">Earnings</th>
                           <th className="py-2">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-800/70">
                         {creatorClubData.creators.map((cr) => (
                           <tr key={cr._id}>
-                            <td className="py-3 pr-3">
+                            <td className="py-2.5 pr-2">
                               <p className="font-bold text-ivory">{cr.name}</p>
                               <p className="text-zinc-400 font-mono">@{cr.creatorSlug}</p>
-                              <p className="text-zinc-500">{cr.email} • {cr.phone}</p>
+                              <p className="text-zinc-500 text-[10px]">{cr.phone}</p>
                             </td>
-                            <td className="py-3 pr-3 space-y-0.5 text-[11px]">
-                              <p>
-                                IG:{" "}
-                                {cr.socialAccounts.instagram.connected
-                                  ? `${cr.socialAccounts.instagram.handle} (${cr.socialAccounts.instagram.followersCount})`
-                                  : "—"}
-                              </p>
-                              <p>
-                                FB:{" "}
-                                {cr.socialAccounts.facebook.connected
-                                  ? `${cr.socialAccounts.facebook.handle} (${cr.socialAccounts.facebook.followersCount})`
-                                  : "—"}
-                              </p>
-                              <p>
-                                YT:{" "}
-                                {cr.socialAccounts.youtube.connected
-                                  ? `${cr.socialAccounts.youtube.handle} (${cr.socialAccounts.youtube.followersCount})`
-                                  : "—"}
-                              </p>
+                            <td className="py-2.5 pr-2 space-y-0.5 text-[11px]">
+                              {(
+                                [
+                                  ["IG", cr.socialAccounts.instagram],
+                                  ["FB", cr.socialAccounts.facebook],
+                                  ["YT", cr.socialAccounts.youtube],
+                                ] as const
+                              ).map(([label, acc]) => (
+                                <p key={label}>
+                                  {label}:{" "}
+                                  {acc.connected ? (
+                                    acc.profileUrl ? (
+                                      <a
+                                        href={acc.profileUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="text-gold underline"
+                                      >
+                                        {acc.handle} ({acc.followersCount})
+                                      </a>
+                                    ) : (
+                                      `${acc.handle} (${acc.followersCount})`
+                                    )
+                                  ) : (
+                                    "—"
+                                  )}
+                                </p>
+                              ))}
                             </td>
-                            <td className="py-3 pr-3 space-y-1">
+                            <td className="py-2.5 pr-2 space-y-1">
                               <span
                                 className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                                   cr.eligibilityStatus === "eligible"
@@ -1389,24 +1403,24 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                                 {cr.eligibilityStatus}
                               </span>
                               <p className="text-[10px] text-zinc-400">
-                                Account: {cr.status.toUpperCase()}
+                                {cr.status.toUpperCase()}
                               </p>
                             </td>
-                            <td className="py-3 pr-3">
+                            <td className="py-2.5 pr-2">
                               <p className="font-bold">{cr.stats.totalSalesCount} sales</p>
-                              <p className="text-zinc-400">
-                                {cr.stats.instagramSales}/{cr.stats.facebookSales}/{cr.stats.youtubeSales}
+                              <p className="text-zinc-400 text-[10px]">
+                                IG {cr.stats.instagramSales} • FB {cr.stats.facebookSales} • YT {cr.stats.youtubeSales}
                               </p>
                             </td>
-                            <td className="py-3 pr-3">
+                            <td className="py-2.5 pr-2">
                               <p className="text-emerald-400 font-bold">
                                 ₹{cr.stats.totalEarningsInr.toFixed(2)}
                               </p>
-                              <p className="text-zinc-400">
+                              <p className="text-zinc-400 text-[10px]">
                                 Bal: ₹{cr.stats.availableBalanceInr.toFixed(2)}
                               </p>
                             </td>
-                            <td className="py-3">
+                            <td className="py-2.5">
                               <div className="flex flex-wrap gap-1.5">
                                 <button
                                   type="button"
@@ -1478,7 +1492,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                     <p className="text-xs text-zinc-400">No withdrawal requests yet.</p>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-xs min-w-[700px]">
+                      <table className="w-full text-[11px] sm:text-xs">
                         <thead>
                           <tr className="border-b border-zinc-800 text-left text-zinc-400">
                             <th className="py-2 pr-3">Creator</th>
