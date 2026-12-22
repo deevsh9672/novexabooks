@@ -1,10 +1,14 @@
 import crypto from "crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
 } from "../lib/crypto";
-import { createRazorpayOrder, isRazorpayConfigured } from "./razorpay.service";
+import {
+  createRazorpayOrder,
+  getRazorpayClient,
+  isRazorpayConfigured,
+} from "./razorpay.service";
 
 describe("Razorpay payment & webhook signature verification", () => {
   it("detects configured Razorpay test credentials", () => {
@@ -47,16 +51,36 @@ describe("Razorpay payment & webhook signature verification", () => {
     ).toBe(false);
   });
 
-  it("creates a real ₹159 Razorpay order with the configured test keys", async () => {
+  it("creates a ₹159 Razorpay order with 15900 paise via configured client", async () => {
     process.env.RAZORPAY_KEY_ID = "rzp_test_UF2PyFBQdSQXSh";
     process.env.RAZORPAY_KEY_SECRET = "TUNmu83QW4b2h01FtN2AhjSg";
-    const created = await createRazorpayOrder({
-      amountInr: 159,
-      receipt: `SOV-TEST-${Date.now()}`,
-    });
-    expect(created.isMock).toBe(false);
-    expect(created.id.startsWith("order_")).toBe(true);
-    expect(created.amountPaise).toBe(15900);
-    expect(created.currency).toBe("INR");
+    const client = getRazorpayClient();
+    const spy = vi
+      .spyOn(client.orders, "create")
+      .mockResolvedValueOnce({
+        id: "order_Mocked159Inr",
+        amount: 15900,
+        currency: "INR",
+      } as never);
+
+    try {
+      const receipt = `SOV-TEST-${Date.now()}`;
+      const created = await createRazorpayOrder({
+        amountInr: 159,
+        receipt,
+      });
+      expect(spy).toHaveBeenCalledWith({
+        amount: 15900,
+        currency: "INR",
+        receipt,
+        notes: undefined,
+      });
+      expect(created.isMock).toBe(false);
+      expect(created.id).toBe("order_Mocked159Inr");
+      expect(created.amountPaise).toBe(15900);
+      expect(created.currency).toBe("INR");
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

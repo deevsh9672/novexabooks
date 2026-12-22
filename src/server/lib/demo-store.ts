@@ -317,7 +317,8 @@ export function createInitialDemoDatabase(): DemoDatabase {
         fileKey: "books/network-business-16p.pdf",
         totalPages: 16,
         freePreviewPages: 3,
-        previewVideoId: "demo:teaser",
+        previewVideoId:
+          "https://res.cloudinary.com/lnr0jwrw/video/upload/vc_h264,q_auto/v1797955696/novexabooks-ebook/videos/novexabooks-preview-1797955458655.mp4",
         secondaryVideoId: "demo:bonus-1",
         bonusVideoIds: ["demo:bonus-1", "demo:bonus-2"],
         language: "bilingual",
