@@ -5,7 +5,7 @@ import { readDemoDb } from "@/server/lib/demo-store";
 import { verifySignedPayload } from "@/server/lib/crypto";
 import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
 import { Order, Product } from "@/server/models";
-import { reconcilePendingCashfreeOrder } from "@/server/services/order.service";
+import { reconcilePendingOrder } from "@/server/services/order.service";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
     if (order.status === "pending") {
-      await reconcilePendingCashfreeOrder(orderId, siteUrl);
+      await reconcilePendingOrder(orderId, siteUrl);
       db = readDemoDb();
       order =
         db.orders.find(
@@ -76,7 +76,7 @@ export async function GET(req: Request) {
   }
 
   if (order.status === "pending") {
-    const reconciled = await reconcilePendingCashfreeOrder(orderId, siteUrl);
+    const reconciled = await reconcilePendingOrder(orderId, siteUrl);
     if (reconciled.checked && reconciled.status !== "pending") {
       order =
         (await Order.findById(order._id).lean()) || order;

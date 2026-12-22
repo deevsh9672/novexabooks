@@ -169,7 +169,7 @@ function ThankYouInner() {
               Confirming Your Payment...
             </h1>
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Verifying directly with Cashfree&apos;s server. This usually
+              Verifying directly with the payment gateway server. This usually
               takes 2–5 seconds.
             </p>
             <div className="inline-flex items-center gap-2 text-xs text-gold">

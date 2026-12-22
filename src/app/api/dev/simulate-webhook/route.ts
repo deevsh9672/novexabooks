@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { serverEnv } from "@/server/lib/env";
 import { isDemoFallbackEnabled } from "@/server/lib/demo-store";
 import { isCashfreeConfigured } from "@/server/services/cashfree.service";
+import { isRazorpayConfigured } from "@/server/services/razorpay.service";
 import { processCashfreeWebhook } from "@/server/services/order.service";
 
 /**
@@ -13,7 +14,7 @@ import { processCashfreeWebhook } from "@/server/services/order.service";
 export async function POST(req: Request) {
   const allowDevOrDemo =
     process.env.NODE_ENV !== "production" || isDemoFallbackEnabled();
-  if (!allowDevOrDemo || isCashfreeConfigured()) {
+  if (!allowDevOrDemo || isCashfreeConfigured() || isRazorpayConfigured()) {
     return NextResponse.json({ error: "Not available" }, { status: 404 });
   }
 

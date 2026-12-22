@@ -72,6 +72,26 @@ export function verifySignedPayload<T extends Record<string, unknown>>(
 }
 
 /**
+ * Verifies Razorpay Checkout payment signature (`razorpay_order_id|razorpay_payment_id`)
+ * signed with `RAZORPAY_KEY_SECRET`.
+ */
+export function verifyRazorpayPaymentSignature(
+  razorpayOrderId: string,
+  razorpayPaymentId: string,
+  signature: string,
+  keySecret = serverEnv.razorpayKeySecret
+): boolean {
+  if (!razorpayOrderId || !razorpayPaymentId || !signature || !keySecret) {
+    return false;
+  }
+  const expected = crypto
+    .createHmac("sha256", keySecret)
+    .update(`${razorpayOrderId}|${razorpayPaymentId}`, "utf8")
+    .digest("hex");
+  return timingSafeEqualHex(expected, signature);
+}
+
+/**
  * Verifies Razorpay webhook signature (`x-razorpay-signature`) against raw body.
  */
 export function verifyRazorpayWebhookSignature(

@@ -38,6 +38,16 @@ export const serverEnv = {
   get adminPasswordSha256() {
     return process.env.ADMIN_PASSWORD_SHA256 || "";
   },
+  get paymentGateway(): "razorpay" | "cashfree" {
+    const configured = (process.env.PAYMENT_GATEWAY || "").trim().toLowerCase();
+    if (configured === "razorpay") return "razorpay";
+    if (configured === "cashfree") return "cashfree";
+    const rzpReady = Boolean(
+      (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) &&
+        process.env.RAZORPAY_KEY_SECRET
+    );
+    return rzpReady ? "razorpay" : "cashfree";
+  },
   get cashfreeEnv(): "sandbox" | "production" {
     return process.env.CASHFREE_ENV === "production" ||
       process.env.NEXT_PUBLIC_CASHFREE_ENV === "production"
@@ -60,7 +70,7 @@ export const serverEnv = {
     return process.env.RAZORPAY_KEY_SECRET || "";
   },
   get razorpayWebhookSecret() {
-    return process.env.RAZORPAY_WEBHOOK_SECRET || "";
+    return process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || "";
   },
   get emailProvider(): "brevo" | "resend" | "smtp" {
     if (process.env.EMAIL_PROVIDER === "resend") return "resend";

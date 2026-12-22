@@ -18,7 +18,13 @@ import {
   isCashfreeConfigured,
   verifyCashfreeWebhookSignature,
 } from "./cashfree.service";
-import { getRazorpayClient, isRazorpayConfigured } from "./razorpay.service";
+import {
+  checkRazorpayOrderStatus,
+  createRazorpayOrder,
+  getRazorpayClient,
+  isRazorpayConfigured,
+  verifyRazorpayOrderPayment,
+} from "./razorpay.service";
 import {
   sendOrderConfirmationEmail,
   sendRefundNoticeEmail,
@@ -88,16 +94,48 @@ export async function createCheckoutOrder(input: {
     }
 
     const orderNumber = generateOrderNumber();
-    const cfOrder = await createCashfreeOrder({
-      orderNumber,
-      amountInr: finalAmount,
-      customerId: user._id,
-      customerName: user.name,
-      customerEmail: user.email,
-      customerPhone: user.phone,
-      note: product.title,
-      siteUrl: input.siteUrl,
-    });
+    const useRazorpay =
+      serverEnv.paymentGateway === "razorpay" ||
+      (!isCashfreeConfigured() && isRazorpayConfigured());
+
+    let gateway: "razorpay" | "cashfree" = "cashfree";
+    let gatewayOrderId = "";
+    let paymentSessionId: string | undefined;
+    let cashfreeEnv: "sandbox" | "production" | undefined;
+    let amountPaise = Math.round(finalAmount * 100);
+    let isMockGateway = false;
+
+    if (useRazorpay) {
+      const rzpOrder = await createRazorpayOrder({
+        amountInr: finalAmount,
+        receipt: orderNumber,
+        notes: {
+          orderNumber,
+          productId: product._id,
+          creatorSlug: matchedCreator?.creatorSlug || "",
+        },
+      });
+      gateway = "razorpay";
+      gatewayOrderId = rzpOrder.id;
+      amountPaise = rzpOrder.amountPaise;
+      isMockGateway = rzpOrder.isMock;
+    } else {
+      const cfOrder = await createCashfreeOrder({
+        orderNumber,
+        amountInr: finalAmount,
+        customerId: user._id,
+        customerName: user.name,
+        customerEmail: user.email,
+        customerPhone: user.phone,
+        note: product.title,
+        siteUrl: input.siteUrl,
+      });
+      gateway = "cashfree";
+      gatewayOrderId = cfOrder.gatewayOrderId;
+      paymentSessionId = cfOrder.paymentSessionId;
+      cashfreeEnv = cfOrder.env;
+      isMockGateway = cfOrder.isMock;
+    }
 
     const comm = getCreatorCommissionBreakdown(
       finalAmount,
@@ -112,10 +150,10 @@ export async function createCheckoutOrder(input: {
       discountAmount,
       amount: finalAmount,
       currency: "INR",
-      paymentGateway: "cashfree" as const,
-      gatewayOrderId: cfOrder.gatewayOrderId,
-      paymentSessionId: cfOrder.paymentSessionId,
-      razorpayOrderId: cfOrder.gatewayOrderId,
+      paymentGateway: gateway,
+      gatewayOrderId,
+      paymentSessionId,
+      razorpayOrderId: gatewayOrderId,
       status: "pending" as const,
       creatorId: matchedCreator ? String(matchedCreator._id) : undefined,
       creatorSlug: matchedCreator ? matchedCreator.creatorSlug : undefined,
@@ -143,14 +181,17 @@ export async function createCheckoutOrder(input: {
     return {
       orderId: order._id,
       orderNumber: order.orderNumber,
-      gateway: "cashfree" as const,
-      gatewayOrderId: cfOrder.gatewayOrderId,
-      paymentSessionId: cfOrder.paymentSessionId,
-      cashfreeEnv: cfOrder.env,
+      gateway,
+      razorpayKeyId: gateway === "razorpay" ? serverEnv.razorpayKeyId : undefined,
+      gatewayOrderId,
+      razorpayOrderId: gatewayOrderId,
+      paymentSessionId: paymentSessionId || "",
+      cashfreeEnv,
       amountInr: order.amount,
+      amountPaise,
       discountAmount,
       currency: "INR",
-      isMockGateway: cfOrder.isMock,
+      isMockGateway,
       productTitle: product.title,
       customer: {
         name: user.name,
@@ -192,17 +233,48 @@ export async function createCheckoutOrder(input: {
   );
 
   const orderNumber = generateOrderNumber();
+  const useRazorpay =
+    serverEnv.paymentGateway === "razorpay" ||
+    (!isCashfreeConfigured() && isRazorpayConfigured());
 
-  const cfOrder = await createCashfreeOrder({
-    orderNumber,
-    amountInr: finalAmount,
-    customerId: String(user._id),
-    customerName: user.name,
-    customerEmail: user.email,
-    customerPhone: user.phone,
-    note: product.title,
-    siteUrl: input.siteUrl,
-  });
+  let gateway: "razorpay" | "cashfree" = "cashfree";
+  let gatewayOrderId = "";
+  let paymentSessionId: string | undefined;
+  let cashfreeEnv: "sandbox" | "production" | undefined;
+  let amountPaise = Math.round(finalAmount * 100);
+  let isMockGateway = false;
+
+  if (useRazorpay) {
+    const rzpOrder = await createRazorpayOrder({
+      amountInr: finalAmount,
+      receipt: orderNumber,
+      notes: {
+        orderNumber,
+        productId: String(product._id),
+        creatorSlug: matchedCreator?.creatorSlug || "",
+      },
+    });
+    gateway = "razorpay";
+    gatewayOrderId = rzpOrder.id;
+    amountPaise = rzpOrder.amountPaise;
+    isMockGateway = rzpOrder.isMock;
+  } else {
+    const cfOrder = await createCashfreeOrder({
+      orderNumber,
+      amountInr: finalAmount,
+      customerId: String(user._id),
+      customerName: user.name,
+      customerEmail: user.email,
+      customerPhone: user.phone,
+      note: product.title,
+      siteUrl: input.siteUrl,
+    });
+    gateway = "cashfree";
+    gatewayOrderId = cfOrder.gatewayOrderId;
+    paymentSessionId = cfOrder.paymentSessionId;
+    cashfreeEnv = cfOrder.env;
+    isMockGateway = cfOrder.isMock;
+  }
 
   const comm = getCreatorCommissionBreakdown(
     finalAmount,
@@ -216,10 +288,10 @@ export async function createCheckoutOrder(input: {
     discountAmount,
     amount: finalAmount,
     currency: "INR",
-    paymentGateway: "cashfree",
-    gatewayOrderId: cfOrder.gatewayOrderId,
-    paymentSessionId: cfOrder.paymentSessionId,
-    razorpayOrderId: cfOrder.gatewayOrderId,
+    paymentGateway: gateway,
+    gatewayOrderId,
+    paymentSessionId,
+    razorpayOrderId: gatewayOrderId,
     status: "pending",
     creatorId: matchedCreator ? matchedCreator._id : undefined,
     creatorSlug: matchedCreator ? matchedCreator.creatorSlug : undefined,
@@ -241,14 +313,17 @@ export async function createCheckoutOrder(input: {
   return {
     orderId: String(order._id),
     orderNumber: order.orderNumber,
-    gateway: "cashfree" as const,
-    gatewayOrderId: cfOrder.gatewayOrderId,
-    paymentSessionId: cfOrder.paymentSessionId,
-    cashfreeEnv: cfOrder.env,
+    gateway,
+    razorpayKeyId: gateway === "razorpay" ? serverEnv.razorpayKeyId : undefined,
+    gatewayOrderId,
+    razorpayOrderId: gatewayOrderId,
+    paymentSessionId: paymentSessionId || "",
+    cashfreeEnv,
     amountInr: order.amount,
+    amountPaise,
     discountAmount,
     currency: "INR",
-    isMockGateway: cfOrder.isMock,
+    isMockGateway,
     productTitle: product.title,
     customer: {
       name: user.name,
@@ -643,17 +718,78 @@ export async function processCashfreeWebhook(
 }
 
 /**
- * Verifies a pending Cashfree order directly against Cashfree's server-to-server
- * Orders API (`GET /pg/orders/{order_id}`) and settles it idempotently if PAID.
+ * Verifies a Razorpay Checkout response server-side (HMAC signature + Razorpay Payments API)
+ * and idempotently settles the order.
  */
-export async function reconcilePendingCashfreeOrder(
+export async function verifyRazorpayCheckoutPayment(params: {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+  siteUrl?: string;
+}): Promise<{ ok: boolean; status: string; orderNumber?: string }> {
+  const conn = await tryConnectDB();
+  let orderNumber = "";
+  let orderAmount = 0;
+  let currentStatus = "pending";
+
+  if (!conn) {
+    const db = readDemoDb();
+    const order = db.orders.find(
+      (o) =>
+        o.gatewayOrderId === params.razorpayOrderId ||
+        o.razorpayOrderId === params.razorpayOrderId
+    );
+    if (!order) throw new Error("ORDER_NOT_FOUND");
+    orderNumber = order.orderNumber;
+    orderAmount = order.amount;
+    currentStatus = order.status;
+  } else {
+    const order = await Order.findOne({
+      $or: [
+        { gatewayOrderId: params.razorpayOrderId },
+        { razorpayOrderId: params.razorpayOrderId },
+      ],
+    }).lean();
+    if (!order) throw new Error("ORDER_NOT_FOUND");
+    orderNumber = order.orderNumber;
+    orderAmount = order.amount;
+    currentStatus = order.status;
+  }
+
+  if (currentStatus === "paid") {
+    return { ok: true, status: "paid", orderNumber };
+  }
+
+  const verified = await verifyRazorpayOrderPayment({
+    orderId: params.razorpayOrderId,
+    paymentId: params.razorpayPaymentId,
+    signature: params.razorpaySignature,
+    expectedAmountInr: orderAmount,
+  });
+
+  if (!verified.verified) {
+    throw new Error(verified.reason || "INVALID_PAYMENT_SIGNATURE");
+  }
+
+  return settleOrderPaid(
+    params.razorpayOrderId,
+    params.razorpayPaymentId,
+    params.siteUrl
+  );
+}
+
+/**
+ * Verifies a pending Razorpay or Cashfree order directly against the payment
+ * gateway's server-to-server API and settles it idempotently if PAID.
+ */
+export async function reconcilePendingOrder(
   orderRef: string,
   siteUrl?: string
 ): Promise<{
   checked: boolean;
   status: "pending" | "paid" | "failed" | "refunded" | "not_found";
 }> {
-  if (!orderRef || !isCashfreeConfigured()) {
+  if (!orderRef) {
     return { checked: false, status: "pending" };
   }
 
@@ -674,7 +810,7 @@ export async function reconcilePendingCashfreeOrder(
     if (!order) return { checked: false, status: "not_found" };
     currentStatus = order.status;
     gatewayName = order.paymentGateway || "cashfree";
-    orderGatewayId = order.gatewayOrderId || order.orderNumber;
+    orderGatewayId = order.gatewayOrderId || order.razorpayOrderId || order.orderNumber;
     orderAmount = order.amount;
   } else {
     const order = await Order.findOne({
@@ -687,14 +823,29 @@ export async function reconcilePendingCashfreeOrder(
     if (!order) return { checked: false, status: "not_found" };
     currentStatus = order.status;
     gatewayName = order.paymentGateway || "cashfree";
-    orderGatewayId = order.gatewayOrderId || order.orderNumber;
+    orderGatewayId = order.gatewayOrderId || order.razorpayOrderId || order.orderNumber;
     orderAmount = order.amount;
   }
 
   if (currentStatus !== "pending") {
     return { checked: false, status: currentStatus };
   }
-  if (gatewayName !== "cashfree" || !orderGatewayId) {
+
+  if (gatewayName === "razorpay" && orderGatewayId && isRazorpayConfigured()) {
+    const rzpStatus = await checkRazorpayOrderStatus(orderGatewayId, orderAmount);
+    if (!rzpStatus.ok) return { checked: false, status: "pending" };
+    if (rzpStatus.status === "paid") {
+      await settleOrderPaid(
+        orderGatewayId,
+        rzpStatus.paymentId || `rzp_${orderGatewayId}`,
+        siteUrl
+      );
+      return { checked: true, status: "paid" };
+    }
+    return { checked: true, status: "pending" };
+  }
+
+  if (gatewayName !== "cashfree" || !orderGatewayId || !isCashfreeConfigured()) {
     return { checked: false, status: "pending" };
   }
 
@@ -725,6 +876,8 @@ export async function reconcilePendingCashfreeOrder(
 
   return { checked: true, status: "pending" };
 }
+
+export const reconcilePendingCashfreeOrder = reconcilePendingOrder;
 
 interface RazorpayWebhookPayload {
   event: string;

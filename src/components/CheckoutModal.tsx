@@ -13,9 +13,32 @@ import {
 import { useThemeLang } from "./providers/ThemeLangProvider";
 import { dictionary } from "@/lib/i18n";
 import { getGstBreakdown, formatInr } from "@/lib/pricing";
+import { brandConfig } from "@/config/brand";
 
 declare global {
   interface Window {
+    Razorpay?: new (options: {
+      key: string;
+      amount: number;
+      currency: string;
+      name: string;
+      description: string;
+      order_id: string;
+      prefill?: { name?: string; email?: string; contact?: string };
+      theme?: { color?: string };
+      handler: (response: {
+        razorpay_payment_id: string;
+        razorpay_order_id: string;
+        razorpay_signature: string;
+      }) => void | Promise<void>;
+      modal?: { ondismiss?: () => void };
+    }) => {
+      open: () => void;
+      on: (
+        event: string,
+        cb: (resp: { error?: { description?: string } }) => void
+      ) => void;
+    };
     Cashfree?: (options: { mode: "sandbox" | "production" }) => {
       checkout: (opts: {
         paymentSessionId: string;
@@ -23,6 +46,19 @@ declare global {
       }) => Promise<{ error?: { message?: string }; redirect?: boolean; paymentDetails?: unknown }>;
     };
   }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") return resolve(false);
+    if (window.Razorpay) return resolve(true);
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 }
 
 export interface CheckoutProductInfo {
@@ -150,11 +186,16 @@ export function CheckoutForm({
       let data: {
         error?: string;
         isMockGateway?: boolean;
+        gateway?: "razorpay" | "cashfree";
+        razorpayKeyId?: string;
         gatewayOrderId: string;
         orderNumber: string;
         amountInr: number;
+        amountPaise?: number;
         cashfreeEnv?: string;
         paymentSessionId: string;
+        productTitle?: string;
+        customer?: { name: string; email: string; phone: string };
       } | null = null;
       try {
         data = JSON.parse(rawText);
@@ -180,6 +221,69 @@ export function CheckoutForm({
           amountInr: data.amountInr,
         });
         setSubmitting(false);
+        return;
+      }
+
+      if (data.gateway === "razorpay") {
+        const loadedRzp = await loadRazorpayScript();
+        if (!loadedRzp || !window.Razorpay || !data.razorpayKeyId) {
+          setError("Failed to load Razorpay payment gateway. Please retry.");
+          setSubmitting(false);
+          return;
+        }
+
+        const rzp = new window.Razorpay({
+          key: data.razorpayKeyId,
+          amount: data.amountPaise || Math.round(data.amountInr * 100),
+          currency: "INR",
+          name: brandConfig.name,
+          description: data.productTitle || product.title,
+          order_id: data.gatewayOrderId,
+          prefill: {
+            name: data.customer?.name || name,
+            email: data.customer?.email || email,
+            contact: data.customer?.phone || phone,
+          },
+          theme: { color: "#D4AF37" },
+          handler: async (response) => {
+            try {
+              const verifyRes = await fetch("/api/orders/verify-razorpay", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(response),
+              });
+              if (!verifyRes.ok) {
+                const vErr = await verifyRes.json().catch(() => ({}));
+                setError(
+                  vErr.error ||
+                    "Payment received, awaiting server verification. Check Thank You page."
+                );
+              }
+            } catch {
+              // /thank-you also runs server-side reconciliation against Razorpay Orders API
+            } finally {
+              if (onClose) onClose();
+              router.push(
+                `/thank-you?orderId=${encodeURIComponent(data.gatewayOrderId)}`
+              );
+            }
+          },
+          modal: {
+            ondismiss: () => {
+              setSubmitting(false);
+            },
+          },
+        });
+
+        rzp.on("payment.failed", (failResp) => {
+          setError(
+            failResp?.error?.description ||
+              "Payment failed or was cancelled. Please try again."
+          );
+          setSubmitting(false);
+        });
+
+        rzp.open();
         return;
       }
 
