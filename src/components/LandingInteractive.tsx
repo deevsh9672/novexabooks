@@ -100,7 +100,7 @@ export function LandingInteractive({
   });
   const [reviewStatus, setReviewStatus] = useState("");
 
-  // Lightweight scroll reveal without heavy animation libraries
+  // Lightweight scroll reveal without heavy animation libraries (with fast visibility fallback)
   useEffect(() => {
     const els = document.querySelectorAll(".reveal-on-scroll");
     if (!("IntersectionObserver" in window)) {
@@ -116,10 +116,16 @@ export function LandingInteractive({
           }
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.01, rootMargin: "140px 0px" }
     );
     els.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    const fallbackTimer = setTimeout(() => {
+      els.forEach((el) => el.classList.add("is-visible"));
+    }, 650);
+    return () => {
+      clearTimeout(fallbackTimer);
+      observer.disconnect();
+    };
   }, []);
 
   const heroTitle =
