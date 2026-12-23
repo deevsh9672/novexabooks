@@ -104,15 +104,41 @@ export function sanitizeCreatorForClient(
       facebook: stripSocial(social.facebook),
       youtube: stripSocial(social.youtube),
     },
-    commentSettings: obj.commentSettings || {
-      keywords: ["LINK", "BUY", "BOOK"],
+    commentSettings: {
+      keywords: (obj.commentSettings as { keywords?: string[] } | undefined)?.keywords || [
+        "LINK",
+        "BUY",
+        "BOOK",
+      ],
       dmMessageTemplate:
+        (obj.commentSettings as { dmMessageTemplate?: string } | undefined)
+          ?.dmMessageTemplate ||
         "Namaste! Here is your exclusive link to read & unlock the digital book (₹159): {{link}}",
       youtubeReplyTemplate:
+        (obj.commentSettings as { youtubeReplyTemplate?: string } | undefined)
+          ?.youtubeReplyTemplate ||
         "Namaste! Read 3 free pages & unlock the full digital book here: {{link}}",
-      instagramEnabled: true,
-      facebookEnabled: true,
-      youtubeEnabled: true,
+      defaultCommentReply:
+        (obj.commentSettings as { defaultCommentReply?: string } | undefined)
+          ?.defaultCommentReply || "Link sent to your DM! Check your inbox 📩",
+      selectedReelId:
+        (obj.commentSettings as { selectedReelId?: string } | undefined)
+          ?.selectedReelId || "",
+      selectedReelUrl:
+        (obj.commentSettings as { selectedReelUrl?: string } | undefined)
+          ?.selectedReelUrl || "",
+      selectedProductId:
+        (obj.commentSettings as { selectedProductId?: string } | undefined)
+          ?.selectedProductId || "",
+      instagramEnabled:
+        (obj.commentSettings as { instagramEnabled?: boolean } | undefined)
+          ?.instagramEnabled ?? true,
+      facebookEnabled:
+        (obj.commentSettings as { facebookEnabled?: boolean } | undefined)
+          ?.facebookEnabled ?? true,
+      youtubeEnabled:
+        (obj.commentSettings as { youtubeEnabled?: boolean } | undefined)
+          ?.youtubeEnabled ?? true,
     },
     payoutDetails: obj.payoutDetails || { method: "upi" },
     stats: obj.stats || {
@@ -726,6 +752,22 @@ export async function dispatchCommentAutoReply(params: {
       if (res.ok) {
         replyStatus = "sent";
         detail = `Auto-DM sent via Meta Graph API to ${params.commenterHandle}`;
+        // Optionally post public Default Comment Reply (Meesho-style "Link sent to your DM!")
+        const publicReplyText = creatorPlain.commentSettings?.defaultCommentReply?.trim();
+        if (publicReplyText) {
+          fetch(
+            `https://graph.facebook.com/v21.0/${encodeURIComponent(params.commentId)}/replies`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${accessToken}`,
+              },
+              body: JSON.stringify({ message: publicReplyText }),
+              signal: AbortSignal.timeout(6000),
+            }
+          ).catch(() => {});
+        }
       } else {
         const errBody = await res.text();
         replyStatus = "failed";

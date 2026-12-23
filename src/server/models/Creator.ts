@@ -41,6 +41,10 @@ export interface ICreator extends Document {
     keywords: string[];
     dmMessageTemplate: string;
     youtubeReplyTemplate: string;
+    defaultCommentReply?: string;
+    selectedReelId?: string;
+    selectedReelUrl?: string;
+    selectedProductId?: string;
     instagramEnabled: boolean;
     facebookEnabled: boolean;
     youtubeEnabled: boolean;
@@ -144,6 +148,13 @@ const CreatorSchema = new Schema<ICreator>(
         default:
           "Namaste! Read the free 3-page preview & unlock the full digital book here: {{link}}",
       },
+      defaultCommentReply: {
+        type: String,
+        default: "Link sent to your DM! Check your inbox 📩",
+      },
+      selectedReelId: { type: String, trim: true },
+      selectedReelUrl: { type: String, trim: true },
+      selectedProductId: { type: String, trim: true },
       instagramEnabled: { type: Boolean, default: true },
       facebookEnabled: { type: Boolean, default: true },
       youtubeEnabled: { type: Boolean, default: true },

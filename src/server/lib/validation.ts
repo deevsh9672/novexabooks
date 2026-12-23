@@ -254,11 +254,26 @@ export const creatorSocialLinkSchema = z.object({
 
 export const creatorCommentSettingsSchema = z.object({
   keywords: z
-    .array(z.string().trim().min(1).max(30).transform((s) => s.toUpperCase()))
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(30)
+        .refine(
+          (s) => !/[#%&*:<>?]/.test(s),
+          "Trigger word cannot contain # % & * : < > ?"
+        )
+        .transform((s) => s.toUpperCase())
+    )
     .min(1, "Select at least one trigger keyword")
-    .max(15),
+    .max(30),
   dmMessageTemplate: z.string().trim().min(5).max(500),
   youtubeReplyTemplate: z.string().trim().min(5).max(500),
+  defaultCommentReply: z.string().trim().max(300).optional(),
+  selectedReelId: z.string().trim().max(120).optional(),
+  selectedReelUrl: z.string().trim().max(350).optional(),
+  selectedProductId: z.string().trim().max(120).optional(),
   instagramEnabled: z.boolean().default(true),
   facebookEnabled: z.boolean().default(true),
   youtubeEnabled: z.boolean().default(true),

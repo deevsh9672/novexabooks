@@ -190,6 +190,10 @@ export interface DemoCreator {
     keywords: string[];
     dmMessageTemplate: string;
     youtubeReplyTemplate: string;
+    defaultCommentReply?: string;
+    selectedReelId?: string;
+    selectedReelUrl?: string;
+    selectedProductId?: string;
     instagramEnabled: boolean;
     facebookEnabled: boolean;
     youtubeEnabled: boolean;

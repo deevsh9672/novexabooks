@@ -40,6 +40,7 @@ interface SocialAccountState {
   followersCount: number;
   verifiedBy: "oauth" | "admin" | "pending_admin" | "none";
   eligible: boolean;
+  hasOAuthToken?: boolean;
   connectedAt?: string;
 }
 
@@ -61,6 +62,10 @@ interface CreatorProfile {
     keywords: string[];
     dmMessageTemplate: string;
     youtubeReplyTemplate: string;
+    defaultCommentReply?: string;
+    selectedReelId?: string;
+    selectedReelUrl?: string;
+    selectedProductId?: string;
     instagramEnabled: boolean;
     facebookEnabled: boolean;
     youtubeEnabled: boolean;
@@ -169,7 +174,53 @@ function PlatformIcon({ platform }: { platform: SocialPlatform }) {
   );
 }
 
-const PRESET_KEYWORDS = ["LINK", "BUY", "BOOK", "MY BOOK", "PRICE"];
+const PRESET_KEYWORDS = [
+  "LINK",
+  "PRICE",
+  "DETAILS",
+  "DM",
+  "BOOK",
+  "BUY",
+  "PP",
+  "INTERESTED",
+  "NEED",
+  "CODE",
+  "ORDER",
+  "PLEASE",
+  "PRODUCT",
+  "PURCHASE",
+  "SEND",
+  "WOW",
+];
+
+interface InstagramReelSlot {
+  id: string;
+  label: string;
+  caption: string;
+  url: string;
+  thumbnail?: string;
+}
+
+const DEFAULT_REEL_SLOTS: InstagramReelSlot[] = [
+  {
+    id: "reel-slot-1",
+    label: "Reel 01 • Book Review",
+    caption: "Comment BOOK or LINK to get this ₹159 playbook in your DM",
+    url: "https://instagram.com/reels/",
+  },
+  {
+    id: "reel-slot-2",
+    label: "Reel 02 • Earning Story",
+    caption: "Comment LINK for full 16-page edition + video vault",
+    url: "https://instagram.com/reels/",
+  },
+  {
+    id: "reel-slot-3",
+    label: "Reel 03 • Quick Hook",
+    caption: "Comment PRICE or BUY to unlock instant browser access",
+    url: "https://instagram.com/reels/",
+  },
+];
 
 export function CreatorClubApp() {
   const [loading, setLoading] = useState(true);
@@ -223,15 +274,26 @@ export function CreatorClubApp() {
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
 
-  // Comment settings draft
+  // Comment settings draft & Meesho 4-Step AutoDM Flow
+  const [autoDmStep, setAutoDmStep] = useState<1 | 2 | 3 | 4>(1);
   const [keywordsDraft, setKeywordsDraft] = useState<string[]>([
     "LINK",
     "BUY",
     "BOOK",
   ]);
   const [customKeyword, setCustomKeyword] = useState("");
+  const [customKwError, setCustomKwError] = useState("");
   const [dmTemplateDraft, setDmTemplateDraft] = useState("");
   const [ytReplyDraft, setYtReplyDraft] = useState("");
+  const [defaultCommentReplyDraft, setDefaultCommentReplyDraft] = useState(
+    "Link sent to your DM! Check your inbox 📩"
+  );
+  const [selectedReelId, setSelectedReelId] = useState("reel-slot-1");
+  const [customReelUrl, setCustomReelUrl] = useState("");
+  const [igMediaItems, setIgMediaItems] = useState<InstagramReelSlot[]>(
+    DEFAULT_REEL_SLOTS
+  );
+  const [igOauthMediaLoaded, setIgOauthMediaLoaded] = useState(false);
   const [igAuto, setIgAuto] = useState(true);
   const [fbAuto, setFbAuto] = useState(true);
   const [ytAuto, setYtAuto] = useState(true);
@@ -283,6 +345,19 @@ export function CreatorClubApp() {
       setKeywordsDraft(c.commentSettings.keywords || ["LINK"]);
       setDmTemplateDraft(c.commentSettings.dmMessageTemplate || "");
       setYtReplyDraft(c.commentSettings.youtubeReplyTemplate || "");
+      setDefaultCommentReplyDraft(
+        c.commentSettings.defaultCommentReply ||
+          "Link sent to your DM! Check your inbox 📩"
+      );
+      if (c.commentSettings.selectedReelId) {
+        setSelectedReelId(c.commentSettings.selectedReelId);
+      }
+      if (c.commentSettings.selectedReelUrl) {
+        setCustomReelUrl(c.commentSettings.selectedReelUrl);
+      }
+      if (c.commentSettings.selectedProductId) {
+        setSelectedProductId(c.commentSettings.selectedProductId);
+      }
       setIgAuto(c.commentSettings.instagramEnabled);
       setFbAuto(c.commentSettings.facebookEnabled);
       setYtAuto(c.commentSettings.youtubeEnabled);
@@ -546,18 +621,64 @@ export function CreatorClubApp() {
   }
 
   function addCustomKeyword() {
+    setCustomKwError("");
     const upper = customKeyword.trim().toUpperCase();
     if (!upper) return;
+    if (/[#%&*:<>?]/.test(upper)) {
+      setCustomKwError(
+        "Trigger word cannot contain special characters like # % & * : < > ?"
+      );
+      return;
+    }
+    const customCount = keywordsDraft.filter(
+      (k) => !PRESET_KEYWORDS.includes(k)
+    ).length;
+    if (!PRESET_KEYWORDS.includes(upper) && customCount >= 10) {
+      setCustomKwError("Maximum 10 custom trigger words allowed.");
+      return;
+    }
     if (!keywordsDraft.includes(upper)) {
       setKeywordsDraft((prev) => [...prev, upper]);
     }
     setCustomKeyword("");
   }
 
-  async function handleSaveCommentSettings(e: React.FormEvent) {
-    e.preventDefault();
+  async function loadInstagramMedia() {
+    try {
+      const res = await fetch("/api/creator/instagram-media", {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const out = (await res.json()) as {
+        oauthConnected?: boolean;
+        items?: Array<{
+          id: string;
+          caption?: string;
+          media_url?: string;
+          thumbnail_url?: string;
+          permalink?: string;
+        }>;
+      };
+      if (out.oauthConnected && out.items && out.items.length > 0) {
+        setIgOauthMediaLoaded(true);
+        setIgMediaItems(
+          out.items.map((m, idx) => ({
+            id: m.id,
+            label: `Reel ${idx + 1}`,
+            caption: m.caption || "Instagram Reel / Post",
+            url: m.permalink || "https://instagram.com",
+            thumbnail: m.thumbnail_url || m.media_url,
+          }))
+        );
+        setSelectedReelId(out.items[0].id);
+      }
+    } catch {}
+  }
+
+  async function saveCommentSettings(moveToLiveStep = false): Promise<boolean> {
     setSavingComments(true);
     try {
+      const chosenReel = igMediaItems.find((r) => r.id === selectedReelId);
       const res = await fetch("/api/creator/comment-settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -565,6 +686,11 @@ export function CreatorClubApp() {
           keywords: keywordsDraft,
           dmMessageTemplate: dmTemplateDraft,
           youtubeReplyTemplate: ytReplyDraft,
+          defaultCommentReply: defaultCommentReplyDraft,
+          selectedReelId,
+          selectedReelUrl: customReelUrl.trim() || chosenReel?.url || "",
+          selectedProductId:
+            selectedProductId || data?.products?.[0]?._id || "",
           instagramEnabled: igAuto,
           facebookEnabled: fbAuto,
           youtubeEnabled: ytAuto,
@@ -573,13 +699,22 @@ export function CreatorClubApp() {
       const out = await res.json();
       if (!res.ok) {
         notify(out.error || "Could not save settings.");
-        return;
+        return false;
       }
-      notify("Comment automation settings saved!");
+      notify("AUTO-DM IS LIVE! Settings saved.");
       await fetchMe();
+      if (moveToLiveStep) {
+        setAutoDmStep(4);
+      }
+      return true;
     } finally {
       setSavingComments(false);
     }
+  }
+
+  async function handleSaveCommentSettings(e: React.FormEvent) {
+    e.preventDefault();
+    await saveCommentSettings(false);
   }
 
   async function handleTestCommentAutomation() {
@@ -1231,9 +1366,52 @@ export function CreatorClubApp() {
             ))}
           </nav>
 
-          {/* SECTION 1: MEESHO-STYLE GET COMMISSION LINK WIZARD + LINKS & QR CODE */}
+          {/* SECTION 1: MEESHO-STYLE AUTODM BANNER + GET COMMISSION LINK WIZARD */}
           {section === "overview" && (
             <div className="space-y-6">
+              {/* Meesho-Style Top Auto-DM Promo Banner */}
+              <div className="rounded-2xl border border-purple-500/35 bg-gradient-to-r from-[#211134] via-[#18122B] to-obsidian-100 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+                <div className="flex items-center gap-3.5">
+                  <PlatformIcon platform="instagram" />
+                  <div>
+                    <span className="inline-block px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/35 text-[10px] font-bold uppercase tracking-wider text-purple-200 mb-1">
+                      AUTODM • INSTANT REEL LINK IN DM
+                    </span>
+                    <h2 className="font-display text-lg sm:text-xl font-bold text-ivory">
+                      Send commission links automatically to DMs
+                    </h2>
+                    <p className="text-xs text-zinc-300">
+                      Connect Instagram, choose trigger words (BOOK, LINK, WHATSAPP), pick your Reel &amp; book — earn ₹26.95 per sale!
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {data.oauthReady.meta && !c.socialAccounts.instagram.hasOAuthToken ? (
+                    <a
+                      href="/api/creator/oauth/meta/start"
+                      className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg inline-flex items-center gap-1.5"
+                    >
+                      <span>Connect Instagram</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSection("comments");
+                        setAutoDmStep(1);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg inline-flex items-center gap-1.5"
+                    >
+                      <span>
+                        {c.socialAccounts.instagram.connected
+                          ? "Setup / Manage AutoDM →"
+                          : "Connect Instagram →"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
               {/* Meesho-Style 2-Step Get Commission Link Wizard */}
               <div className="rounded-2xl border border-gold/35 bg-obsidian-100 p-5 sm:p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1882,129 +2060,584 @@ export function CreatorClubApp() {
             </div>
           )}
 
-          {/* SECTION 3: COMMENT AUTOMATION SETTINGS */}
+          {/* SECTION 3: MEESHO-STYLE 4-STEP AUTODM FLOW */}
           {section === "comments" && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <form
-                onSubmit={handleSaveCommentSettings}
-                className="lg:col-span-7 rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 sm:p-6 space-y-5"
-              >
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-gold">
-                    MEESHO-STYLE REEL AUTODM
-                  </span>
-                  <h2 className="font-display text-xl font-bold mt-0.5">
-                    Send Commission Links Automatically to Reel Comments &amp; DMs
-                  </h2>
-                  <p className="text-xs text-zinc-400 mt-1">
-                    अपनी Instagram Reel में बोलें: &ldquo;जिसे यह किताब पढ़नी है, कमेंट में{" "}
-                    <strong className="text-gold">BOOK</strong>,{" "}
-                    <strong className="text-gold">LINK</strong> या{" "}
-                    <strong className="text-gold">BUY</strong> लिखें — आपके DM में ऑटोमैटिक बुक का लिंक पहुंच जाएगा!&rdquo;
-                  </p>
+              <div className="lg:col-span-7 rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 sm:p-6 space-y-5">
+                {/* Top Header + Meesho Stepper */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-gold">
+                      MEESHO-STYLE AFFILIATE AUTODM
+                    </span>
+                    <h2 className="font-display text-xl font-bold mt-0.5">
+                      {autoDmStep === 1
+                        ? "Step 1: Trigger Words & Auto DM"
+                        : autoDmStep === 2
+                          ? "Step 2: Select Post / Reel for AutoDM"
+                          : autoDmStep === 3
+                            ? "Step 3: Add Book Product"
+                            : "AUTO-DM IS LIVE!"}
+                    </h2>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-[11px]">
+                    {[
+                      { step: 1 as const, label: "1. Triggers" },
+                      { step: 2 as const, label: "2. Select Post" },
+                      { step: 3 as const, label: "3. Add Book" },
+                      { step: 4 as const, label: "4. Live" },
+                    ].map((s) => (
+                      <button
+                        key={s.step}
+                        type="button"
+                        onClick={() => {
+                          if (s.step === 2) loadInstagramMedia();
+                          setAutoDmStep(s.step);
+                        }}
+                        className={`px-2.5 py-1 rounded-full font-bold transition-colors ${
+                          autoDmStep === s.step
+                            ? "bg-gold text-obsidian-900"
+                            : autoDmStep > s.step
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/35"
+                              : "bg-obsidian-200 text-zinc-400"
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Live Instagram DM Preview Bubble + Copy Reel Caption */}
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                      Instagram DM Card Preview (When Viewer Comments Keyword)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyText(
-                          "reelcap",
-                          `जिसे यह 16-पेज डिजिटल बुक पढ़नी है, कमेंट में BOOK या LINK लिखें 👇 आपके DM में तुरंत बुक का लिंक मिल जाएगा!`
-                        )
-                      }
-                      className="px-2.5 py-1 rounded-lg border border-gold/40 text-gold text-[11px] font-semibold"
-                    >
-                      {copiedKey === "reelcap" ? "Copied ✓" : "Copy Reel Caption"}
-                    </button>
-                  </div>
-                  <div className="rounded-xl bg-obsidian-200 border border-zinc-800 p-3 flex items-center gap-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/images/book-cover.svg"
-                      alt="Book DM Card"
-                      className="w-10 h-14 rounded object-cover border border-gold/30 shrink-0"
-                    />
-                    <div className="min-w-0 flex-1 text-xs space-y-0.5">
-                      <p className="font-bold text-ivory truncate">
-                        The Novexabooks Playbook (₹159)
-                      </p>
-                      <p className="text-zinc-300 line-clamp-2">
-                        {(dmTemplateDraft || "Get instant access here: {{link}}")
-                          .replace(/\{\{link\}\}/g, igBookLink)
-                          .replace(/\{\{BOOK_LINK\}\}/g, igBookLink)}
-                      </p>
+                {/* STEP 1: < AUTODM — TOGGLE + DEFAULT & CUSTOM TRIGGER WORDS + COMMENT REPLY */}
+                {autoDmStep === 1 && (
+                  <div className="space-y-5">
+                    {/* Auto DM Master Switch */}
+                    <div className="rounded-xl border border-zinc-800 bg-obsidian-200 p-4 flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-bold text-ivory">Auto DM</p>
+                        <p className="text-xs text-zinc-400">
+                          Send book links directly into users&apos; Instagram DMs when they comment a trigger word.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={igAuto}
+                        onClick={() => setIgAuto((v) => !v)}
+                        className={`w-12 h-7 rounded-full transition-colors p-1 shrink-0 ${
+                          igAuto ? "bg-emerald-500" : "bg-zinc-700"
+                        }`}
+                      >
+                        <span
+                          className={`block w-5 h-5 rounded-full bg-white transition-transform ${
+                            igAuto ? "translate-x-5" : "translate-x-0"
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {/* Instagram Connection Status Strip */}
+                    {data.oauthReady.meta && !c.socialAccounts.instagram.hasOAuthToken && (
+                      <div className="rounded-xl border border-purple-500/40 bg-purple-500/10 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs text-purple-200">
+                          Connect your Instagram Professional account to fetch Reels &amp; send live DMs automatically.
+                        </p>
+                        <a
+                          href="/api/creator/oauth/meta/start"
+                          className="px-3.5 py-2 rounded-lg bg-purple-600 text-white text-xs font-bold hover:bg-purple-500"
+                        >
+                          Connect Instagram
+                        </a>
+                      </div>
+                    )}
+
+                    {/* Default Trigger Words */}
+                    <div className="space-y-2">
+                      <div>
+                        <label className="text-xs font-bold uppercase tracking-wider text-gold">
+                          Default Trigger Words
+                        </label>
+                        <p className="text-[11px] text-zinc-400">
+                          We will initiate an Auto-DM whenever a comment mentions any selected trigger word.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {PRESET_KEYWORDS.map((kw) => {
+                          const active = keywordsDraft.includes(kw);
+                          return (
+                            <button
+                              key={kw}
+                              type="button"
+                              onClick={() => toggleKeyword(kw)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                                active
+                                  ? "bg-gold-gradient text-obsidian-900 border-gold"
+                                  : "border-zinc-700 bg-obsidian-200 text-zinc-300 hover:border-gold/40"
+                              }`}
+                            >
+                              {active ? "✓ " : "+ "}
+                              {kw}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Custom Trigger Words (Max 10) */}
+                    <div className="space-y-2">
+                      <div>
+                        <label className="text-xs font-bold uppercase tracking-wider text-gold">
+                          Custom Trigger Words (Max 10)
+                        </label>
+                        <p className="text-[11px] text-zinc-400">
+                          Add custom words like WHATSAPP, BIO, GOOD, HINDI. No special chars (# % &amp; * : &lt; &gt; ?).
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Custom Words (Optional) e.g. WHATSAPP"
+                          value={customKeyword}
+                          onChange={(e) => {
+                            setCustomKwError("");
+                            setCustomKeyword(e.target.value);
+                          }}
+                          className="flex-1 px-3 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-700 text-xs text-ivory placeholder:text-zinc-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={addCustomKeyword}
+                          className="px-4 py-2.5 rounded-xl border border-gold/50 text-gold text-xs font-bold hover:bg-gold/10"
+                        >
+                          ADD
+                        </button>
+                      </div>
+                      {customKwError && (
+                        <p className="text-xs text-rose-400">{customKwError}</p>
+                      )}
+                      {keywordsDraft.filter((k) => !PRESET_KEYWORDS.includes(k)).length > 0 && (
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {keywordsDraft
+                            .filter((k) => !PRESET_KEYWORDS.includes(k))
+                            .map((kw) => (
+                              <button
+                                key={kw}
+                                type="button"
+                                onClick={() => toggleKeyword(kw)}
+                                className="px-3 py-1 rounded-lg bg-purple-500/20 border border-purple-400/40 text-purple-200 text-xs font-bold"
+                              >
+                                ✓ {kw} ×
+                              </button>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Default Comment Reply + Auto-DM Message */}
+                    <div className="grid grid-cols-1 gap-3">
+                      <div>
+                        <label className="text-xs text-zinc-300 font-semibold">
+                          Default Comment Reply (Public Reply Under Reel Comment)
+                        </label>
+                        <input
+                          type="text"
+                          value={defaultCommentReplyDraft}
+                          onChange={(e) => setDefaultCommentReplyDraft(e.target.value)}
+                          placeholder="Link sent to your DM! Check your inbox 📩"
+                          className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-700 text-xs text-ivory placeholder:text-zinc-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs text-zinc-300 font-semibold">
+                          DM Message Template ({"{{link}}"} = your book tracking link)
+                        </label>
+                        <textarea
+                          rows={2}
+                          required
+                          value={dmTemplateDraft}
+                          onChange={(e) => setDmTemplateDraft(e.target.value)}
+                          className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-700 text-xs sm:text-sm text-ivory"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Live Instagram DM Preview Card */}
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 flex items-center gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/book-cover.svg"
+                        alt="Book DM Card"
+                        className="w-10 h-14 rounded object-cover border border-gold/30 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 text-xs space-y-0.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                          Instagram DM Card Preview
+                        </p>
+                        <p className="font-bold text-ivory truncate">
+                          {(data.products?.[0]?.title || "The Novexabooks Playbook")} (₹
+                          {data.products?.[0]?.price || 159})
+                        </p>
+                        <p className="text-zinc-300 line-clamp-2">
+                          {(dmTemplateDraft || "Get instant access here: {{link}}")
+                            .replace(/\{\{link\}\}/g, igBookLink)
+                            .replace(/\{\{BOOK_LINK\}\}/g, igBookLink)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Secondary Platform Toggles (FB + YT) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      <label className="flex items-center justify-between rounded-xl border border-zinc-800 bg-obsidian-200 px-3 py-2.5">
+                        <span>Facebook Comment Auto-DM</span>
+                        <input
+                          type="checkbox"
+                          checked={fbAuto}
+                          onChange={(e) => setFbAuto(e.target.checked)}
+                        />
+                      </label>
+                      <label className="flex items-center justify-between rounded-xl border border-zinc-800 bg-obsidian-200 px-3 py-2.5">
+                        <span>YouTube Auto-Reply</span>
+                        <input
+                          type="checkbox"
+                          checked={ytAuto}
+                          onChange={(e) => setYtAuto(e.target.checked)}
+                        />
+                      </label>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          loadInstagramMedia();
+                          setAutoDmStep(2);
+                        }}
+                        className="flex-1 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
+                      >
+                        Next: Select Post / Reel →
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingComments}
+                        onClick={() => saveCommentSettings(false)}
+                        className="px-4 py-3 rounded-xl border border-gold/40 text-gold text-xs font-bold"
+                      >
+                        {savingComments ? "Saving..." : "Save Draft"}
+                      </button>
                     </div>
                   </div>
-                </div>
+                )}
 
-                {/* Keywords */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-gold">
-                    Trigger Keywords
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {Array.from(
-                      new Set([...PRESET_KEYWORDS, ...keywordsDraft])
-                    ).map((kw) => {
-                      const active = keywordsDraft.includes(kw);
-                      return (
+                {/* STEP 2: (1) SELECT POST / INSTAGRAM REEL */}
+                {autoDmStep === 2 && (
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-sm font-bold text-ivory">Select Post</p>
+                      <p className="text-xs text-zinc-400">
+                        To share book links via AutoDM{" "}
+                        {igOauthMediaLoaded
+                          ? "• Live Reels loaded from your connected Instagram"
+                          : "• Pick a Reel template or paste your Instagram Reel URL below"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] text-zinc-400 uppercase tracking-wider">
+                        Paste Instagram Reel / Post Link (Optional)
+                      </label>
+                      <input
+                        type="url"
+                        value={customReelUrl}
+                        onChange={(e) => setCustomReelUrl(e.target.value)}
+                        placeholder="https://www.instagram.com/reel/..."
+                        className="w-full mt-1 px-3 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-700 text-xs text-ivory placeholder:text-zinc-500"
+                      />
+                    </div>
+
+                    {/* 3-Column Reel Grid with Meesho Circular Radio Selectors */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {igMediaItems.map((reel) => {
+                        const selected = selectedReelId === reel.id;
+                        return (
+                          <button
+                            key={reel.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedReelId(reel.id);
+                              if (reel.url && reel.url !== "https://instagram.com/reels/") {
+                                setCustomReelUrl(reel.url);
+                              }
+                            }}
+                            className={`relative rounded-xl overflow-hidden border text-left transition-all ${
+                              selected
+                                ? "border-gold ring-2 ring-gold/40 bg-gold/10"
+                                : "border-zinc-800 bg-obsidian-200 hover:border-zinc-600"
+                            }`}
+                          >
+                            {/* Circular Radio Circle in Top-Left */}
+                            <span
+                              className={`absolute top-2.5 left-2.5 z-10 w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                                selected
+                                  ? "border-gold bg-gold text-obsidian-900"
+                                  : "border-white/70 bg-black/50"
+                              }`}
+                            >
+                              {selected && <Check className="w-3 h-3 stroke-[3]" />}
+                            </span>
+
+                            <div className="aspect-[9/12] bg-gradient-to-br from-[#1f1235] via-obsidian-900 to-[#162019] flex flex-col justify-end p-3">
+                              {reel.thumbnail && (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img
+                                  src={reel.thumbnail}
+                                  alt={reel.label}
+                                  className="absolute inset-0 w-full h-full object-cover opacity-50"
+                                />
+                              )}
+                              <div className="relative z-10 space-y-1">
+                                <span className="inline-block px-2 py-0.5 rounded bg-black/70 text-[10px] font-bold text-gold">
+                                  {reel.label}
+                                </span>
+                                <p className="text-[11px] text-ivory line-clamp-2 font-medium">
+                                  {reel.caption}
+                                </p>
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setAutoDmStep(1)}
+                        className="px-4 py-2.5 rounded-xl border border-zinc-700 text-xs text-zinc-300"
+                      >
+                        ← Back
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAutoDmStep(3)}
+                        className="flex-1 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
+                      >
+                        Next: Add Products →
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 3: (2) ADD PRODUCTS */}
+                {autoDmStep === 3 && (
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-zinc-800 bg-obsidian-200 p-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-gold">
+                          Selected Reel / Post
+                        </p>
+                        <p className="text-xs font-semibold text-ivory truncate">
+                          {igMediaItems.find((r) => r.id === selectedReelId)?.label ||
+                            "Instagram Reel"}{" "}
+                          {customReelUrl ? `• ${customReelUrl}` : ""}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setAutoDmStep(2)}
+                        className="text-xs text-gold hover:underline shrink-0"
+                      >
+                        Change
+                      </button>
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-bold text-ivory">
+                        Select Book Product to Send in DM
+                      </p>
+                      <p className="text-xs text-zinc-400">
+                        When viewers comment{" "}
+                        <strong className="text-gold">
+                          {keywordsDraft.slice(0, 4).join(", ")}
+                        </strong>
+                        , this product&apos;s commission link is sent automatically.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {(
+                        data.products && data.products.length > 0
+                          ? data.products
+                          : [
+                              {
+                                _id: "default",
+                                title: "The Novexabooks Playbook",
+                                slug: "the-novexabooks-playbook",
+                                price: 159,
+                                coverImage: "/images/book-cover.svg",
+                                commissionPct: 20,
+                                commissionInr: 26.95,
+                              },
+                            ]
+                      ).map((prod) => {
+                        const checked =
+                          (selectedProductId || data.products?.[0]?._id || "default") ===
+                          prod._id;
+                        return (
+                          <button
+                            key={prod._id}
+                            type="button"
+                            onClick={() => setSelectedProductId(prod._id)}
+                            className={`w-full rounded-xl p-3.5 border text-left flex items-center gap-3.5 transition-all ${
+                              checked
+                                ? "border-gold bg-gold/10"
+                                : "border-zinc-800 bg-obsidian-200 hover:border-zinc-700"
+                            }`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={prod.coverImage || "/images/book-cover.svg"}
+                              alt={prod.title}
+                              className="w-12 h-16 rounded-lg object-cover border border-gold/30 shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="font-bold text-sm text-ivory truncate">
+                                {prod.title}
+                              </p>
+                              <p className="text-xs text-zinc-300 mt-0.5">
+                                ₹{prod.price} •{" "}
+                                <span className="text-emerald-300 font-semibold">
+                                  20% Commission (₹{prod.commissionInr})
+                                </span>
+                              </p>
+                            </div>
+                            <span
+                              className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 ${
+                                checked
+                                  ? "bg-gold border-gold text-obsidian-900"
+                                  : "border-zinc-600"
+                              }`}
+                            >
+                              {checked && <Check className="w-4 h-4 stroke-[3]" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="rounded-xl border border-zinc-800 bg-obsidian-200 p-3 flex items-center justify-between gap-3">
+                      <span className="text-xs font-bold text-ivory">
+                        1 selected • Ready for AutoDM
+                      </span>
+                      <div className="flex gap-2">
                         <button
-                          key={kw}
                           type="button"
-                          onClick={() => toggleKeyword(kw)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
-                            active
-                              ? "bg-gold-gradient text-obsidian-900 border-gold"
-                              : "border-zinc-700 bg-obsidian-200 text-zinc-400"
-                          }`}
+                          onClick={() => setAutoDmStep(2)}
+                          className="px-3.5 py-2 rounded-xl border border-zinc-700 text-xs text-zinc-300"
                         >
-                          {active ? "✓ " : "+ "}
-                          {kw}
+                          ← Back
                         </button>
-                      );
-                    })}
+                        <button
+                          type="button"
+                          disabled={savingComments}
+                          onClick={() => saveCommentSettings(true)}
+                          className="px-6 py-2.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs sm:text-sm"
+                        >
+                          {savingComments ? "Activating..." : "Done"}
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex gap-2 pt-1">
-                    <input
-                      type="text"
-                      placeholder="Add custom keyword (e.g. GUIDE)"
-                      value={customKeyword}
-                      onChange={(e) => setCustomKeyword(e.target.value)}
-                      className="flex-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={addCustomKeyword}
-                      className="px-4 py-2 rounded-xl border border-gold/40 text-gold text-xs font-bold"
-                    >
-                      Add
-                    </button>
-                  </div>
-                </div>
+                )}
 
-                {/* Templates */}
-                <div>
-                  <label className="text-xs text-zinc-400">
-                    Instagram / Facebook Auto-DM &amp; Quick-Reply Template ({"{{link}}"} =
-                    your tracking URL)
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    value={dmTemplateDraft}
-                    onChange={(e) => setDmTemplateDraft(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs sm:text-sm"
-                  />
-                  <div className="mt-2 rounded-xl bg-obsidian-200 border border-zinc-800 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                {/* STEP 4: AUTO-DM IS LIVE! */}
+                {autoDmStep === 4 && (
+                  <div className="space-y-4">
+                    <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-5 text-center space-y-2">
+                      <div className="w-12 h-12 rounded-full bg-emerald-500 text-obsidian-900 flex items-center justify-center mx-auto shadow-lg">
+                        <Check className="w-7 h-7 stroke-[3]" />
+                      </div>
+                      <h3 className="font-display text-2xl font-bold text-emerald-300">
+                        AUTO-DM IS LIVE!
+                      </h3>
+                      <p className="text-xs text-zinc-300">
+                        {igAuto ? "Auto DM ON" : "Auto DM Paused"} •{" "}
+                        {keywordsDraft.length} trigger words active (
+                        {keywordsDraft.slice(0, 5).join(", ")}
+                        {keywordsDraft.length > 5 ? "..." : ""})
+                      </p>
+                    </div>
+
+                    {/* Add this to fix your caption! */}
+                    <div className="rounded-xl border border-gold/30 bg-obsidian-200 p-4 space-y-2.5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-gold">
+                        Add this to fix your caption!
+                      </p>
+                      <p className="text-xs text-ivory bg-obsidian-100 rounded-lg p-3 border border-zinc-800">
+                        Comment &apos;{keywordsDraft[0] || "LINK"}&apos; or &apos;
+                        {keywordsDraft.includes("BOOK") ? "BOOK" : keywordsDraft[1] || "BUY"}
+                        &apos; to get the book link in DM! 👇📖
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyText(
+                              "livecaption",
+                              `Comment '${keywordsDraft[0] || "LINK"}' or '${
+                                keywordsDraft.includes("BOOK") ? "BOOK" : keywordsDraft[1] || "BUY"
+                              }' to get the book link in DM! 👇📖`
+                            )
+                          }
+                          className="px-4 py-2 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs inline-flex items-center gap-1.5"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>
+                            {copiedKey === "livecaption" ? "Copied ✓" : "Copy Caption"}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            copyText("storylink2", igBookLink);
+                            notify("Book link copied! Paste in Insta Story Link Sticker.");
+                          }}
+                          className="px-4 py-2 rounded-xl border border-gold/40 text-gold font-bold text-xs"
+                        >
+                          {copiedKey === "storylink2" ? "Copied Link ✓" : "Share on Insta Story"}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSection("overview")}
+                        className="flex-1 py-3 rounded-xl bg-obsidian-200 border border-zinc-700 text-ivory font-bold text-xs sm:text-sm hover:border-gold"
+                      >
+                        GO TO HOMEPAGE
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAutoDmStep(1)}
+                        className="px-4 py-3 rounded-xl border border-gold/40 text-gold text-xs font-bold"
+                      >
+                        Edit AutoDM Rules
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Quick-Reply Copy Bar + YouTube Settings Always Accessible Below */}
+                <form
+                  onSubmit={handleSaveCommentSettings}
+                  className="pt-4 border-t border-zinc-800 space-y-3"
+                >
+                  <div className="rounded-xl bg-obsidian-200 border border-zinc-800 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="text-zinc-300 truncate flex-1">
                       IG/FB Quick-Reply:{" "}
-                      {dmTemplateDraft
+                      {(dmTemplateDraft || "{{link}}")
                         .replace(/\{\{link\}\}/g, igBookLink)
                         .replace(/\{\{BOOK_LINK\}\}/g, igBookLink)}
                     </span>
@@ -2014,7 +2647,7 @@ export function CreatorClubApp() {
                         onClick={() =>
                           copyText(
                             "igdm",
-                            dmTemplateDraft
+                            (dmTemplateDraft || "{{link}}")
                               .replace(/\{\{link\}\}/g, igBookLink)
                               .replace(/\{\{BOOK_LINK\}\}/g, igBookLink)
                           )
@@ -2028,7 +2661,7 @@ export function CreatorClubApp() {
                         onClick={() =>
                           copyText(
                             "fbdm",
-                            dmTemplateDraft
+                            (dmTemplateDraft || "{{link}}")
                               .replace(/\{\{link\}\}/g, fbBookLink)
                               .replace(/\{\{BOOK_LINK\}\}/g, fbBookLink)
                           )
@@ -2039,94 +2672,24 @@ export function CreatorClubApp() {
                       </button>
                     </div>
                   </div>
-                </div>
 
-                <div>
-                  <label className="text-xs text-zinc-400">
-                    YouTube Comment Reply &amp; Pinned Comment Template
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    value={ytReplyDraft}
-                    onChange={(e) => setYtReplyDraft(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-xs sm:text-sm"
-                  />
-                  <div className="mt-2 rounded-xl bg-obsidian-200 border border-zinc-800 p-3 flex items-center justify-between gap-2 text-xs">
-                    <span className="text-zinc-300 truncate">
-                      Pinned Copy:{" "}
-                      {ytReplyDraft
-                        .replace(/\{\{link\}\}/g, ytBookLink)
-                        .replace(/\{\{BOOK_LINK\}\}/g, ytBookLink)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyText(
-                          "ytpin",
-                          ytReplyDraft
-                            .replace(/\{\{link\}\}/g, ytBookLink)
-                            .replace(/\{\{BOOK_LINK\}\}/g, ytBookLink)
-                        )
-                      }
-                      className="px-2.5 py-1 rounded-lg border border-gold/40 text-gold font-semibold shrink-0"
-                    >
-                      {copiedKey === "ytpin" ? "Copied" : "Copy Pinned Text"}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Platform Switches */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                  <label className="flex items-center justify-between rounded-xl border border-zinc-800 bg-obsidian-200 px-3 py-2.5">
-                    <span>Instagram Auto-DM</span>
-                    <input
-                      type="checkbox"
-                      checked={igAuto}
-                      onChange={(e) => setIgAuto(e.target.checked)}
-                    />
-                  </label>
-                  <label className="flex items-center justify-between rounded-xl border border-zinc-800 bg-obsidian-200 px-3 py-2.5">
-                    <span>Facebook Auto-DM</span>
-                    <input
-                      type="checkbox"
-                      checked={fbAuto}
-                      onChange={(e) => setFbAuto(e.target.checked)}
-                    />
-                  </label>
-                  <label className="flex items-center justify-between rounded-xl border border-zinc-800 bg-obsidian-200 px-3 py-2.5">
-                    <span>YouTube Auto-Reply</span>
-                    <input
-                      type="checkbox"
-                      checked={ytAuto}
-                      onChange={(e) => setYtAuto(e.target.checked)}
-                    />
-                  </label>
-                </div>
-
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="submit"
-                    disabled={savingComments}
-                    className="flex-1 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
-                  >
-                    {savingComments ? "Saving..." : "Save Comment Settings"}
-                  </button>
                   {data.oauthReady.google && (
-                    <button
-                      type="button"
-                      onClick={handleYoutubeSync}
-                      disabled={syncingYt}
-                      className="px-4 py-3 rounded-xl border border-red-500/40 bg-red-500/10 text-red-300 font-semibold text-xs inline-flex items-center gap-1.5"
-                    >
-                      <RefreshCw
-                        className={`w-3.5 h-3.5 ${syncingYt ? "animate-spin" : ""}`}
-                      />
-                      <span>Sync YouTube Comments</span>
-                    </button>
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        onClick={handleYoutubeSync}
+                        disabled={syncingYt}
+                        className="px-4 py-2.5 rounded-xl border border-red-500/40 bg-red-500/10 text-red-300 font-semibold text-xs inline-flex items-center gap-1.5"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${syncingYt ? "animate-spin" : ""}`}
+                        />
+                        <span>Sync YouTube Comments</span>
+                      </button>
+                    </div>
                   )}
-                </div>
-              </form>
+                </form>
+              </div>
 
               {/* Right Column: Live Test + Logs */}
               <div className="lg:col-span-5 space-y-5">

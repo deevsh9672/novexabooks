@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getCreatorCommissionBreakdown } from "@/lib/pricing";
+import { creatorCommentSettingsSchema } from "../lib/validation";
 import {
   ELIGIBILITY_THRESHOLDS,
   evaluateSocialEligibility,
@@ -105,5 +106,32 @@ describe("Creator Club eligibility thresholds & keyword matcher", () => {
     expect(parseYouTubeSubscriberText("1.23K subscribers")).toBe(1230);
     expect(parseYouTubeSubscriberText("2.5M subscribers")).toBe(2500000);
     expect(parseYouTubeSubscriberText("")).toBeNull();
+  });
+
+  it("validates Meesho AutoDM comment settings with Reel & Product IDs and blocks special chars in triggers", () => {
+    const valid = creatorCommentSettingsSchema.safeParse({
+      keywords: ["LINK", "BOOK", "whatsapp"],
+      dmMessageTemplate: "Here is your link: {{link}}",
+      youtubeReplyTemplate: "Watch & buy: {{link}}",
+      defaultCommentReply: "Sent to DM!",
+      selectedReelId: "reel-slot-1",
+      selectedReelUrl: "https://instagram.com/reel/abc123",
+      selectedProductId: "prod-1",
+      instagramEnabled: true,
+      facebookEnabled: true,
+      youtubeEnabled: false,
+    });
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.keywords).toEqual(["LINK", "BOOK", "WHATSAPP"]);
+      expect(valid.data.defaultCommentReply).toBe("Sent to DM!");
+    }
+
+    const bad = creatorCommentSettingsSchema.safeParse({
+      keywords: ["LINK#1"],
+      dmMessageTemplate: "Here is your link: {{link}}",
+      youtubeReplyTemplate: "Watch & buy: {{link}}",
+    });
+    expect(bad.success).toBe(false);
   });
 });
