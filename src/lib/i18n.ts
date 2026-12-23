@@ -23,9 +23,9 @@ export const dictionary = {
     },
     video: {
       eyebrow: "1-MINUTE BRIEFINGS",
-      title: "Watch Both 60-Second Briefings Before You Start",
+      title: "Watch Both Briefings Before You Start",
       subtitle:
-        "Two crisp 1-minute videos: how the 22-page Playbook works, and how certified Partner Agents earn recurring income.",
+        "Two preview videos: how the 16-page Playbook works, and how Creator Club & Partner Agents earn recurring income.",
       noVideoNotice:
         "Founder Video Briefing Ready — Upload a video in /admin to stream live here.",
     },
@@ -161,10 +161,10 @@ export const dictionary = {
       deviceLabel: "3 डिवाइस तक",
     },
     video: {
-      eyebrow: "1-मिनट वीडियो झलक",
-      title: "शुरू करने से पहले दोनों 60-सेकंड वीडियो देखें",
+      eyebrow: "वीडियो झलक",
+      title: "शुरू करने से पहले दोनों वीडियो देखें",
       subtitle:
-        "दो आसान 1-मिनट वीडियो: 22-पेज प्लेबुक कैसे काम करती है और पार्टनर एजेंट नियमित आय कैसे कमाते हैं।",
+        "दो प्रीव्यू वीडियो: 16-पेज प्लेबुक कैसे काम करती है और क्रिएटर क्लब व पार्टनर एजेंट नियमित आय कैसे कमाते हैं।",
       noVideoNotice:
         "वीडियो प्रीव्यू तैयार है — लाइव स्ट्रीम करने के लिए /admin से वीडियो अपलोड करें।",
     },

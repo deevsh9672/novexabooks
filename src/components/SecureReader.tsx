@@ -975,7 +975,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                   Bonus Videos Require Premium Subscription
                 </h2>
                 <p className="text-sm text-zinc-400 max-w-md mx-auto">
-                  Unlock the full 22-page Novexabooks Playbook and private Bonus
+                  Unlock the full {numPages}-page Novexabooks Playbook and private Bonus
                   Video Vault in one instant UPI/Card checkout.
                 </p>
                 <Link
@@ -1004,15 +1004,13 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                         className="glass-card rounded-2xl p-3 border border-gold/25 space-y-2"
                       >
                         <p className="text-xs font-semibold text-gold px-2">
-                          Bonus Session #{vid.index} •{" "}
+                          Paid Bonus Training #{vid.index} •{" "}
                           {vid.provider === "demo"
                             ? "Demo Video Briefing"
                             : vid.provider === "local"
                               ? "Uploaded Video Stream"
                               : vid.provider === "cloudinary"
-                                ? vid.signed
-                                  ? "Signed Cloudinary Stream"
-                                  : "Cloudinary Stream"
+                                ? "Exclusive Member Video (Unlocked with Book)"
                                 : "Signed Bunny Stream"}
                         </p>
                         <div className="aspect-video rounded-xl overflow-hidden bg-black">

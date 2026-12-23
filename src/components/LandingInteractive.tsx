@@ -199,7 +199,7 @@ export function LandingInteractive({
                 <div className="relative p-3.5 sm:p-6 rounded-3xl border border-gold/40 bg-white/95 dark:bg-obsidian-100/90 shadow-[0_24px_80px_rgba(232,185,49,0.14)]">
                   <div className="flex items-center justify-between gap-2 mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-gold-dark dark:text-gold">
                     <span>FREE PREVIEW • 3 PAGES</span>
-                    <span>22 PAGES TOTAL</span>
+                    <span>{product.totalPages || 16} PAGES TOTAL</span>
                   </div>
                   <Link
                     href="/read?preview=1"

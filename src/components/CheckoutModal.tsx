@@ -398,17 +398,15 @@ export function CheckoutForm({
       {devOrder ? (
         <div className="space-y-4 rounded-xl border border-gold/40 bg-gold/10 p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-gold">
-            Local Dev Sandbox Mode (Cashfree Keys Not Set)
+            Local Dev Sandbox Mode (Gateway Keys Not Set)
           </p>
           <p className="text-sm">
             Pending order <strong>#{devOrder.orderNumber}</strong> created for{" "}
             <strong>₹{devOrder.amountInr.toLocaleString("en-IN")}</strong>.
           </p>
           <p className="text-xs text-zinc-400">
-            Click below to dispatch a signed Base64 HMAC-SHA256{" "}
-            <code>PAYMENT_SUCCESS_WEBHOOK</code> to{" "}
-            <code>/api/webhooks/cashfree</code> and test the full verification
-            flow.
+            Click below to dispatch a signed sandbox webhook and test the full
+            server verification flow.
           </p>
           <button
             type="button"
@@ -417,8 +415,8 @@ export function CheckoutForm({
             className="w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm hover:brightness-105 disabled:opacity-60"
           >
             {submitting
-              ? "Verifying Cashfree Webhook..."
-              : "Simulate Signed Cashfree Payment"}
+              ? "Verifying Sandbox Payment..."
+              : "Simulate Signed Sandbox Payment"}
           </button>
         </div>
       ) : (

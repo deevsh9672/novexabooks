@@ -97,6 +97,9 @@ async function seed() {
           "https://res.cloudinary.com/lnr0jwrw/video/upload/vc_h264,q_auto/v1797955696/novexabooks-ebook/videos/novexabooks-preview-1797955458655.mp4",
         secondaryVideoId:
           "https://res.cloudinary.com/lnr0jwrw/video/upload/vc_h264,q_auto/v1797959111/novexabooks-ebook/videos/novexabooks-influencer-1797958889005.mp4",
+        bonusVideoIds: [
+          "https://res.cloudinary.com/lnr0jwrw/video/upload/v1797990543/novexabooks-ebook/videos/novexabooks-paid-vault-1797989898498-8c1a9a2f.mp4",
+        ],
         language: "bilingual",
         published: true,
         featured: true,
