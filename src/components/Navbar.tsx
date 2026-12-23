@@ -34,8 +34,8 @@ export function Navbar({
         </div>
       )}
 
-      <nav className="glass-card border-x-0 border-t-0 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-1.5 min-[375px]:px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-1 min-[375px]:gap-1.5 sm:gap-2">
+      <nav className="glass-card border-x-0 border-t-0 backdrop-blur-md overflow-hidden">
+        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-1 sm:gap-2">
           <Link
             href="/"
             className="flex items-center gap-1 shrink-0 group focus:outline-none"
@@ -46,7 +46,7 @@ export function Navbar({
               width={180}
               height={36}
               priority
-              className="h-3.5 min-[375px]:h-5 sm:h-9 w-auto max-w-[72px] min-[375px]:max-w-[110px] sm:max-w-none object-contain"
+              className="h-3.5 min-[375px]:h-4 sm:h-9 w-auto max-w-[70px] min-[375px]:max-w-[90px] sm:max-w-none object-contain"
             />
           </Link>
 
@@ -106,24 +106,24 @@ export function Navbar({
               <button
                 type="button"
                 onClick={onBuyClick}
-                className="inline-flex items-center gap-1 px-1.5 min-[375px]:px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-gold-gradient text-obsidian-900 font-bold text-[8.5px] min-[375px]:text-[10.5px] sm:text-sm tracking-tight whitespace-nowrap shadow-lg shadow-gold/15 hover:brightness-105 transition-all"
+                className="inline-flex items-center gap-1 px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-gold-gradient text-obsidian-900 font-bold text-[9.5px] min-[420px]:text-[10.5px] sm:text-sm tracking-tight whitespace-nowrap shadow-lg shadow-gold/15 hover:brightness-105 transition-all"
               >
                 <span className="sm:hidden">
                   {lang === "hi" ? "डिटेल भरें और पे करें" : "Detail Bhare and Pay Kare"}
                 </span>
                 <span className="hidden sm:inline">{t.buyNow}</span>
-                <ArrowUpRight className="hidden min-[375px]:inline w-3 h-3 sm:w-4 sm:h-4 shrink-0" />
+                <ArrowUpRight className="hidden sm:inline w-4 h-4 shrink-0" />
               </button>
             ) : (
               <Link
                 href="/checkout"
-                className="inline-flex items-center gap-1 px-1.5 min-[375px]:px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-gold-gradient text-obsidian-900 font-bold text-[8.5px] min-[375px]:text-[10.5px] sm:text-sm tracking-tight whitespace-nowrap shadow-lg shadow-gold/15 hover:brightness-105 transition-all"
+                className="inline-flex items-center gap-1 px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-gold-gradient text-obsidian-900 font-bold text-[9.5px] min-[420px]:text-[10.5px] sm:text-sm tracking-tight whitespace-nowrap shadow-lg shadow-gold/15 hover:brightness-105 transition-all"
               >
                 <span className="sm:hidden">
                   {lang === "hi" ? "डिटेल भरें और पे करें" : "Detail Bhare and Pay Kare"}
                 </span>
                 <span className="hidden sm:inline">{t.buyNow}</span>
-                <ArrowUpRight className="hidden min-[375px]:inline w-3 h-3 sm:w-4 sm:h-4 shrink-0" />
+                <ArrowUpRight className="hidden sm:inline w-4 h-4 shrink-0" />
               </Link>
             )}
           </div>

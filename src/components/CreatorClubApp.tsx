@@ -978,7 +978,7 @@ export function CreatorClubApp() {
           </div>
 
           {/* Navigation Tabs */}
-          <nav className="flex gap-2 overflow-x-auto pb-1">
+          <nav className="hidden md:flex gap-2 pb-1">
             {[
               {
                 id: "overview" as const,
@@ -1542,7 +1542,15 @@ export function CreatorClubApp() {
                                 {acc.followersCount.toLocaleString("en-IN")}
                               </strong>{" "}
                               <span className="text-zinc-500">
-                                ({acc.verifiedBy})
+                                (
+                                {acc.verifiedBy === "oauth"
+                                  ? "official API"
+                                  : acc.verifiedBy === "admin"
+                                    ? "admin verified"
+                                    : acc.eligible
+                                      ? "auto-approved"
+                                      : "auto-checked"}
+                                )
                               </span>
                             </p>
                           </div>
