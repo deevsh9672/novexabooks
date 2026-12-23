@@ -1394,20 +1394,27 @@ export function CreatorClubApp() {
                       <span>Connect Instagram</span>
                     </a>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSection("comments");
-                        setAutoDmStep(1);
-                      }}
-                      className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg inline-flex items-center gap-1.5"
-                    >
-                      <span>
-                        {c.socialAccounts.instagram.connected
-                          ? "Setup / Manage AutoDM →"
-                          : "Connect Instagram →"}
-                      </span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSection("comments");
+                          setAutoDmStep(1);
+                        }}
+                        className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg inline-flex items-center gap-1.5"
+                      >
+                        <span>Setup AutoDM Kit →</span>
+                      </button>
+                      <a
+                        href="https://zorcha.com/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2.5 rounded-xl border border-gold/50 text-gold font-bold text-xs hover:bg-gold/10 inline-flex items-center gap-1.5"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Connect IG Free (Zorcha)</span>
+                      </a>
+                    </>
                   )}
                 </div>
               </div>
@@ -2610,6 +2617,98 @@ export function CreatorClubApp() {
                       </div>
                     </div>
 
+                    {/* ZORCHA.COM OFFICIAL FREE IG AUTO-DM LAUNCH KIT */}
+                    <div className="rounded-2xl border border-purple-500/40 bg-gradient-to-br from-[#1f1333] via-obsidian-200 to-obsidian-100 p-4 sm:p-5 space-y-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                            ZORCHA.COM · ₹0 FREE · UNLIMITED DMs · META APPROVED
+                          </span>
+                          <h4 className="font-display text-lg font-bold text-ivory mt-1">
+                            Activate Real Instagram Auto-DM via Zorcha (2 Mins)
+                          </h4>
+                        </div>
+                        <a
+                          href="https://zorcha.com/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-lg shrink-0"
+                        >
+                          <span>Open Zorcha.com Free</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyText("zorchakws", keywordsDraft.join(", "))
+                          }
+                          className="flex items-center justify-between rounded-xl bg-obsidian-100 border border-zinc-800 px-3 py-2.5 hover:border-gold/50"
+                        >
+                          <span className="truncate text-zinc-200">
+                            1. Keywords: <strong className="text-gold">{keywordsDraft.slice(0, 3).join(", ")}</strong>
+                          </span>
+                          <span className="text-gold font-bold shrink-0 ml-2">
+                            {copiedKey === "zorchakws" ? "Copied ✓" : "Copy"}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyText("zorchareply", defaultCommentReplyDraft)
+                          }
+                          className="flex items-center justify-between rounded-xl bg-obsidian-100 border border-zinc-800 px-3 py-2.5 hover:border-gold/50"
+                        >
+                          <span className="truncate text-zinc-200">
+                            2. Comment Reply
+                          </span>
+                          <span className="text-gold font-bold shrink-0 ml-2">
+                            {copiedKey === "zorchareply" ? "Copied ✓" : "Copy"}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyText(
+                              "zorchadm",
+                              (dmTemplateDraft || "Get instant access: {{link}}")
+                                .replace(/\{\{link\}\}/g, igBookLink)
+                                .replace(/\{\{BOOK_LINK\}\}/g, igBookLink)
+                            )
+                          }
+                          className="flex items-center justify-between rounded-xl bg-obsidian-100 border border-zinc-800 px-3 py-2.5 hover:border-gold/50"
+                        >
+                          <span className="truncate text-zinc-200">
+                            3. DM Message Text
+                          </span>
+                          <span className="text-gold font-bold shrink-0 ml-2">
+                            {copiedKey === "zorchadm" ? "Copied ✓" : "Copy"}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => copyText("zorchalink", igBookLink)}
+                          className="flex items-center justify-between rounded-xl bg-obsidian-100 border border-zinc-800 px-3 py-2.5 hover:border-gold/50"
+                        >
+                          <span className="truncate text-zinc-200">
+                            4. Book Tracking Link
+                          </span>
+                          <span className="text-gold font-bold shrink-0 ml-2">
+                            {copiedKey === "zorchalink" ? "Copied ✓" : "Copy"}
+                          </span>
+                        </button>
+                      </div>
+
+                      <ol className="text-[11px] text-zinc-300 space-y-1 list-decimal list-inside bg-obsidian-100/70 rounded-xl p-3 border border-zinc-800">
+                        <li>Instagram ko <strong>Professional (Creator/Business)</strong> par switch karein.</li>
+                        <li><strong>Zorcha.com</strong> par free account banakar apna Instagram 1 click me connect karein.</li>
+                        <li>Zorcha me apni <strong>Reel select</strong> karein aur upar copy kiye hue <strong>Keywords + DM Message + Book Link</strong> paste karke Publish karein.</li>
+                        <li>Live! Har viewer ko automatic DM milega aur ₹159 ki har sale par <strong>₹26.95 commission</strong> aapke Novexabooks wallet me judega.</li>
+                      </ol>
+                    </div>
+
                     <div className="flex flex-wrap gap-3">
                       <button
                         type="button"
@@ -2772,14 +2871,22 @@ export function CreatorClubApp() {
                       </p>
                     </div>
                   ) : (
-                    <div className="pt-2 border-t border-zinc-800 text-[11px] text-zinc-400">
-                      <strong className="text-emerald-300">
-                        Keyless Mode Active:
-                      </strong>{" "}
-                      Use &ldquo;Copy IG DM&rdquo;, &ldquo;Copy FB DM&rdquo;,
-                      and &ldquo;Copy Pinned Text&rdquo; with your Instagram
-                      Saved Replies &amp; YouTube Pinned Comments — zero Meta or
-                      YouTube API keys required.
+                    <div className="pt-2 border-t border-zinc-800 text-[11px] text-zinc-300 space-y-2">
+                      <p>
+                        <strong className="text-emerald-300">
+                          Zorcha Free Auto-DM Mode (₹0/mo):
+                        </strong>{" "}
+                        Meta Developer App banaye bina real Instagram Reels par unlimited Auto-DM chalane ke liye Zorcha connect karein aur apna tracking link paste karein.
+                      </p>
+                      <a
+                        href="https://zorcha.com/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-white font-bold text-[11px]"
+                      >
+                        <span>Connect Free via Zorcha.com</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
                     </div>
                   )}
                 </div>
