@@ -159,7 +159,7 @@ function ThankYouInner() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian-radial">
-      <div className="w-full max-w-lg glass-card rounded-3xl p-8 sm:p-10 border border-gold/30 text-center space-y-6">
+      <div className="w-full max-w-lg glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory rounded-3xl p-8 sm:p-10 border border-gold/30 text-center space-y-6 shadow-2xl">
         {(status === "loading" || status === "pending") && (
           <>
             <div className="w-16 h-16 rounded-full bg-gold/15 border border-gold/30 flex items-center justify-center mx-auto">
@@ -172,7 +172,7 @@ function ThankYouInner() {
               Verifying directly with the payment gateway server. This usually
               takes 2–5 seconds.
             </p>
-            <div className="inline-flex items-center gap-2 text-xs text-gold">
+            <div className="inline-flex items-center gap-2 text-xs text-gold-dark dark:text-gold font-medium">
               <Clock className="w-3.5 h-3.5" />
               <span>Order Ref: {info.orderNumber || gatewayOrderId}</span>
             </div>
@@ -182,9 +182,9 @@ function ThankYouInner() {
                   type="button"
                   onClick={handleManualVerify}
                   disabled={retrying}
-                  className="px-5 py-2.5 rounded-xl border border-gold/40 text-xs font-semibold text-gold hover:bg-gold/10 transition-colors"
+                  className="px-5 py-2.5 rounded-xl border border-gold/45 text-xs font-semibold text-gold-dark dark:text-gold hover:bg-gold/10 transition-colors"
                 >
-                  {retrying ? "Checking Cashfree..." : "Verify Payment Status Now"}
+                  {retrying ? "Checking payment..." : "Verify Payment Status Now"}
                 </button>
               </div>
             )}
@@ -199,11 +199,11 @@ function ThankYouInner() {
             <h1 className="font-display text-3xl font-bold">
               Still Awaiting Confirmation
             </h1>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              If your payment succeeded, click below to re-check Cashfree or
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              If your payment succeeded, click below to re-check payment status or
               request your book link via email.
             </p>
-            <p className="text-xs text-gold">
+            <p className="text-xs text-gold-dark dark:text-gold font-medium">
               Order Ref: {info.orderNumber || gatewayOrderId}
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
@@ -217,7 +217,7 @@ function ThankYouInner() {
               </button>
               <Link
                 href="/access"
-                className="flex-1 py-3 rounded-xl border border-zinc-700 text-sm font-semibold"
+                className="flex-1 py-3 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm font-semibold"
               >
                 Access via Email
               </Link>
@@ -231,7 +231,7 @@ function ThankYouInner() {
               <CheckCircle2 className="w-9 h-9 text-emerald-400" />
             </div>
             <div className="space-y-2">
-              <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
+              <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold-dark dark:text-gold">
                 PAYMENT VERIFIED • ORDER #{info.orderNumber}
               </p>
               <h1 className="font-display text-3xl sm:text-4xl font-bold">
@@ -302,7 +302,7 @@ function ThankYouInner() {
               </Link>
               <Link
                 href="/access"
-                className="flex-1 py-3 rounded-xl border border-zinc-700 text-sm font-semibold"
+                className="flex-1 py-3 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm font-semibold"
               >
                 Access Existing Order
               </Link>

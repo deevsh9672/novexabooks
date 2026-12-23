@@ -20,7 +20,7 @@ const config: Config = {
         gold: {
           DEFAULT: "#E8B931",
           light: "#FBE69B",
-          dark: "#B68416",
+          dark: "#946809",
           muted: "rgba(232, 185, 49, 0.16)",
         },
         ivory: {

@@ -668,9 +668,9 @@ export function CreatorClubApp() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col bg-obsidian text-ivory">
+      <div className="min-h-screen flex flex-col">
         <Navbar brandName={brandConfig.name} showShop={false} />
-        <main className="flex-1 flex items-center justify-center p-8">
+        <main className="dark flex-1 flex items-center justify-center p-8 bg-obsidian text-ivory">
           <div className="animate-pulse text-gold font-medium">
             Loading Novexabooks Creator Club...
           </div>
@@ -683,10 +683,10 @@ export function CreatorClubApp() {
   // LOGGED-OUT VIEW: REGISTER + LOGIN
   if (!data?.creator) {
     return (
-      <div className="min-h-screen flex flex-col bg-obsidian text-ivory">
+      <div className="min-h-screen flex flex-col">
         <Navbar brandName={brandConfig.name} showShop={false} />
 
-        <main className="flex-1 py-10 sm:py-16 bg-obsidian-radial">
+        <main className="dark flex-1 py-10 sm:py-16 bg-obsidian bg-obsidian-radial text-ivory">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Info */}
             <div className="lg:col-span-6 space-y-6">
@@ -1061,10 +1061,10 @@ export function CreatorClubApp() {
             };
 
   return (
-    <div className="min-h-screen flex flex-col bg-obsidian text-ivory">
+    <div className="min-h-screen flex flex-col">
       <Navbar brandName={brandConfig.name} showShop={false} />
 
-      <main className="flex-1 pt-6 pb-24 sm:pt-10 md:pb-10">
+      <main className="dark flex-1 pt-6 pb-24 sm:pt-10 md:pb-10 bg-obsidian text-ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           {toast && (
             <div className="fixed bottom-4 right-4 z-50 px-4 py-3 rounded-xl bg-gold text-obsidian-900 font-semibold text-sm shadow-xl">
@@ -2454,7 +2454,7 @@ export function CreatorClubApp() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+          className="dark fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm text-ivory"
         >
           <div className="w-full max-w-md rounded-2xl border border-gold/35 bg-obsidian-100 p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">

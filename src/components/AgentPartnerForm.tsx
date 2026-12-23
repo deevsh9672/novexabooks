@@ -72,11 +72,11 @@ export function AgentPartnerForm({
         className={
           embedded
             ? "space-y-5 text-ivory"
-            : "glass-card rounded-3xl p-6 sm:p-10 border border-gold/35 shadow-2xl space-y-6"
+            : "glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory rounded-3xl p-6 sm:p-10 border border-gold/35 shadow-2xl space-y-6"
         }
       >
         <div className="space-y-2 text-center">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.2em] uppercase text-gold">
+          <span className={`inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.2em] uppercase ${embedded ? "text-gold" : "text-gold-dark dark:text-gold"}`}>
             <BadgeCheck className="w-4 h-4" />
             {lang === "hi"
               ? "पार्टनर / इंश्योरेंस एजेंट आवेदन"
@@ -87,7 +87,7 @@ export function AgentPartnerForm({
               ? "क्या आप इंश्योरेंस / पार्टनर एजेंट बनकर काम करना चाहते हैं?"
               : "Want to Work as a Certified Insurance & Partner Agent?"}
           </h3>
-          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-xl mx-auto">
+          <p className={`text-xs sm:text-sm max-w-xl mx-auto ${embedded ? "text-zinc-300" : "text-zinc-600 dark:text-zinc-400"}`}>
             {lang === "hi"
               ? "सीधा यह फॉर्म भरें। अपना नाम, 12-अंकों का आधार नंबर और मोबाइल नंबर दर्ज करें — हमारी टीम 24 घंटे में ऑनबोर्डिंग कॉल करेगी।"
               : "Fill out this quick onboarding form below with your Full Name, 12-digit Aadhaar Number, and Mobile Number to start earning recurring commissions."}
@@ -96,11 +96,11 @@ export function AgentPartnerForm({
 
         <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label className={`block text-xs font-semibold uppercase tracking-wider mb-1.5 ${embedded ? "text-zinc-300" : "text-zinc-700 dark:text-zinc-300"}`}>
               {lang === "hi" ? "पूरा नाम" : "Full Name"}
             </label>
             <div className="relative">
-              <UserCheck className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <UserCheck className="w-4 h-4 text-zinc-500 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 required
@@ -108,34 +108,34 @@ export function AgentPartnerForm({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Rajesh Kumar"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+                className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-sm focus:border-gold focus:outline-none ${embedded ? "bg-obsidian-200 border-zinc-700 text-ivory placeholder:text-zinc-500" : "bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border-zinc-300 dark:border-zinc-700"}`}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label className={`block text-xs font-semibold uppercase tracking-wider mb-1.5 ${embedded ? "text-zinc-300" : "text-zinc-700 dark:text-zinc-300"}`}>
               {lang === "hi" ? "मोबाइल नंबर" : "Mobile Number"}
             </label>
             <div className="relative">
-              <Phone className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Phone className="w-4 h-4 text-zinc-500 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="tel"
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="9876543210"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+                className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-sm focus:border-gold focus:outline-none ${embedded ? "bg-obsidian-200 border-zinc-700 text-ivory placeholder:text-zinc-500" : "bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border-zinc-300 dark:border-zinc-700"}`}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label className={`block text-xs font-semibold uppercase tracking-wider mb-1.5 ${embedded ? "text-zinc-300" : "text-zinc-700 dark:text-zinc-300"}`}>
               {lang === "hi" ? "आधार नंबर (12 अंक)" : "Aadhaar Number (12 Digits)"}
             </label>
             <div className="relative">
-              <CreditCard className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <CreditCard className="w-4 h-4 text-zinc-500 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 required
@@ -144,13 +144,13 @@ export function AgentPartnerForm({
                 value={aadhaarNumber}
                 onChange={(e) => setAadhaarNumber(e.target.value)}
                 placeholder="1234 5678 9012"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm font-mono focus:border-gold focus:outline-none"
+                className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-sm font-mono focus:border-gold focus:outline-none ${embedded ? "bg-obsidian-200 border-zinc-700 text-ivory placeholder:text-zinc-500" : "bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border-zinc-300 dark:border-zinc-700"}`}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label className={`block text-xs font-semibold uppercase tracking-wider mb-1.5 ${embedded ? "text-zinc-300" : "text-zinc-700 dark:text-zinc-300"}`}>
               {lang === "hi" ? "शहर (वैकल्पिक)" : "City (Optional)"}
             </label>
             <input
@@ -158,7 +158,7 @@ export function AgentPartnerForm({
               value={city}
               onChange={(e) => setCity(e.target.value)}
               placeholder="e.g. Jaipur / Mumbai"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm focus:border-gold focus:outline-none ${embedded ? "bg-obsidian-200 border-zinc-700 text-ivory placeholder:text-zinc-500" : "bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border-zinc-300 dark:border-zinc-700"}`}
             />
           </div>
 

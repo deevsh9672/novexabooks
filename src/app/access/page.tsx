@@ -99,7 +99,7 @@ export default function AccessMyBookPage() {
 
   return (
     <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-obsidian-radial">
-      <div className="w-full max-w-md glass-card rounded-3xl p-8 border border-gold/30 space-y-6">
+      <div className="w-full max-w-md glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory rounded-3xl p-8 border border-gold/30 space-y-6 shadow-2xl">
         <div className="text-center space-y-2">
           <Link href="/" className="inline-block">
             <Image
@@ -110,8 +110,8 @@ export default function AccessMyBookPage() {
               className="h-9 w-auto mx-auto"
             />
           </Link>
-          <h1 className="font-display text-3xl font-bold pt-2">Access My Book</h1>
-          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+          <h1 className="font-display text-3xl font-bold pt-2 text-zinc-900 dark:text-ivory">Access My Book</h1>
+          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
             Sign in with your Email &amp; Password, or request a one-click Magic
             Link to your inbox.
           </p>
@@ -125,7 +125,7 @@ export default function AccessMyBookPage() {
             className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
               tab === "password"
                 ? "bg-gold-gradient text-obsidian-900"
-                : "text-zinc-400 hover:text-ivory"
+                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-ivory"
             }`}
           >
             <KeyRound className="w-3.5 h-3.5" />
@@ -142,7 +142,7 @@ export default function AccessMyBookPage() {
             className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
               tab === "magic"
                 ? "bg-gold-gradient text-obsidian-900"
-                : "text-zinc-400 hover:text-ivory"
+                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-ivory"
             }`}
           >
             <Mail className="w-3.5 h-3.5" />
@@ -157,19 +157,19 @@ export default function AccessMyBookPage() {
         {tab === "password" ? (
           <form onSubmit={(e) => handlePasswordLogin(e, false)} className="space-y-4">
             <div className="relative">
-              <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-zinc-500 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 required
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 placeholder="you@domain.com"
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+                className="w-full pl-10 pr-4 py-3 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
               />
             </div>
 
             <div className="relative">
-              <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-zinc-500 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 required
@@ -177,7 +177,7 @@ export default function AccessMyBookPage() {
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
                 placeholder="Your account password"
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+                className="w-full pl-10 pr-4 py-3 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
               />
             </div>
 
@@ -200,7 +200,7 @@ export default function AccessMyBookPage() {
                   setMagicError("");
                   setMagicMessage("");
                 }}
-                className="text-xs text-gold hover:underline font-medium"
+                className="text-xs text-gold-dark dark:text-gold hover:underline font-semibold"
               >
                 Forgot Password? Reset via Email →
               </button>
@@ -224,14 +224,14 @@ export default function AccessMyBookPage() {
         ) : (
           <form onSubmit={handleMagicSubmit} className="space-y-4">
             <div className="relative">
-              <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-zinc-500 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 required
                 value={magicEmail}
                 onChange={(e) => setMagicEmail(e.target.value)}
                 placeholder="you@domain.com"
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+                className="w-full pl-10 pr-4 py-3 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
               />
             </div>
 
@@ -244,7 +244,7 @@ export default function AccessMyBookPage() {
                 {magicLoading
                   ? "Sending Email..."
                   : magicMode === "forgot_password"
-                    ? "Send Password Reset Email →"
+                    ? "Send Password Reset Email"
                     : "Email Magic Link & Set Password"}
               </span>
               <ArrowRight className="w-4 h-4" />
@@ -265,13 +265,13 @@ export default function AccessMyBookPage() {
           </form>
         )}
 
-        <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
-          <Link href="/" className="hover:text-gold">
+        <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+          <Link href="/" className="hover:text-gold-dark dark:hover:text-gold">
             ← Back to Home
           </Link>
           <Link
             href="/read?preview=1"
-            className="text-gold hover:underline flex items-center gap-1"
+            className="text-gold-dark dark:text-gold font-semibold hover:underline flex items-center gap-1"
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>Read 3 Pages Free →</span>

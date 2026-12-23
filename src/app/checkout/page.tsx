@@ -36,8 +36,8 @@ export default async function CheckoutPage({
       <main className="flex-1 py-12 sm:py-20 bg-obsidian-radial">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-5 space-y-6">
-            <span className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
-              SECURE CASHFREE CHECKOUT
+            <span className="text-xs font-bold tracking-[0.2em] uppercase text-gold-dark dark:text-gold">
+              SECURE RAZORPAY CHECKOUT
             </span>
             <h1 className="font-display text-3xl sm:text-4xl font-bold">
               {product.title}
@@ -63,7 +63,7 @@ export default async function CheckoutPage({
             <div className="glass-card rounded-xl p-4 flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
               <ShieldCheck className="w-5 h-5 text-gold shrink-0" />
               <span>
-                Payments verified strictly via server-side Cashfree webhook signature.
+                Payments verified strictly via server-side signature &amp; webhook verification.
               </span>
             </div>
           </div>

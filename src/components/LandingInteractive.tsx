@@ -372,7 +372,7 @@ export function LandingInteractive({
         >
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-5 space-y-5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 border border-gold/30 text-[11px] font-bold tracking-[0.18em] uppercase text-gold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 border border-gold/35 text-[11px] font-bold tracking-[0.18em] uppercase text-gold-dark dark:text-gold">
                 STEP 1: DETAILS • STEP 2: PAY ₹{formatInr(product.price)}
               </span>
               <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
@@ -398,7 +398,7 @@ export function LandingInteractive({
                     : "Protected Browser Reader (Up to 3 Devices • No Download)",
                 ].map((pt) => (
                   <li key={pt} className="flex items-start gap-2.5">
-                    <Check className="w-4 h-4 text-gold shrink-0 mt-0.5" />
+                    <Check className="w-4 h-4 text-gold-dark dark:text-gold shrink-0 mt-0.5" />
                     <span>{pt}</span>
                   </li>
                 ))}
@@ -421,7 +421,7 @@ export function LandingInteractive({
         <section id="inside" className="py-16 sm:py-24">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 reveal-on-scroll">
             <div className="text-center max-w-2xl mx-auto mb-14 space-y-2">
-              <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
+              <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold-dark dark:text-gold">
                 {t.learn.eyebrow}
               </p>
               <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold">
@@ -438,7 +438,7 @@ export function LandingInteractive({
                   key={ch.num}
                   className="glass-card rounded-2xl p-6 hover:border-gold/50 transition-colors space-y-3"
                 >
-                  <span className="font-mono text-xs font-bold text-gold tracking-widest">
+                  <span className="font-mono text-xs font-bold text-gold-dark dark:text-gold tracking-widest">
                     MODULE {ch.num}
                   </span>
                   <h3 className="font-display text-xl font-bold">{ch.title}</h3>
@@ -455,7 +455,7 @@ export function LandingInteractive({
         {settings.enableStartWorkingModule && (
           <section className="py-12 border-y border-gold/25 bg-gold/5">
             <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
-              <span className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
+              <span className="text-xs font-bold tracking-[0.2em] uppercase text-gold-dark dark:text-gold">
                 BUYER BONUS MODULE UNLOCKED
               </span>
               <h2 className="font-display text-3xl font-bold">
@@ -496,7 +496,7 @@ export function LandingInteractive({
               </div>
 
               <div className="md:col-span-8 space-y-5">
-                <span className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
+                <span className="text-xs font-bold tracking-[0.2em] uppercase text-gold-dark dark:text-gold">
                   {t.author.eyebrow}
                 </span>
                 <h2 className="font-display text-2xl sm:text-3xl font-bold">
@@ -510,7 +510,7 @@ export function LandingInteractive({
                 <div className="grid grid-cols-3 gap-4 pt-3 border-t border-zinc-200 dark:border-zinc-800">
                   {t.author.stats.map((s) => (
                     <div key={s.label}>
-                      <div className="font-display text-xl sm:text-2xl font-bold text-gold">
+                      <div className="font-display text-xl sm:text-2xl font-bold text-gold-dark dark:text-gold">
                         {s.value}
                       </div>
                       <div className="text-[11px] sm:text-xs text-zinc-500">
@@ -529,7 +529,7 @@ export function LandingInteractive({
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 reveal-on-scroll">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
               <div className="space-y-2">
-                <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
+                <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold-dark dark:text-gold">
                   {t.reviews.eyebrow}
                 </p>
                 <h2 className="font-display text-3xl sm:text-4xl font-bold max-w-xl">
@@ -539,7 +539,7 @@ export function LandingInteractive({
               <button
                 type="button"
                 onClick={() => setReviewModalOpen(true)}
-                className="self-start sm:self-auto px-4 py-2 rounded-xl border border-gold/35 text-xs font-semibold text-gold hover:bg-gold/10 transition-colors"
+                className="self-start sm:self-auto px-4 py-2 rounded-xl border border-gold/45 text-xs font-semibold text-gold-dark dark:text-gold hover:bg-gold/10 transition-colors"
               >
                 {t.reviews.writeReview}
               </button>
@@ -580,7 +580,7 @@ export function LandingInteractive({
         >
           <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 reveal-on-scroll">
             <div className="text-center mb-12 space-y-2">
-              <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
+              <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold-dark dark:text-gold">
                 {t.faq.eyebrow}
               </p>
               <h2 className="font-display text-3xl sm:text-4xl font-bold">
@@ -684,11 +684,11 @@ export function LandingInteractive({
       {/* REVIEW SUBMISSION MODAL */}
       {reviewModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-          <div className="relative w-full max-w-md glass-card bg-white dark:bg-obsidian-100 rounded-2xl p-6 border border-gold/30">
+          <div className="relative w-full max-w-md glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory rounded-2xl p-6 border border-gold/30 shadow-2xl">
             <button
               type="button"
               onClick={() => setReviewModalOpen(false)}
-              className="absolute top-4 right-4 text-zinc-400 hover:text-gold"
+              className="absolute top-4 right-4 text-zinc-500 dark:text-zinc-400 hover:text-gold"
             >
               <X className="w-5 h-5" />
             </button>
@@ -704,7 +704,7 @@ export function LandingInteractive({
                 onChange={(e) =>
                   setReviewForm({ ...reviewForm, name: e.target.value })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm"
+                className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
               />
               <input
                 type="text"
@@ -713,7 +713,7 @@ export function LandingInteractive({
                 onChange={(e) =>
                   setReviewForm({ ...reviewForm, city: e.target.value })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm"
+                className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
               />
               <select
                 value={reviewForm.rating}
@@ -723,7 +723,7 @@ export function LandingInteractive({
                     rating: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm"
+                className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
               >
                 <option value={5}>5 Stars</option>
                 <option value={4}>4 Stars</option>
@@ -738,7 +738,7 @@ export function LandingInteractive({
                 onChange={(e) =>
                   setReviewForm({ ...reviewForm, text: e.target.value })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm"
+                className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
               />
               <button
                 type="submit"
@@ -747,7 +747,7 @@ export function LandingInteractive({
                 Submit Review
               </button>
               {reviewStatus && (
-                <p className="text-xs text-gold mt-2">{reviewStatus}</p>
+                <p className="text-xs text-gold-dark dark:text-gold mt-2 font-medium">{reviewStatus}</p>
               )}
             </form>
           </div>

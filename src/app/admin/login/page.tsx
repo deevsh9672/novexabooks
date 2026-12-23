@@ -36,7 +36,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian-radial">
+    <div className="dark min-h-screen flex items-center justify-center p-4 bg-obsidian bg-obsidian-radial text-ivory">
       <div className="w-full max-w-md glass-card rounded-3xl p-8 border border-gold/30 space-y-6">
         <div className="text-center space-y-2">
           <div className="w-12 h-12 rounded-xl bg-gold/15 border border-gold/30 flex items-center justify-center mx-auto">

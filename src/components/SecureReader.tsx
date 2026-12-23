@@ -1128,7 +1128,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Choose a password (min 6 chars)"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-200 text-ivory placeholder:text-zinc-500 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
               />
               <button
                 type="submit"

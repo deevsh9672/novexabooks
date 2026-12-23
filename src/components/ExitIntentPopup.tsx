@@ -55,18 +55,18 @@ export function ExitIntentPopup({ onApplyCoupon }: ExitIntentPopupProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-up">
-      <div className="relative w-full max-w-md rounded-2xl glass-card bg-white dark:bg-obsidian-100 border border-gold/40 p-6 sm:p-8 shadow-2xl">
+      <div className="relative w-full max-w-md rounded-2xl glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory border border-gold/40 p-6 sm:p-8 shadow-2xl">
         <button
           type="button"
           onClick={() => setOpen(false)}
           aria-label="Close popup"
-          className="absolute top-4 right-4 p-1.5 text-zinc-400 hover:text-gold"
+          className="absolute top-4 right-4 p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-gold"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="w-12 h-12 rounded-xl bg-gold/15 border border-gold/30 flex items-center justify-center mb-4">
-          <Gift className="w-6 h-6 text-gold" />
+          <Gift className="w-6 h-6 text-gold-dark dark:text-gold" />
         </div>
 
         {submitted ? (
@@ -74,9 +74,9 @@ export function ExitIntentPopup({ onApplyCoupon }: ExitIntentPopupProps) {
             <h3 className="font-display text-2xl font-bold">
               Your Privilege Code is Unlocked
             </h3>
-            <p className="text-sm text-zinc-600 dark:text-zinc-300">
+            <p className="text-sm text-zinc-700 dark:text-zinc-300">
               Use code{" "}
-              <span className="font-mono font-bold text-gold px-2 py-0.5 rounded bg-gold/10">
+              <span className="font-mono font-bold text-gold-dark dark:text-gold px-2 py-0.5 rounded bg-gold/15">
                 SOVEREIGN10
               </span>{" "}
               for an instant 10% reduction.
@@ -108,7 +108,7 @@ export function ExitIntentPopup({ onApplyCoupon }: ExitIntentPopupProps) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your best email"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
             />
             <button
               type="submit"

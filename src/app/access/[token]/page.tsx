@@ -85,7 +85,7 @@ function ActivateMagicTokenContent() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian-radial">
-      <div className="w-full max-w-md glass-card rounded-3xl p-8 border border-gold/30 text-center space-y-5">
+      <div className="w-full max-w-md glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory rounded-3xl p-8 border border-gold/30 text-center space-y-5 shadow-2xl">
         {state === "verifying" && (
           <>
             <Loader2 className="w-10 h-10 text-gold animate-spin mx-auto" />
@@ -109,7 +109,7 @@ function ActivateMagicTokenContent() {
                   ? "Reset Your Account Password"
                   : "Set Your Account Password"}
               </h1>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {resetMode ? (
                   <>
                     Enter a new password for <strong>{email}</strong> to
@@ -136,7 +136,7 @@ function ActivateMagicTokenContent() {
                   ? "Enter new password (min 6 characters)"
                   : "Create password (min 6 characters)"
               }
-              className="w-full px-3.5 py-3 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              className="w-full px-3.5 py-3 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
             />
 
             {errorMsg && (

@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --bg-primary: #fcfbf7;
   --bg-elevated: #ffffff;
   --bg-glass: rgba(255, 255, 255, 0.96);
@@ -14,6 +15,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --bg-primary: #07070b;
   --bg-elevated: #111118;
   --bg-glass: rgba(17, 17, 25, 0.95);
@@ -174,6 +176,15 @@ body {
 
 .video-pulse-halo {
   animation: circleHaloPulse 3.2s ease-in-out infinite;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #f8fafc inset !important;
+  -webkit-text-fill-color: #111116 !important;
+  caret-color: #111116;
+  transition: background-color 5000s ease-in-out 0s;
 }
 
 .dark input:-webkit-autofill,

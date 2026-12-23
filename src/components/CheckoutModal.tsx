@@ -350,8 +350,8 @@ export function CheckoutForm({
     <div
       className={
         isModal
-          ? "relative w-full max-w-lg rounded-2xl glass-card bg-white dark:bg-obsidian-100 border border-gold/35 p-4 sm:p-8 shadow-2xl"
-          : "w-full rounded-2xl glass-card bg-white dark:bg-obsidian-100 border border-gold/35 p-4 sm:p-8 shadow-2xl"
+          ? "relative w-full max-w-lg rounded-2xl glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory border border-gold/35 p-4 sm:p-8 shadow-2xl"
+          : "w-full rounded-2xl glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory border border-gold/35 p-4 sm:p-8 shadow-2xl"
       }
     >
       {isModal && onClose && (
@@ -359,32 +359,32 @@ export function CheckoutForm({
           type="button"
           onClick={onClose}
           aria-label="Close checkout"
-          className="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-gold transition-colors"
+          className="absolute top-4 right-4 p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-gold-dark dark:hover:text-gold transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
       )}
 
       <div className="mb-5">
-        <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold tracking-[0.16em] uppercase text-gold mb-2">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold/15 border border-gold/30">
+        <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold tracking-[0.16em] uppercase text-gold-dark dark:text-gold mb-2">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold/15 border border-gold/35">
             1. Details
           </span>
-          <span className="text-zinc-500">→</span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold/10 border border-gold/25">
+          <span className="text-zinc-500 dark:text-zinc-400">→</span>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold/10 border border-gold/30">
             2. Pay ₹{formatInr(payableAmount)}
           </span>
-          <span className="text-zinc-500">→</span>
-          <span className="text-zinc-400">3. Instant Reader</span>
+          <span className="text-zinc-500 dark:text-zinc-400">→</span>
+          <span className="text-zinc-600 dark:text-zinc-400">3. Instant Reader</span>
         </div>
-        <h3 className="font-display text-2xl sm:text-3xl font-bold">
+        <h3 className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-ivory">
           {t.title}
         </h3>
-        <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1">
+        <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 mt-1">
           {t.subtitle}
         </p>
         {creatorSlug && (
-          <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+          <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/35 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
             <span>
               Creator Club Partner Link: @{creatorSlug}
               {sourcePlatform && sourcePlatform !== "direct"
@@ -396,15 +396,15 @@ export function CheckoutForm({
       </div>
 
       {devOrder ? (
-        <div className="space-y-4 rounded-xl border border-gold/40 bg-gold/10 p-5">
-          <p className="text-xs font-bold uppercase tracking-wider text-gold">
+        <div className="space-y-4 rounded-xl border border-gold/40 bg-gold/10 p-5 text-zinc-900 dark:text-ivory">
+          <p className="text-xs font-bold uppercase tracking-wider text-gold-dark dark:text-gold">
             Local Dev Sandbox Mode (Gateway Keys Not Set)
           </p>
           <p className="text-sm">
             Pending order <strong>#{devOrder.orderNumber}</strong> created for{" "}
             <strong>₹{devOrder.amountInr.toLocaleString("en-IN")}</strong>.
           </p>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-zinc-600 dark:text-zinc-300">
             Click below to dispatch a signed sandbox webhook and test the full
             server verification flow.
           </p>
@@ -423,7 +423,7 @@ export function CheckoutForm({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
                 {t.nameLabel}
               </label>
               <input
@@ -435,12 +435,12 @@ export function CheckoutForm({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Rahul Verma"
-                className="w-full px-3.5 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+                className="w-full px-3.5 py-3 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
                 {t.phoneLabel}
               </label>
               <input
@@ -452,13 +452,13 @@ export function CheckoutForm({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="9876543210"
-                className="w-full px-3.5 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+                className="w-full px-3.5 py-3 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
               {t.emailLabel}
             </label>
             <input
@@ -469,7 +469,7 @@ export function CheckoutForm({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="rahul@gmail.com"
-              className="w-full px-3.5 py-3 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              className="w-full px-3.5 py-3 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
             />
           </div>
 
@@ -477,32 +477,32 @@ export function CheckoutForm({
             <button
               type="button"
               onClick={() => setShowCoupon(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-dark dark:text-gold hover:underline"
             >
               <Tag className="w-3.5 h-3.5" />
               <span>{t.couponLabel}</span>
             </button>
           ) : (
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
                 {t.couponLabel}
               </label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
-                  <Tag className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Tag className="w-4 h-4 text-zinc-500 dark:text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={couponCode}
                     onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                     placeholder="SOVEREIGN10"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-800 text-sm uppercase focus:border-gold focus:outline-none"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm uppercase focus:border-gold focus:outline-none"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={handleApplyCoupon}
                   disabled={couponLoading}
-                  className="px-4 py-2.5 rounded-xl border border-gold/40 text-gold font-semibold text-xs uppercase tracking-wider hover:bg-gold/10"
+                  className="px-4 py-2.5 rounded-xl border border-gold/50 text-gold-dark dark:text-gold font-semibold text-xs uppercase tracking-wider hover:bg-gold/10"
                 >
                   {couponLoading ? "..." : t.apply}
                 </button>
@@ -510,7 +510,9 @@ export function CheckoutForm({
               {couponMsg && (
                 <p
                   className={`text-xs mt-1.5 flex items-center gap-1 ${
-                    appliedCoupon ? "text-emerald-500" : "text-rose-400"
+                    appliedCoupon
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-rose-700 dark:text-rose-400"
                   }`}
                 >
                   {appliedCoupon && <CheckCircle2 className="w-3.5 h-3.5" />}
@@ -520,35 +522,35 @@ export function CheckoutForm({
             </div>
           )}
 
-          <div className="rounded-xl bg-zinc-100 dark:bg-obsidian-200/90 border border-zinc-200 dark:border-zinc-800 p-4 space-y-2">
-            <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+          <div className="rounded-xl bg-ivory-muted/70 dark:bg-obsidian-200/90 border border-zinc-200 dark:border-zinc-800 p-4 space-y-2">
+            <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
               {displayTitle}
             </p>
-            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400">
               <span>{lang === "hi" ? "ई-बुक कीमत (Book Price)" : "Book Edition Price"}</span>
               <span>₹{formatInr(gst.bookPrice)}</span>
             </div>
-            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400">
               <span>{lang === "hi" ? "GST (18% शामिल)" : `GST (${gst.gstRatePct}% Included)`}</span>
               <span>₹{formatInr(gst.gstAmount)}</span>
             </div>
             {appliedCoupon && (
-              <div className="flex items-center justify-between text-xs text-emerald-500 font-medium">
+              <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400 font-medium">
                 <span>Coupon ({appliedCoupon.code})</span>
                 <span>-₹{formatInr(appliedCoupon.discountAmount)}</span>
               </div>
             )}
             <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-gold">
+              <span className="text-xs font-bold uppercase tracking-wider text-gold-dark dark:text-gold">
                 {t.total} (Incl. 18% GST)
               </span>
               <div className="text-right">
                 {product.compareAtPrice && product.compareAtPrice > payableAmount && (
-                  <span className="text-xs line-through text-zinc-400 mr-2">
+                  <span className="text-xs line-through text-zinc-500 dark:text-zinc-400 mr-2">
                     ₹{formatInr(product.compareAtPrice)}
                   </span>
                 )}
-                <span className="font-display text-2xl font-bold text-gold">
+                <span className="font-display text-2xl font-bold text-gold-dark dark:text-gold">
                   ₹{formatInr(payableAmount)}
                 </span>
               </div>
@@ -556,7 +558,7 @@ export function CheckoutForm({
           </div>
 
           {error && (
-            <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">
+            <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border border-rose-300 dark:border-rose-500/30 rounded-lg px-3 py-2 font-medium">
               {error}
             </p>
           )}

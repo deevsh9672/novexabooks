@@ -101,14 +101,14 @@ function SingleVideoCard({
 
       {/* Labels Below Video */}
       <div className="space-y-1.5 text-left pt-1">
-        <span className="inline-block px-3 py-1 rounded-full bg-gold/15 border border-gold/30 text-[10px] font-bold tracking-widest uppercase text-gold">
+        <span className="inline-block px-3 py-1 rounded-full bg-gold/15 border border-gold/35 text-[10px] font-bold tracking-widest uppercase text-gold-dark dark:text-gold">
           {badge}
         </span>
         <h3 className="font-display text-lg sm:text-xl font-bold text-zinc-900 dark:text-ivory leading-snug">
           {title}
         </h3>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
+        <p className="text-xs text-zinc-600 dark:text-zinc-400 flex items-center gap-1.5">
+          <ShieldCheck className="w-3.5 h-3.5 text-gold-dark dark:text-gold shrink-0" />
           <span>
             {playback?.url
               ? playback.provider === "cloudinary"
@@ -135,7 +135,7 @@ export function VideoPreviewSection({
     <section id="preview-video" className="py-14 sm:py-20 relative">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         <div className="text-center max-w-2xl mx-auto space-y-3">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.2em] uppercase text-gold">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.2em] uppercase text-gold-dark dark:text-gold">
             <Sparkles className="w-3.5 h-3.5" />
             {t.eyebrow}
           </span>
