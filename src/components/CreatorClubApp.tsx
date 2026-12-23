@@ -116,10 +116,21 @@ interface AutomationLogRecord {
   createdAt: string;
 }
 
+interface CreatorProductSummary {
+  _id: string;
+  title: string;
+  slug: string;
+  price: number;
+  coverImage: string;
+  commissionPct: number;
+  commissionInr: number;
+}
+
 interface CreatorMePayload {
   creator: CreatorProfile;
   withdrawals: WithdrawalRecord[];
   automationLogs: AutomationLogRecord[];
+  products?: CreatorProductSummary[];
   siteUrl: string;
   oauthReady: {
     meta: boolean;
@@ -231,6 +242,12 @@ export function CreatorClubApp() {
   const [ifscCode, setIfscCode] = useState("");
   const [wdBusy, setWdBusy] = useState(false);
 
+  // Meesho-style Get Commission Link Wizard
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const [wizardPlatform, setWizardPlatform] =
+    useState<SocialPlatform>("instagram");
+  const [selectedProductId, setSelectedProductId] = useState<string>("");
+
   const notify = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 4000);
@@ -246,6 +263,9 @@ export function CreatorClubApp() {
       }
       const payload = (await res.json()) as CreatorMePayload;
       setData(payload);
+      if (payload.products?.[0]?._id) {
+        setSelectedProductId((prev) => prev || payload.products![0]._id);
+      }
 
       const c = payload.creator;
       setKeywordsDraft(c.commentSettings.keywords || ["LINK"]);
@@ -381,9 +401,15 @@ export function CreatorClubApp() {
         setErrorMsg(out.error || "Failed to link profile.");
         return;
       }
-      notify(
-        `${platform.toUpperCase()} linked! Eligibility status updated.`
-      );
+      if (out.creator?.eligibilityStatus === "eligible") {
+        notify(
+          `${platform.toUpperCase()} verified! You are ELIGIBLE — affiliate link & Auto-DM unlocked!`
+        );
+      } else {
+        notify(
+          `${platform.toUpperCase()} linked: minimum followers/subscribers not met yet.`
+        );
+      }
       await fetchMe();
     } finally {
       setLinkingPlatform(null);
@@ -835,7 +861,7 @@ export function CreatorClubApp() {
     <div className="min-h-screen flex flex-col bg-obsidian text-ivory">
       <Navbar brandName={brandConfig.name} showShop={false} />
 
-      <main className="flex-1 py-6 sm:py-10">
+      <main className="flex-1 pt-6 pb-24 sm:pt-10 md:pb-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           {toast && (
             <div className="fixed bottom-4 right-4 z-50 px-4 py-3 rounded-xl bg-gold text-obsidian-900 font-semibold text-sm shadow-xl">
@@ -956,22 +982,22 @@ export function CreatorClubApp() {
             {[
               {
                 id: "overview" as const,
-                label: "Links & QR Code",
+                label: "Get Affiliate Link & QR",
                 icon: <Link2 className="w-4 h-4" />,
               },
               {
                 id: "social" as const,
-                label: "Eligibility & Social Accounts",
+                label: "Eligibility Check",
                 icon: <ShieldCheck className="w-4 h-4" />,
               },
               {
                 id: "comments" as const,
-                label: "Comment Settings",
+                label: "AutoDM (Reel Comments)",
                 icon: <MessageSquareText className="w-4 h-4" />,
               },
               {
                 id: "withdraw" as const,
-                label: "Withdraw Money & History",
+                label: "Payments & Withdraw",
                 icon: <Wallet className="w-4 h-4" />,
               },
             ].map((item) => (
@@ -991,39 +1017,311 @@ export function CreatorClubApp() {
             ))}
           </nav>
 
-          {/* SECTION 1: LINKS & QR CODE */}
+          {/* SECTION 1: MEESHO-STYLE GET COMMISSION LINK WIZARD + LINKS & QR CODE */}
           {section === "overview" && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-7 rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 sm:p-6 space-y-5">
-                <div>
-                  <h2 className="font-display text-xl font-bold">
-                    My Book Selling Link &amp; Platform Tracking Links
-                  </h2>
-                  <p className="text-xs text-zinc-400 mt-1">
-                    Share these links in your Instagram Bio/Story, Facebook
-                    Posts, or YouTube Description. Every customer purchase via
-                    these links credits ₹{formatInr(commission.creatorCommissionInr)} to
-                    your balance.
-                  </p>
+            <div className="space-y-6">
+              {/* Meesho-Style 2-Step Get Commission Link Wizard */}
+              <div className="rounded-2xl border border-gold/35 bg-obsidian-100 p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-gold">
+                      GET COMMISSION LINK • 20% PER SALE
+                    </span>
+                    <h2 className="font-display text-xl sm:text-2xl font-bold mt-0.5">
+                      Create Affiliate Link for Story, Bio, or Video
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs">
+                    <span
+                      className={`px-2.5 py-1 rounded-full font-bold ${
+                        wizardStep >= 1
+                          ? "bg-gold text-obsidian-900"
+                          : "bg-obsidian-200 text-zinc-400"
+                      }`}
+                    >
+                      1. Platform
+                    </span>
+                    <span className="text-zinc-600">→</span>
+                    <span
+                      className={`px-2.5 py-1 rounded-full font-bold ${
+                        wizardStep >= 2
+                          ? "bg-gold text-obsidian-900"
+                          : "bg-obsidian-200 text-zinc-400"
+                      }`}
+                    >
+                      2. Select Book
+                    </span>
+                    <span className="text-zinc-600">→</span>
+                    <span
+                      className={`px-2.5 py-1 rounded-full font-bold ${
+                        wizardStep === 3
+                          ? "bg-emerald-500 text-obsidian-900"
+                          : "bg-obsidian-200 text-zinc-400"
+                      }`}
+                    >
+                      3. Share
+                    </span>
+                  </div>
                 </div>
 
                 {c.eligibilityStatus !== "eligible" && (
                   <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-200 flex items-start gap-2.5">
                     <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                     <div>
-                      Complete{" "}
+                      Instant Eligibility: Link your Instagram (≥50 followers),
+                      Facebook (≥50 followers), or YouTube (≥10 subscribers) under{" "}
                       <button
                         type="button"
                         onClick={() => setSection("social")}
                         className="underline font-bold text-gold"
                       >
-                        Eligibility &amp; Social Linking
+                        Eligibility Check
                       </button>{" "}
-                      (IG/FB ≥ 50 followers or YT ≥ 10 subscribers) to unlock
-                      live commission tracking.
+                      to activate automatic commission tracking right away (no admin wait).
                     </div>
                   </div>
                 )}
+
+                {wizardStep === 1 && (
+                  <div className="space-y-3">
+                    <p className="text-xs font-semibold text-zinc-300">
+                      Step 1: Where will you share your affiliate link?
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {(
+                        [
+                          {
+                            platform: "instagram" as const,
+                            title: "Instagram Story / Reel",
+                            desc: "Get link for Story Link Sticker & Reel Bio",
+                          },
+                          {
+                            platform: "youtube" as const,
+                            title: "YouTube Shorts / Videos",
+                            desc: "Get link for Description & Pinned Comment",
+                          },
+                          {
+                            platform: "facebook" as const,
+                            title: "Facebook Post / Reel",
+                            desc: "Get link for your Post, Reel or Bio",
+                          },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.platform}
+                          type="button"
+                          onClick={() => {
+                            setWizardPlatform(opt.platform);
+                            setWizardStep(2);
+                          }}
+                          className="rounded-2xl border border-zinc-800 hover:border-gold/60 bg-obsidian-200 p-4 text-left flex items-center gap-3 transition-all group"
+                        >
+                          <PlatformIcon platform={opt.platform} />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold text-sm group-hover:text-gold transition-colors">
+                              {opt.title}
+                            </p>
+                            <p className="text-[11px] text-zinc-400 mt-0.5">
+                              {opt.desc}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {wizardStep === 2 && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold text-zinc-300">
+                        Step 2: Select Book Product ({wizardPlatform.toUpperCase()})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep(1)}
+                        className="text-xs text-gold hover:underline"
+                      >
+                        ← Change Platform
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {(data.products && data.products.length > 0
+                        ? data.products
+                        : [
+                            {
+                              _id: "default-playbook",
+                              title: "The Novexabooks Playbook",
+                              slug: "the-novexabooks-playbook",
+                              price: 159,
+                              coverImage: "/images/book-cover.svg",
+                              commissionPct: 20,
+                              commissionInr: commission.creatorCommissionInr,
+                            },
+                          ]
+                      ).map((prod) => {
+                        const isSelected =
+                          (selectedProductId || prod._id) === prod._id;
+                        return (
+                          <button
+                            key={prod._id}
+                            type="button"
+                            onClick={() => setSelectedProductId(prod._id)}
+                            className={`rounded-2xl border p-3.5 text-left flex items-center gap-3.5 transition-all ${
+                              isSelected
+                                ? "border-gold bg-gold/10 shadow-lg shadow-gold/10"
+                                : "border-zinc-800 bg-obsidian-200 hover:border-zinc-700"
+                            }`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={prod.coverImage || "/images/book-cover.svg"}
+                              alt={prod.title}
+                              className="w-14 h-20 rounded-lg object-cover border border-gold/30 shrink-0"
+                            />
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p className="font-bold text-sm truncate">
+                                {prod.title}
+                              </p>
+                              <p className="text-base font-display font-bold text-ivory">
+                                ₹{formatInr(prod.price)}
+                              </p>
+                              <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">
+                                {prod.commissionPct}% Commission (₹
+                                {formatInr(prod.commissionInr)})
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(3)}
+                      className="w-full sm:w-auto px-8 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm shadow-lg"
+                    >
+                      Generate Affiliate Link →
+                    </button>
+                  </div>
+                )}
+
+                {wizardStep === 3 && (
+                  <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-widest text-emerald-400">
+                            LINK CREATED!
+                          </p>
+                          <h3 className="font-display text-lg font-bold">
+                            Share commission link on {wizardPlatform.toUpperCase()}
+                          </h3>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep(1)}
+                        className="text-xs text-gold hover:underline"
+                      >
+                        Create Another Link
+                      </button>
+                    </div>
+
+                    {(() => {
+                      const generatedUrl = `${mainBookLink}?src=${wizardPlatform}`;
+                      return (
+                        <>
+                          <div className="rounded-xl border border-dashed border-gold/50 bg-obsidian-200 p-3 flex items-center gap-2">
+                            <input
+                              type="text"
+                              readOnly
+                              value={generatedUrl}
+                              className="flex-1 bg-transparent text-xs sm:text-sm font-mono text-ivory outline-none truncate"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => copyText("wizardlink", generatedUrl)}
+                              className="px-4 py-2 rounded-lg bg-gold-gradient text-obsidian-900 font-bold text-xs shrink-0"
+                            >
+                              {copiedKey === "wizardlink" ? "COPIED ✓" : "COPY"}
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                copyText("wizardstory", generatedUrl);
+                                if (typeof navigator !== "undefined" && navigator.share) {
+                                  await navigator
+                                    .share({
+                                      title: "The Novexabooks Playbook (₹159)",
+                                      text: "Read & unlock this 16-page Wealth Playbook:",
+                                      url: generatedUrl,
+                                    })
+                                    .catch(() => {});
+                                } else {
+                                  notify(
+                                    "Link copied! Open Instagram → Add to Story → Tap Sticker → LINK → Paste & Share."
+                                  );
+                                }
+                              }}
+                              className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 text-white font-bold text-xs inline-flex items-center justify-center gap-2 shadow"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>
+                                {wizardPlatform === "instagram"
+                                  ? "Share on Insta Story / WhatsApp"
+                                  : `Share ${wizardPlatform} Link`}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setSection("comments")}
+                              className="px-4 py-2.5 rounded-xl border border-gold/40 text-gold text-xs font-semibold"
+                            >
+                              Setup Reel Auto-DM Keywords →
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-zinc-800 text-[11px] text-zinc-300">
+                            <div className="rounded-xl bg-obsidian-200 p-3">
+                              <strong className="text-gold">Step 1:</strong> Copy link &amp; open Instagram Story / Reel
+                            </div>
+                            <div className="rounded-xl bg-obsidian-200 p-3">
+                              <strong className="text-gold">Step 2:</strong> Tap Sticker → choose{" "}
+                              <span className="px-1.5 py-0.5 rounded bg-white text-black font-bold text-[10px]">
+                                🔗 LINK
+                              </span>{" "}
+                              and paste URL
+                            </div>
+                            <div className="rounded-xl bg-obsidian-200 p-3">
+                              <strong className="text-gold">Step 3:</strong> Every ₹159 buyer from your link earns you ₹26.95!
+                            </div>
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-7 rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-xl font-bold">
+                    All Ready-to-Use Affiliate &amp; Platform Links
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Share these links anywhere — Stories, Reels, WhatsApp, YouTube
+                    Shorts, or Bio. Every buyer credits ₹
+                    {formatInr(commission.creatorCommissionInr)} to your account.
+                  </p>
+                </div>
 
                 <div className="space-y-3">
                   {[
@@ -1123,6 +1421,7 @@ export function CreatorClubApp() {
                   </a>
                 )}
               </div>
+              </div>
             </div>
           )}
 
@@ -1135,17 +1434,11 @@ export function CreatorClubApp() {
                     Eligibility Check &amp; Official Social Linking
                   </h2>
                   <p className="text-xs text-zinc-400 mt-1">
-                    Minimum rules: Instagram ≥ 50 Followers • Facebook ≥ 50
+                    Automatic Rules: Instagram ≥ 50 Followers • Facebook ≥ 50
                     Followers • YouTube ≥ 10 Subscribers.{" "}
                     <strong className="text-emerald-300">
-                      We NEVER ask for your social media password.
-                    </strong>{" "}
-                    {!data.oauthReady.meta && !data.oauthReady.google && (
-                      <span className="text-zinc-300">
-                        YouTube channels check publicly when reachable; Admin
-                        also verifies handles directly in /admin.
-                      </span>
-                    )}
+                      Instant Eligibility — NO Admin Wait &amp; NO Social Password!
+                    </strong>
                   </p>
                 </div>
                 <span
@@ -1209,15 +1502,10 @@ export function CreatorClubApp() {
                           text: "ELIGIBLE",
                           cls: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
                         }
-                      : acc.verifiedBy === "pending_admin"
-                        ? {
-                            text: "PENDING ADMIN CHECK",
-                            cls: "border-amber-500/40 bg-amber-500/15 text-amber-300",
-                          }
-                        : {
-                            text: "NOT ELIGIBLE",
-                            cls: "border-rose-500/40 bg-rose-500/15 text-rose-300",
-                          };
+                      : {
+                          text: "NOT ELIGIBLE",
+                          cls: "border-rose-500/40 bg-rose-500/15 text-rose-300",
+                        };
 
                   return (
                     <div
@@ -1380,15 +1668,57 @@ export function CreatorClubApp() {
                 className="lg:col-span-7 rounded-2xl border border-zinc-800 bg-obsidian-100 p-5 sm:p-6 space-y-5"
               >
                 <div>
-                  <h2 className="font-display text-xl font-bold">
-                    Comment Settings (Auto-DM &amp; Reply Automation)
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-gold">
+                    MEESHO-STYLE REEL AUTODM
+                  </span>
+                  <h2 className="font-display text-xl font-bold mt-0.5">
+                    Send Commission Links Automatically to Reel Comments &amp; DMs
                   </h2>
                   <p className="text-xs text-zinc-400 mt-1">
-                    Tell viewers: &ldquo;Jise yeh kitab kharidni hai, comment me{" "}
-                    <strong className="text-gold">LINK</strong> likhein.&rdquo;
-                    Matched Instagram &amp; Facebook comments auto-DM your link;
-                    YouTube replies &amp; pinned copy stay ready.
+                    अपनी Instagram Reel में बोलें: &ldquo;जिसे यह किताब पढ़नी है, कमेंट में{" "}
+                    <strong className="text-gold">BOOK</strong>,{" "}
+                    <strong className="text-gold">LINK</strong> या{" "}
+                    <strong className="text-gold">BUY</strong> लिखें — आपके DM में ऑटोमैटिक बुक का लिंक पहुंच जाएगा!&rdquo;
                   </p>
+                </div>
+
+                {/* Live Instagram DM Preview Bubble + Copy Reel Caption */}
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                      Instagram DM Card Preview (When Viewer Comments Keyword)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(
+                          "reelcap",
+                          `जिसे यह 16-पेज डिजिटल बुक पढ़नी है, कमेंट में BOOK या LINK लिखें 👇 आपके DM में तुरंत बुक का लिंक मिल जाएगा!`
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-lg border border-gold/40 text-gold text-[11px] font-semibold"
+                    >
+                      {copiedKey === "reelcap" ? "Copied ✓" : "Copy Reel Caption"}
+                    </button>
+                  </div>
+                  <div className="rounded-xl bg-obsidian-200 border border-zinc-800 p-3 flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/book-cover.svg"
+                      alt="Book DM Card"
+                      className="w-10 h-14 rounded object-cover border border-gold/30 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1 text-xs space-y-0.5">
+                      <p className="font-bold text-ivory truncate">
+                        The Novexabooks Playbook (₹159)
+                      </p>
+                      <p className="text-zinc-300 line-clamp-2">
+                        {(dmTemplateDraft || "Get instant access here: {{link}}")
+                          .replace(/\{\{link\}\}/g, igBookLink)
+                          .replace(/\{\{BOOK_LINK\}\}/g, igBookLink)}
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Keywords */}
@@ -1896,6 +2226,30 @@ export function CreatorClubApp() {
       </main>
 
       <Footer brandName={brandConfig.name} />
+
+      {/* Meesho-Style Mobile Bottom Nav */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-gold/25 bg-obsidian-100/95 backdrop-blur-md grid grid-cols-4 gap-1 px-2 py-2">
+        {[
+          { id: "overview" as const, label: "Get Link", icon: <Link2 className="w-4 h-4" /> },
+          { id: "social" as const, label: "Eligibility", icon: <ShieldCheck className="w-4 h-4" /> },
+          { id: "comments" as const, label: "AutoDM", icon: <MessageSquareText className="w-4 h-4" /> },
+          { id: "withdraw" as const, label: "Payments", icon: <Wallet className="w-4 h-4" /> },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setSection(item.id)}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold transition-colors ${
+              section === item.id
+                ? "text-gold bg-gold/15"
+                : "text-zinc-400 hover:text-ivory"
+            }`}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

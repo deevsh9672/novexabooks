@@ -63,14 +63,33 @@ describe("Creator Club eligibility thresholds & keyword matcher", () => {
     expect(evaluateSocialEligibility(okYt)).toBe("eligible");
     expect(okYt.youtube.eligible).toBe(true);
 
-    const pendingIg = emptySocials();
-    pendingIg.instagram = {
+    const autoIg = emptySocials();
+    autoIg.instagram = {
       connected: true,
       followersCount: 55,
       verifiedBy: "pending_admin",
       eligible: false,
     };
-    expect(evaluateSocialEligibility(pendingIg)).toBe("pending");
+    expect(evaluateSocialEligibility(autoIg)).toBe("eligible");
+    expect(autoIg.instagram.eligible).toBe(true);
+
+    const lowIg = emptySocials();
+    lowIg.instagram = {
+      connected: true,
+      followersCount: 49,
+      verifiedBy: "oauth",
+      eligible: false,
+    };
+    expect(evaluateSocialEligibility(lowIg)).toBe("not_eligible");
+
+    const adminRejected = emptySocials();
+    adminRejected.instagram = {
+      connected: true,
+      followersCount: 200,
+      verifiedBy: "admin",
+      eligible: false,
+    };
+    expect(evaluateSocialEligibility(adminRejected)).toBe("not_eligible");
   });
 
   it("matches whole-word comment keywords case-insensitively", () => {

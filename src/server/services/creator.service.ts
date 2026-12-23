@@ -135,8 +135,7 @@ export function sanitizeCreatorForClient(
 export function evaluateSocialEligibility(
   socialAccounts: Record<SocialPlatform, Partial<DemoSocialAccount>>
 ): "eligible" | "not_eligible" | "pending" {
-  let hasVerifiedEligible = false;
-  let hasPendingAdmin = false;
+  let hasEligible = false;
   let hasConnectedNotEligible = false;
 
   for (const plat of ["instagram", "facebook", "youtube"] as SocialPlatform[]) {
@@ -145,27 +144,24 @@ export function evaluateSocialEligibility(
     const minReq = ELIGIBILITY_THRESHOLDS[plat];
     const meetsThreshold = Number(acc.followersCount || 0) >= minReq;
 
-    if (acc.verifiedBy === "oauth" || acc.verifiedBy === "admin") {
-      if (meetsThreshold) {
-        acc.eligible = true;
-        hasVerifiedEligible = true;
-      } else {
-        acc.eligible = false;
-        hasConnectedNotEligible = true;
-      }
-    } else if (acc.verifiedBy === "pending_admin") {
-      if (!meetsThreshold) {
-        acc.eligible = false;
-        hasConnectedNotEligible = true;
-      } else {
-        acc.eligible = false;
-        hasPendingAdmin = true;
-      }
+    // Respect explicit Admin rejection override if Admin manually rejected this channel
+    if (acc.verifiedBy === "admin" && acc.eligible === false) {
+      acc.eligible = false;
+      hasConnectedNotEligible = true;
+      continue;
+    }
+
+    // Automatic instant eligibility: >= threshold immediately unlocks Affiliate & Auto-DM
+    if (meetsThreshold) {
+      acc.eligible = true;
+      hasEligible = true;
+    } else {
+      acc.eligible = false;
+      hasConnectedNotEligible = true;
     }
   }
 
-  if (hasVerifiedEligible) return "eligible";
-  if (hasPendingAdmin) return "pending";
+  if (hasEligible) return "eligible";
   if (hasConnectedNotEligible) return "not_eligible";
   return "pending";
 }
@@ -430,7 +426,9 @@ export async function linkCreatorSocialProfile(params: {
   let finalFollowers = params.followersCount;
   let finalHandle = params.handle.trim();
   let accountId = params.oauthPayload?.accountId || "";
-  let verifiedBy: "oauth" | "pending_admin" = params.oauthPayload ? "oauth" : "pending_admin";
+  let verifiedBy: "oauth" | "pending_admin" = params.oauthPayload
+    ? "oauth"
+    : "pending_admin";
 
   if (!params.oauthPayload && params.platform === "youtube") {
     const liveYt = await fetchLiveYouTubeSubscribers(params.profileUrl, params.handle);
@@ -452,7 +450,7 @@ export async function linkCreatorSocialProfile(params: {
     accountId: accountId || undefined,
     followersCount: finalFollowers,
     verifiedBy,
-    eligible: verifiedBy === "oauth" ? meetsThreshold : false,
+    eligible: meetsThreshold,
     encryptedAccessToken: params.oauthPayload?.accessToken
       ? encryptSecret(params.oauthPayload.accessToken)
       : undefined,

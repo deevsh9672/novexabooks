@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
+import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb } from "@/server/lib/demo-store";
-import { CommentAutomationLog, CreatorWithdrawal } from "@/server/models";
+import { getCreatorCommissionBreakdown } from "@/lib/pricing";
+import {
+  CommentAutomationLog,
+  CreatorWithdrawal,
+  Product,
+} from "@/server/models";
 import {
   getVerifiedCreator,
   sanitizeCreatorForClient,
@@ -18,6 +24,13 @@ export async function GET(req: Request) {
 
   let withdrawals = [];
   let automationLogs = [];
+  let rawProducts: Array<{
+    _id: unknown;
+    title: string;
+    slug: string;
+    price: number;
+    coverImage?: string;
+  }> = [];
 
   if (ctx.isDemo) {
     const db = readDemoDb();
@@ -27,8 +40,10 @@ export async function GET(req: Request) {
     automationLogs = db.commentAutomationLogs
       .filter((l) => l.creatorId === creator._id)
       .slice(0, 20);
+    rawProducts = db.products.filter((p) => p.published);
   } else {
-    [withdrawals, automationLogs] = await Promise.all([
+    await tryConnectDB();
+    [withdrawals, automationLogs, rawProducts] = await Promise.all([
       CreatorWithdrawal.find({ creatorId: creator._id })
         .sort({ createdAt: -1 })
         .limit(50)
@@ -37,13 +52,31 @@ export async function GET(req: Request) {
         .sort({ createdAt: -1 })
         .limit(20)
         .lean(),
+      Product.find({ published: true })
+        .sort({ featured: -1, createdAt: -1 })
+        .select("title slug price coverImage")
+        .lean(),
     ]);
   }
+
+  const products = rawProducts.map((p) => {
+    const breakdown = getCreatorCommissionBreakdown(p.price || 159, true);
+    return {
+      _id: String(p._id),
+      title: p.title,
+      slug: p.slug,
+      price: p.price || 159,
+      coverImage: p.coverImage || "/images/book-cover.svg",
+      commissionPct: 20,
+      commissionInr: breakdown.creatorCommissionInr,
+    };
+  });
 
   return NextResponse.json({
     creator,
     withdrawals,
     automationLogs,
+    products,
     siteUrl,
     oauthReady: {
       meta: Boolean(serverEnv.metaAppId && serverEnv.metaAppSecret),
