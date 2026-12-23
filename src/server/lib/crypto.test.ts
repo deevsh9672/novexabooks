@@ -26,8 +26,8 @@ describe("crypto security helpers", () => {
     expect(decoded?.page).toBe(4);
     expect(decoded?.grantId).toBe("abc");
 
-    // Tampered token must fail
-    const tampered = token.slice(0, -2) + "ff";
+    // Tampered token must fail (ensure mutated suffix always differs from token)
+    const tampered = token.slice(0, -2) + (token.endsWith("ff") ? "aa" : "ff");
     expect(verifySignedPayload(tampered, secret)).toBeNull();
   });
 

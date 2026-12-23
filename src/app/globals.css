@@ -156,13 +156,20 @@ body {
 .video-orbit-ring {
   background: conic-gradient(
     from 0deg,
-    #fbe8a6 0deg,
+    rgba(212, 175, 55, 0.12) 0deg,
+    rgba(212, 175, 55, 0.12) 55deg,
     #d4af37 85deg,
-    rgba(212, 175, 55, 0.14) 170deg,
-    #ecc03e 260deg,
-    #fbe8a6 360deg
+    #fff4c2 105deg,
+    #d4af37 125deg,
+    rgba(212, 175, 55, 0.12) 155deg,
+    rgba(212, 175, 55, 0.12) 235deg,
+    #d4af37 265deg,
+    #fff4c2 285deg,
+    #d4af37 305deg,
+    rgba(212, 175, 55, 0.12) 335deg,
+    rgba(212, 175, 55, 0.12) 360deg
   );
-  animation: circleOrbitSpin 8s linear infinite;
+  animation: circleOrbitSpin 5.5s linear infinite;
 }
 
 .video-pulse-halo {
