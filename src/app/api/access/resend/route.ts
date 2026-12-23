@@ -9,6 +9,7 @@ import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
 import {
   diagnoseEmailDeliveryError,
   sendAccessResendEmail,
+  sendPasswordResetEmail,
 } from "@/server/services/email.service";
 
 async function sendAccessLinkOrError(params: {
@@ -17,12 +18,28 @@ async function sendAccessLinkOrError(params: {
   productTitle: string;
   orderNumber: string;
   accessUrl: string;
+  mode: "magic" | "forgot_password";
 }): Promise<NextResponse | null> {
   try {
-    await sendAccessResendEmail(params);
+    if (params.mode === "forgot_password") {
+      await sendPasswordResetEmail({
+        to: params.to,
+        customerName: params.customerName,
+        accountLabel: "Book Reader Account",
+        resetUrl: params.accessUrl,
+      });
+    } else {
+      await sendAccessResendEmail({
+        to: params.to,
+        customerName: params.customerName,
+        productTitle: params.productTitle,
+        orderNumber: params.orderNumber,
+        accessUrl: params.accessUrl,
+      });
+    }
     return null;
   } catch (mailErr) {
-    console.error("Resend access email failed:", mailErr);
+    console.error("Resend/reset access email failed:", mailErr);
     return NextResponse.json(
       { error: diagnoseEmailDeliveryError(mailErr) },
       { status: 502 }
@@ -50,6 +67,7 @@ export async function POST(req: Request) {
       );
     }
 
+    const { mode } = parsed.data;
     const { siteUrl } = resolveSiteOrigin(req);
     const conn = await tryConnectDB();
     if (!conn) {
@@ -83,13 +101,15 @@ export async function POST(req: Request) {
           }
           writeDemoDb(db);
           if (product) {
-            const accessUrl = `${siteUrl.replace(/\/+$/, "")}/access/${rawToken}`;
+            const suffix = mode === "forgot_password" ? "?reset=1" : "";
+            const accessUrl = `${siteUrl.replace(/\/+$/, "")}/access/${rawToken}${suffix}`;
             const mailErrorRes = await sendAccessLinkOrError({
               to: user.email,
               customerName: user.name,
               productTitle: product.title,
               orderNumber: paidOrder.orderNumber,
               accessUrl,
+              mode,
             });
             if (mailErrorRes) return mailErrorRes;
           }
@@ -98,7 +118,9 @@ export async function POST(req: Request) {
       return NextResponse.json({
         ok: true,
         message:
-          "If a verified purchase exists for that email, a fresh private reader link has been sent.",
+          mode === "forgot_password"
+            ? "If a verified purchase exists for that email, a password reset link has been sent to your inbox."
+            : "If a verified purchase exists for that email, a fresh private reader link has been sent.",
       });
     }
 
@@ -129,13 +151,15 @@ export async function POST(req: Request) {
         );
 
         if (product) {
-          const accessUrl = `${siteUrl.replace(/\/+$/, "")}/access/${rawToken}`;
+          const suffix = mode === "forgot_password" ? "?reset=1" : "";
+          const accessUrl = `${siteUrl.replace(/\/+$/, "")}/access/${rawToken}${suffix}`;
           const mailErrorRes = await sendAccessLinkOrError({
             to: user.email,
             customerName: user.name,
             productTitle: product.title,
             orderNumber: paidOrder.orderNumber,
             accessUrl,
+            mode,
           });
           if (mailErrorRes) return mailErrorRes;
         }
@@ -145,7 +169,9 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       message:
-        "If a verified purchase exists for that email, a fresh private reader link has been sent.",
+        mode === "forgot_password"
+          ? "If a verified purchase exists for that email, a password reset link has been sent to your inbox."
+          : "If a verified purchase exists for that email, a fresh private reader link has been sent.",
     });
   } catch {
     return NextResponse.json(

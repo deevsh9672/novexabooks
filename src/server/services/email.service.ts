@@ -9,6 +9,8 @@ import { AccessResendEmail } from "../emails/AccessResendEmail";
 import { RefundNoticeEmail } from "../emails/RefundNoticeEmail";
 import { AbandonedCheckoutEmail } from "../emails/AbandonedCheckoutEmail";
 import { WelcomeSubscriberEmail } from "../emails/WelcomeSubscriberEmail";
+import { PasswordResetEmail } from "../emails/PasswordResetEmail";
+import { PasswordChangedEmail } from "../emails/PasswordChangedEmail";
 
 export function isBrevoConfigured(): boolean {
   const key = serverEnv.brevoApiKey.trim();
@@ -365,5 +367,47 @@ export async function sendWelcomeSubscriberEmail(params: {
       supportEmail: brandConfig.supportEmail,
     }),
     devMeta: { code },
+  });
+}
+
+export async function sendPasswordResetEmail(params: {
+  to: string;
+  customerName: string;
+  accountLabel: string;
+  resetUrl: string;
+}) {
+  return dispatchEmail({
+    to: params.to,
+    toName: params.customerName,
+    subject: `Reset your ${brandConfig.name} password (${params.accountLabel})`,
+    react: PasswordResetEmail({
+      brandName: brandConfig.name,
+      customerName: params.customerName,
+      accountLabel: params.accountLabel,
+      resetUrl: params.resetUrl,
+      supportEmail: brandConfig.supportEmail,
+    }),
+    devMeta: { resetUrl: params.resetUrl, accountLabel: params.accountLabel },
+  });
+}
+
+export async function sendPasswordChangedEmail(params: {
+  to: string;
+  customerName: string;
+  accountLabel: string;
+  loginUrl: string;
+}) {
+  return dispatchEmail({
+    to: params.to,
+    toName: params.customerName,
+    subject: `Your ${brandConfig.name} password was updated`,
+    react: PasswordChangedEmail({
+      brandName: brandConfig.name,
+      customerName: params.customerName,
+      accountLabel: params.accountLabel,
+      loginUrl: params.loginUrl,
+      supportEmail: brandConfig.supportEmail,
+    }),
+    devMeta: { accountLabel: params.accountLabel },
   });
 }

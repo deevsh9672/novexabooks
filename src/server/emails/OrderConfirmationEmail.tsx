@@ -57,9 +57,9 @@ export function OrderConfirmationEmail({
             </Button>
           </Section>
           <Text style={muted}>
-            No password is needed. Your private link works on up to 3 devices
-            and carries your personal watermark. Bookmark your reader link or
-            request a fresh link anytime via the Access My Book page.
+            Click above to open your book immediately and set your personal
+            password for future Email + Password sign-ins. Your private link
+            works on up to 3 devices and carries your personal watermark.
           </Text>
           <Hr style={hr} />
           <Text style={footer}>

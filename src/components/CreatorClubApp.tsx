@@ -12,6 +12,7 @@ import {
   Download,
   ExternalLink,
   IndianRupee,
+  KeyRound,
   Link2,
   LogOut,
   MessageSquareText,
@@ -177,7 +178,9 @@ export function CreatorClubApp() {
   const [errorMsg, setErrorMsg] = useState("");
 
   // Auth form state
-  const [authMode, setAuthMode] = useState<"register" | "login">("register");
+  const [authMode, setAuthMode] = useState<
+    "register" | "login" | "forgot" | "reset"
+  >("register");
   const [regForm, setRegForm] = useState({
     name: "",
     phone: "",
@@ -185,6 +188,15 @@ export function CreatorClubApp() {
     password: "",
   });
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotMessage, setForgotMessage] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [resetNewPwd, setResetNewPwd] = useState("");
+  const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [currentPwd, setCurrentPwd] = useState("");
+  const [newAccountPwd, setNewAccountPwd] = useState("");
+  const [pwdMsg, setPwdMsg] = useState("");
+  const [pwdBusy, setPwdBusy] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
 
   // Dashboard UI nav section
@@ -311,7 +323,105 @@ export function CreatorClubApp() {
 
   useEffect(() => {
     fetchMe();
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const rt = sp.get("resetToken");
+      if (rt) {
+        setResetToken(rt);
+        setAuthMode("reset");
+      }
+    }
   }, [fetchMe]);
+
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg("");
+    setForgotMessage("");
+    setAuthBusy(true);
+    try {
+      const res = await fetch("/api/creator/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: forgotEmail }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setErrorMsg(out.error || "Could not send password reset email.");
+        return;
+      }
+      setForgotMessage(
+        out.message ||
+          "Password reset link sent via Brevo. Check your inbox."
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg("");
+    setAuthBusy(true);
+    try {
+      const res = await fetch("/api/creator/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: resetToken, password: resetNewPwd }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setErrorMsg(out.error || "Could not reset password.");
+        return;
+      }
+      setResetToken("");
+      setResetNewPwd("");
+      setAuthMode("login");
+      setForgotMessage(
+        out.emailWarning
+          ? `Password updated! (${out.emailWarning})`
+          : "Password updated! Confirmation sent to your email. Sign in now."
+      );
+      if (typeof window !== "undefined") {
+        window.history.replaceState({}, "", "/creator-club");
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwdMsg("");
+    setPwdBusy(true);
+    try {
+      const res = await fetch("/api/creator/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: currentPwd,
+          newPassword: newAccountPwd,
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setPwdMsg(out.error || "Could not change password.");
+        return;
+      }
+      setCurrentPwd("");
+      setNewAccountPwd("");
+      setPwdMsg(
+        out.emailWarning
+          ? `Password updated! (${out.emailWarning})`
+          : "Password updated & confirmation sent via Brevo!"
+      );
+      setTimeout(() => {
+        setPwdModalOpen(false);
+        setPwdMsg("");
+      }, out.emailWarning ? 4000 : 1800);
+    } finally {
+      setPwdBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!data?.creator) return;
@@ -771,8 +881,87 @@ export function CreatorClubApp() {
                         : "Register & Open Creator Dashboard →"}
                     </button>
                   </form>
+                ) : authMode === "forgot" ? (
+                  <form onSubmit={handleForgotPassword} className="space-y-4">
+                    <p className="text-xs text-zinc-300 leading-relaxed">
+                      Enter your Creator Club email address. We will send you a
+                      password reset link via Brevo.
+                    </p>
+                    <div>
+                      <label className="text-xs text-zinc-400 uppercase tracking-wider">
+                        Registered Email ID
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="creator@novexabooks.com"
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                        className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
+                      />
+                    </div>
+                    {forgotMessage && (
+                      <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300">
+                        {forgotMessage}
+                      </div>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={authBusy}
+                      className="w-full py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm hover:brightness-105 transition-all disabled:opacity-60"
+                    >
+                      {authBusy
+                        ? "Sending Reset Email..."
+                        : "Send Password Reset Link →"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode("login");
+                        setErrorMsg("");
+                        setForgotMessage("");
+                      }}
+                      className="w-full text-xs text-zinc-400 hover:text-gold"
+                    >
+                      ← Back to Creator Login
+                    </button>
+                  </form>
+                ) : authMode === "reset" ? (
+                  <form onSubmit={handleResetPassword} className="space-y-4">
+                    <p className="text-xs text-zinc-300">
+                      Set a new password for your Creator Club account.
+                    </p>
+                    <div>
+                      <label className="text-xs text-zinc-400 uppercase tracking-wider">
+                        New Password (min 6 characters)
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        placeholder="Enter new password"
+                        value={resetNewPwd}
+                        onChange={(e) => setResetNewPwd(e.target.value)}
+                        className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={authBusy}
+                      className="w-full py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm hover:brightness-105 transition-all disabled:opacity-60"
+                    >
+                      {authBusy
+                        ? "Updating Password..."
+                        : "Update Password & Login →"}
+                    </button>
+                  </form>
                 ) : (
                   <form onSubmit={handleLogin} className="space-y-4">
+                    {forgotMessage && (
+                      <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300">
+                        {forgotMessage}
+                      </div>
+                    )}
                     <div>
                       <label className="text-xs text-zinc-400 uppercase tracking-wider">
                         Email ID
@@ -805,6 +994,20 @@ export function CreatorClubApp() {
                         }
                         className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
                       />
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMode("forgot");
+                          setForgotEmail(loginForm.email);
+                          setErrorMsg("");
+                          setForgotMessage("");
+                        }}
+                        className="text-xs text-gold hover:underline font-medium"
+                      >
+                        Forgot Password?
+                      </button>
                     </div>
                     <button
                       type="submit"
@@ -901,7 +1104,7 @@ export function CreatorClubApp() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Link
                 href={`/book/${c.creatorSlug}`}
                 target="_blank"
@@ -910,6 +1113,17 @@ export function CreatorClubApp() {
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Preview Book Link</span>
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setPwdMsg("");
+                  setPwdModalOpen(true);
+                }}
+                className="px-3.5 py-2 rounded-xl border border-zinc-700 text-xs font-semibold text-zinc-200 hover:border-gold/50 hover:text-gold inline-flex items-center gap-1.5"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Change Password</span>
+              </button>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -2234,6 +2448,61 @@ export function CreatorClubApp() {
       </main>
 
       <Footer brandName={brandConfig.name} />
+
+      {/* Creator Change Password Modal */}
+      {pwdModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-gold/35 bg-obsidian-100 p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-xl font-bold flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-gold" />
+                <span>Change Creator Password</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPwdModalOpen(false)}
+                className="text-xs text-zinc-400 hover:text-gold"
+              >
+                Close
+              </button>
+            </div>
+            <p className="text-xs text-zinc-400">
+              Confirmation email will be sent to <strong>{c.email}</strong> via Brevo.
+            </p>
+            <form onSubmit={handleChangePassword} className="space-y-3">
+              <input
+                type="password"
+                required
+                value={currentPwd}
+                onChange={(e) => setCurrentPwd(e.target.value)}
+                placeholder="Current password"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={newAccountPwd}
+                onChange={(e) => setNewAccountPwd(e.target.value)}
+                placeholder="New password (min 6 characters)"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold outline-none"
+              />
+              {pwdMsg && <p className="text-xs text-gold">{pwdMsg}</p>}
+              <button
+                type="submit"
+                disabled={pwdBusy}
+                className="w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm disabled:opacity-60"
+              >
+                {pwdBusy ? "Updating..." : "Save New Password"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Meesho-Style Mobile Bottom Nav */}
       <div className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-gold/25 bg-obsidian-100/95 backdrop-blur-md grid grid-cols-4 gap-1 px-2 py-2">

@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import React, { Suspense, useEffect, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -11,10 +11,12 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-export default function ActivateMagicTokenPage() {
+function ActivateMagicTokenContent() {
   const params = useParams<{ token: string }>();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const token = params?.token || "";
+  const resetMode = searchParams.get("reset") === "1";
 
   const [state, setState] = useState<
     "verifying" | "set_password" | "device_limit" | "error"
@@ -35,7 +37,7 @@ export default function ActivateMagicTokenPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        if (!data.hasPassword) {
+        if (resetMode || !data.hasPassword) {
           setEmail(data.email || "");
           setState("set_password");
           return;
@@ -79,7 +81,7 @@ export default function ActivateMagicTokenPage() {
   useEffect(() => {
     if (token) activate(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, resetMode]);
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian-radial">
@@ -103,11 +105,23 @@ export default function ActivateMagicTokenPage() {
                 <KeyRound className="w-6 h-6 text-gold" />
               </div>
               <h1 className="font-display text-2xl font-bold">
-                Set Your Account Password
+                {resetMode
+                  ? "Reset Your Account Password"
+                  : "Set Your Account Password"}
               </h1>
               <p className="text-xs text-zinc-400">
-                Your purchase for <strong>{email}</strong> is unlocked! Set a
-                password so you can sign back in anytime after logging out.
+                {resetMode ? (
+                  <>
+                    Enter a new password for <strong>{email}</strong> to
+                    immediately access your book.
+                  </>
+                ) : (
+                  <>
+                    Your purchase for <strong>{email}</strong> is unlocked! Set
+                    a password so you can sign back in anytime after logging
+                    out.
+                  </>
+                )}
               </p>
             </div>
 
@@ -117,7 +131,11 @@ export default function ActivateMagicTokenPage() {
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Create password (min 6 characters)"
+              placeholder={
+                resetMode
+                  ? "Enter new password (min 6 characters)"
+                  : "Create password (min 6 characters)"
+              }
               className="w-full px-3.5 py-3 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
             />
 
@@ -181,5 +199,19 @@ export default function ActivateMagicTokenPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function ActivateMagicTokenPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian-radial">
+          <Loader2 className="w-10 h-10 text-gold animate-spin" />
+        </div>
+      }
+    >
+      <ActivateMagicTokenContent />
+    </Suspense>
   );
 }

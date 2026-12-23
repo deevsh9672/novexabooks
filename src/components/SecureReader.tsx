@@ -535,13 +535,17 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
         setPwdStatus(data.error || "Failed to save password");
         return;
       }
-      setPwdStatus("Password saved! You can now log in anytime with Email + Password.");
+      setPwdStatus(
+        data.emailWarning
+          ? `Password saved! (${data.emailWarning})`
+          : "Password saved & confirmation sent to your email!"
+      );
       setNewPassword("");
       if (manifest) setManifest({ ...manifest, hasPassword: true });
       setTimeout(() => {
         setPwdModalOpen(false);
         setPwdStatus("");
-      }, 1500);
+      }, data.emailWarning ? 4000 : 1800);
     } catch {
       setPwdStatus("Network error.");
     }
@@ -715,7 +719,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">
-                    {manifest.hasPassword ? "Password" : "Set Password"}
+                    {manifest.hasPassword ? "Change Password" : "Set Password"}
                   </span>
                 </button>
 

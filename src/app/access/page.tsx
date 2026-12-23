@@ -24,8 +24,9 @@ export default function AccessMyBookPage() {
   const [loginError, setLoginError] = useState("");
   const [deviceLimitHit, setDeviceLimitHit] = useState(false);
 
-  // Magic Link Resend / Set Password
+  // Magic Link Resend / Forgot Password
   const [magicEmail, setMagicEmail] = useState("");
+  const [magicMode, setMagicMode] = useState<"magic" | "forgot_password">("magic");
   const [magicLoading, setMagicLoading] = useState(false);
   const [magicMessage, setMagicMessage] = useState("");
   const [magicError, setMagicError] = useState("");
@@ -74,15 +75,18 @@ export default function AccessMyBookPage() {
       const res = await fetch("/api/access/resend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: magicEmail }),
+        body: JSON.stringify({ email: magicEmail, mode: magicMode }),
       });
       const data = await res.json();
       if (!res.ok) {
         setMagicError(data.error || "Unable to send access link.");
       } else {
         setMagicMessage(
-          data.message +
-            " Open the email link to read immediately and set/reset your password."
+          magicMode === "forgot_password"
+            ? data.message +
+                " Open the email link to enter your new password."
+            : data.message +
+                " Open the email link to read immediately and set/reset your password."
         );
         setMagicEmail("");
       }
@@ -129,7 +133,12 @@ export default function AccessMyBookPage() {
           </button>
           <button
             type="button"
-            onClick={() => setTab("magic")}
+            onClick={() => {
+              setTab("magic");
+              setMagicMode("magic");
+              setMagicError("");
+              setMagicMessage("");
+            }}
             className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
               tab === "magic"
                 ? "bg-gold-gradient text-obsidian-900"
@@ -137,7 +146,11 @@ export default function AccessMyBookPage() {
             }`}
           >
             <Mail className="w-3.5 h-3.5" />
-            <span>Magic Link / Set Password</span>
+            <span>
+              {magicMode === "forgot_password" && tab === "magic"
+                ? "Forgot / Reset Password"
+                : "Magic Link / Forgot"}
+            </span>
           </button>
         </div>
 
@@ -177,6 +190,22 @@ export default function AccessMyBookPage() {
               <ArrowRight className="w-4 h-4" />
             </button>
 
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("magic");
+                  setMagicMode("forgot_password");
+                  setMagicEmail(loginEmail);
+                  setMagicError("");
+                  setMagicMessage("");
+                }}
+                className="text-xs text-gold hover:underline font-medium"
+              >
+                Forgot Password? Reset via Email →
+              </button>
+            </div>
+
             {loginError && (
               <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-400 space-y-2">
                 <p>{loginError}</p>
@@ -211,7 +240,13 @@ export default function AccessMyBookPage() {
               disabled={magicLoading}
               className="w-full py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-60"
             >
-              <span>{magicLoading ? "Sending Link..." : "Email Magic Link & Set Password"}</span>
+              <span>
+                {magicLoading
+                  ? "Sending Email..."
+                  : magicMode === "forgot_password"
+                    ? "Send Password Reset Email →"
+                    : "Email Magic Link & Set Password"}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </button>
 

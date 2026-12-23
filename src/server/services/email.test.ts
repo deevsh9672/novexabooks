@@ -5,6 +5,8 @@ import {
   isSmtpConfigured,
   resolveEmailProvider,
   sendOrderConfirmationEmail,
+  sendPasswordChangedEmail,
+  sendPasswordResetEmail,
   sendViaBrevo,
 } from "./email.service";
 
@@ -163,5 +165,41 @@ describe("Brevo transactional email service", () => {
         new Error("Resend API error (403): You can only send testing emails to your own email address")
       )
     ).toContain("resend.com/domains");
+  });
+
+  it("sends forgot-password reset and change-password security emails via Brevo", async () => {
+    process.env.EMAIL_PROVIDER = "brevo";
+    process.env.BREVO_API_KEY = "xkeysib-live-unit-test";
+    process.env.EMAIL_FROM_NAME = "novexabooks Press";
+    process.env.EMAIL_FROM_ADDRESS = "novexabook22@gmail.com";
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ messageId: "<brevo-sec-1>" }),
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const resetRes = await sendPasswordResetEmail({
+      to: "user@example.in",
+      customerName: "Aarav",
+      accountLabel: "Book Reader Account",
+      resetUrl: "https://novexabooks.com/access/tok123?reset=1",
+    });
+    expect(resetRes).toMatchObject({ ok: true, provider: "brevo" });
+    const resetBody = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(resetBody.sender.email).toBe("novexabook22@gmail.com");
+    expect(resetBody.htmlContent).toContain("Set New Password");
+    expect(resetBody.htmlContent).toContain("?reset=1");
+
+    const changedRes = await sendPasswordChangedEmail({
+      to: "user@example.in",
+      customerName: "Aarav",
+      accountLabel: "Creator Club Account",
+      loginUrl: "https://novexabooks.com/creator-club",
+    });
+    expect(changedRes).toMatchObject({ ok: true, provider: "brevo" });
+    const changedBody = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(changedBody.htmlContent).toContain("Password Updated Successfully");
+    expect(changedBody.htmlContent).toContain("Creator Club Account");
   });
 });

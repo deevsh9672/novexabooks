@@ -307,6 +307,112 @@ export async function loginCreator(email: string, password: string) {
   return sanitizeCreatorForClient(creator);
 }
 
+export async function createCreatorPasswordResetToken(email: string): Promise<{
+  token: string;
+  email: string;
+  name: string;
+} | null> {
+  const emailLower = email.trim().toLowerCase();
+  const conn = await tryConnectDB();
+
+  if (!conn) {
+    const db = readDemoDb();
+    const creator = db.creators.find((c) => c.email === emailLower);
+    if (!creator || creator.status === "blocked") return null;
+    const token = signPayload(
+      { purpose: "creator_pwd_reset", creatorId: creator._id, email: creator.email },
+      serverEnv.appSecret,
+      1800
+    );
+    return { token, email: creator.email, name: creator.name };
+  }
+
+  const creator = await Creator.findOne({ email: emailLower }).lean();
+  if (!creator || creator.status === "blocked") return null;
+  const token = signPayload(
+    {
+      purpose: "creator_pwd_reset",
+      creatorId: String(creator._id),
+      email: creator.email,
+    },
+    serverEnv.appSecret,
+    1800
+  );
+  return { token, email: creator.email, name: creator.name };
+}
+
+export async function resetCreatorPasswordWithToken(
+  token: string,
+  newPassword: string
+): Promise<{ email: string; name: string }> {
+  const payload = verifySignedPayload<{
+    purpose?: string;
+    creatorId?: string;
+    email?: string;
+  }>(token, serverEnv.appSecret);
+
+  if (
+    !payload ||
+    payload.purpose !== "creator_pwd_reset" ||
+    !payload.creatorId ||
+    !payload.email
+  ) {
+    throw new Error("INVALID_OR_EXPIRED_TOKEN");
+  }
+
+  const pwdHash = hashPassword(newPassword);
+  const conn = await tryConnectDB();
+  if (!conn) {
+    const db = readDemoDb();
+    const creator = db.creators.find(
+      (c) => c._id === payload.creatorId && c.email === payload.email
+    );
+    if (!creator) throw new Error("INVALID_OR_EXPIRED_TOKEN");
+    creator.passwordHash = pwdHash;
+    writeDemoDb(db);
+    return { email: creator.email, name: creator.name };
+  }
+
+  const creator = await Creator.findOne({
+    _id: payload.creatorId,
+    email: payload.email,
+  });
+  if (!creator) throw new Error("INVALID_OR_EXPIRED_TOKEN");
+  creator.passwordHash = pwdHash;
+  await creator.save();
+  return { email: creator.email, name: creator.name };
+}
+
+export async function changeCreatorPassword(
+  creatorId: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ email: string; name: string }> {
+  const newHash = hashPassword(newPassword);
+  const conn = await tryConnectDB();
+
+  if (!conn) {
+    const db = readDemoDb();
+    const creator = db.creators.find((c) => c._id === creatorId);
+    if (!creator) throw new Error("CREATOR_NOT_FOUND");
+    if (!verifyPassword(currentPassword, creator.passwordHash)) {
+      throw new Error("INVALID_CURRENT_PASSWORD");
+    }
+    creator.passwordHash = newHash;
+    writeDemoDb(db);
+    return { email: creator.email, name: creator.name };
+  }
+
+  const creator = await Creator.findById(creatorId);
+  if (!creator) throw new Error("CREATOR_NOT_FOUND");
+  if (!verifyPassword(currentPassword, creator.passwordHash)) {
+    throw new Error("INVALID_CURRENT_PASSWORD");
+  }
+  creator.passwordHash = newHash;
+  await creator.save();
+  return { email: creator.email, name: creator.name };
+}
+
 export function parseYouTubeSubscriberText(raw?: string): number | null {
   if (!raw) return null;
   const cleaned = raw.replace(/,/g, "").trim();
