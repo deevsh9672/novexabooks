@@ -26,7 +26,7 @@ export async function connectDB(): Promise<typeof mongoose> {
 
   if (!cached.promise) {
     const isLocalMongo = /127\.0\.0\.1|localhost/i.test(serverEnv.mongodbUri);
-    const timeoutMs = isLocalMongo && isDemoFallbackEnabled() ? 1500 : 8000;
+    const timeoutMs = isLocalMongo ? 1500 : 8000;
     cached.promise = mongoose
       .connect(serverEnv.mongodbUri, {
         bufferCommands: false,
@@ -49,14 +49,28 @@ export async function connectDB(): Promise<typeof mongoose> {
 
 /**
  * Returns a live Mongoose connection if available.
- * Only when ALLOW_DEMO_FALLBACK=true and MongoDB is unreachable, returns null
- * so local preview/testing can fall back to the seeded JSON demo store.
+ * Falls back cleanly to the local JSON store when ALLOW_DEMO_FALLBACK=true,
+ * when MONGODB_URI is not configured yet, or when a localhost URI is unreachable
+ * in a hosted production environment.
  */
 export async function tryConnectDB(): Promise<typeof mongoose | null> {
+  const rawUri = (process.env.MONGODB_URI || "").trim();
+  const isLocalUri = !rawUri || /127\.0\.0\.1|localhost/i.test(rawUri);
+
+  if (!rawUri && process.env.ALLOW_DEMO_FALLBACK !== "false") {
+    return null;
+  }
+
   try {
     return await connectDB();
   } catch (err) {
-    if (isDemoFallbackEnabled()) {
+    if (
+      isDemoFallbackEnabled() ||
+      (isLocalUri && process.env.NODE_ENV === "production")
+    ) {
+      console.warn(
+        "[db] MongoDB unreachable (using local JSON store fallback). Set MONGODB_URI to your MongoDB Atlas connection string for cloud persistence."
+      );
       return null;
     }
     throw err;
