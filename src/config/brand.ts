@@ -13,7 +13,7 @@ export const brandConfig = {
     symbol: "₹",
   },
   author: {
-    name: "Azeem",
+    name: "Aleem Raza",
     avatar: "/images/founder-azeem.jpg",
     title: "Founder, Novexabooks • Capital & Partner Growth Strategist",
     titleHi: "संस्थापक, Novexabooks • पूंजी और पार्टनर ग्रोथ रणनीतिकार",
