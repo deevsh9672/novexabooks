@@ -75,7 +75,7 @@ export function Navbar({
               type="button"
               onClick={toggleLang}
               aria-label="Toggle Language"
-              className="inline-flex items-center gap-1 px-1 min-[375px]:px-2 sm:px-2.5 py-1 min-[375px]:py-1.5 rounded-lg text-[9px] min-[375px]:text-[11px] sm:text-xs font-semibold whitespace-nowrap border border-zinc-300/80 dark:border-gold/30 hover:border-gold transition-colors"
+              className="inline-flex items-center gap-1 px-1 min-[375px]:px-2 sm:px-2.5 py-1 min-[375px]:py-1.5 rounded-lg text-[9px] min-[375px]:text-[11px] sm:text-xs font-semibold whitespace-nowrap text-zinc-900 dark:text-zinc-100 border border-zinc-300/80 dark:border-gold/30 hover:border-gold transition-colors"
             >
               <Globe className="hidden min-[375px]:inline w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold shrink-0" />
               <span>{lang === "en" ? "EN|हिं" : "हिं|EN"}</span>
@@ -85,7 +85,7 @@ export function Navbar({
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle Color Theme"
-              className="p-1 min-[375px]:p-1.5 sm:p-2 rounded-lg shrink-0 border border-zinc-300/80 dark:border-gold/30 hover:border-gold transition-colors"
+              className="p-1 min-[375px]:p-1.5 sm:p-2 rounded-lg shrink-0 text-zinc-900 dark:text-zinc-100 border border-zinc-300/80 dark:border-gold/30 hover:border-gold transition-colors"
             >
               {theme === "dark" ? (
                 <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold" />
@@ -96,7 +96,7 @@ export function Navbar({
 
             <Link
               href="/access"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border border-zinc-300/80 dark:border-zinc-700 hover:border-gold transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap text-zinc-900 dark:text-zinc-100 border border-zinc-300/80 dark:border-zinc-700 hover:border-gold transition-colors"
             >
               <BookOpen className="w-3.5 h-3.5 text-gold" />
               <span>{t.accessBook}</span>

@@ -132,6 +132,43 @@ body {
   animation: bookFlipPrev 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes circleOrbitSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes circleHaloPulse {
+  0%,
+  100% {
+    transform: scale(0.98);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.045);
+    opacity: 0.85;
+  }
+}
+
+.video-orbit-ring {
+  background: conic-gradient(
+    from 0deg,
+    #fbe8a6 0deg,
+    #d4af37 85deg,
+    rgba(212, 175, 55, 0.14) 170deg,
+    #ecc03e 260deg,
+    #fbe8a6 360deg
+  );
+  animation: circleOrbitSpin 8s linear infinite;
+}
+
+.video-pulse-halo {
+  animation: circleHaloPulse 3.2s ease-in-out infinite;
+}
+
 .dark input:-webkit-autofill,
 .dark input:-webkit-autofill:hover,
 .dark input:-webkit-autofill:focus {

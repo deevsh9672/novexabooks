@@ -237,6 +237,15 @@ async function seed() {
         approved: r.approved,
       }))
     );
+  } else {
+    await Review.updateMany(
+      { productId: product._id, name: "Meera Nair" },
+      {
+        $set: {
+          text: "Read the 3 free pages first, immediately unlocked the full 16-page edition. Worth every rupee.",
+        },
+      }
+    );
   }
 
   await Creator.findOneAndUpdate(

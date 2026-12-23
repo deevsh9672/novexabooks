@@ -650,7 +650,7 @@ export function createInitialDemoDatabase(): DemoDatabase {
         name: "Meera Nair",
         city: "Kochi",
         rating: 5,
-        text: "Read the 3 free pages first, immediately unlocked the full 22-page edition. Worth every rupee.",
+        text: "Read the 3 free pages first, immediately unlocked the full 16-page edition. Worth every rupee.",
         approved: true,
         createdAt: daysAgo(3),
       },

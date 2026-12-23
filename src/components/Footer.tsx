@@ -135,8 +135,32 @@ export function Footer({ brandName, socialLinks }: FooterProps) {
           </div>
         </div>
 
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-500">
-          <p>© {new Date().getFullYear()} {brandName} ({brandConfig.domain}). All rights reserved.</p>
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+          <div className="space-y-1 text-center sm:text-left">
+            <p>
+              © {new Date().getFullYear()} {brandName} ({brandConfig.domain}). All rights reserved.
+            </p>
+            <p>
+              Developed by{" "}
+              <a
+                href="https://bhsoft.solutions"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-gold hover:underline font-medium"
+              >
+                BHSoft IT Solutions
+              </a>{" "}
+              •{" "}
+              <a
+                href="https://bhsoft.solutions"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-gold transition-colors"
+              >
+                bhsoft.solutions
+              </a>
+            </p>
+          </div>
           <div className="flex items-center gap-5">
             <Link href="/privacy" className="hover:text-gold">Privacy Policy</Link>
             <Link href="/terms" className="hover:text-gold">Terms of Use</Link>
