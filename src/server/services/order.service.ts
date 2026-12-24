@@ -54,9 +54,14 @@ export async function createCheckoutOrder(input: {
 
   if (!conn) {
     const db = readDemoDb();
-    const product = db.products.find(
+    let product = db.products.find(
       (p) => p._id === input.productId && p.published
     );
+    if (!product) {
+      product =
+        db.products.find((p) => p.published && p.featured) ||
+        db.products.find((p) => p.published);
+    }
     if (!product) throw new Error("PRODUCT_NOT_FOUND");
 
     let finalAmount = product.price;
@@ -201,7 +206,16 @@ export async function createCheckoutOrder(input: {
     };
   }
 
-  const product = await Product.findById(input.productId);
+  let product = /^[a-f0-9]{24}$/i.test(input.productId)
+    ? await Product.findById(input.productId)
+    : null;
+  if (!product || !product.published) {
+    product =
+      (await Product.findOne({ published: true, featured: true }).sort({
+        createdAt: -1,
+      })) ||
+      (await Product.findOne({ published: true }).sort({ createdAt: -1 }));
+  }
   if (!product || !product.published) {
     throw new Error("PRODUCT_NOT_FOUND");
   }

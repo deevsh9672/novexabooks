@@ -1327,7 +1327,7 @@ export function CreatorClubApp() {
           </div>
 
           {/* Navigation Tabs */}
-          <nav className="hidden md:flex gap-2 pb-1">
+          <nav className="hidden md:flex md:flex-wrap gap-2 pb-1">
             {[
               {
                 id: "overview" as const,

@@ -20,7 +20,10 @@ export async function POST(req: Request) {
     let price = 159;
     if (!conn) {
       const db = readDemoDb();
-      const product = db.products.find((p) => p._id === parsed.data.productId);
+      const product =
+        db.products.find((p) => p._id === parsed.data.productId && p.published) ||
+        db.products.find((p) => p.published && p.featured) ||
+        db.products.find((p) => p.published);
       if (!product) {
         return NextResponse.json(
           { valid: false, error: "Product not found" },
@@ -29,7 +32,18 @@ export async function POST(req: Request) {
       }
       price = product.price;
     } else {
-      const product = await Product.findById(parsed.data.productId).lean();
+      let product = /^[a-f0-9]{24}$/i.test(parsed.data.productId)
+        ? await Product.findById(parsed.data.productId).lean()
+        : null;
+      if (!product || !product.published) {
+        product =
+          (await Product.findOne({ published: true, featured: true })
+            .sort({ createdAt: -1 })
+            .lean()) ||
+          (await Product.findOne({ published: true })
+            .sort({ createdAt: -1 })
+            .lean());
+      }
       if (!product) {
         return NextResponse.json(
           { valid: false, error: "Product not found" },
