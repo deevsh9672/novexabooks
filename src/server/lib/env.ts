@@ -46,7 +46,13 @@ export const serverEnv = {
       (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) &&
         process.env.RAZORPAY_KEY_SECRET
     );
-    return rzpReady ? "razorpay" : "cashfree";
+    const cfReady = Boolean(
+      process.env.CASHFREE_APP_ID &&
+        process.env.CASHFREE_SECRET_KEY &&
+        !process.env.CASHFREE_APP_ID.includes("xxxx") &&
+        !process.env.CASHFREE_SECRET_KEY.includes("xxxx")
+    );
+    return !rzpReady && cfReady ? "cashfree" : "razorpay";
   },
   get cashfreeEnv(): "sandbox" | "production" {
     return process.env.CASHFREE_ENV === "production" ||

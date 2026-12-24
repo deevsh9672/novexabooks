@@ -83,4 +83,21 @@ describe("Razorpay payment & webhook signature verification", () => {
       spy.mockRestore();
     }
   });
+
+  it("defaults paymentGateway to razorpay when PAYMENT_GATEWAY is unset", async () => {
+    const prevGw = process.env.PAYMENT_GATEWAY;
+    const prevCfId = process.env.CASHFREE_APP_ID;
+    const prevCfSec = process.env.CASHFREE_SECRET_KEY;
+    delete process.env.PAYMENT_GATEWAY;
+    delete process.env.CASHFREE_APP_ID;
+    delete process.env.CASHFREE_SECRET_KEY;
+    try {
+      const { serverEnv } = await import("../lib/env");
+      expect(serverEnv.paymentGateway).toBe("razorpay");
+    } finally {
+      if (prevGw !== undefined) process.env.PAYMENT_GATEWAY = prevGw;
+      if (prevCfId !== undefined) process.env.CASHFREE_APP_ID = prevCfId;
+      if (prevCfSec !== undefined) process.env.CASHFREE_SECRET_KEY = prevCfSec;
+    }
+  });
 });
