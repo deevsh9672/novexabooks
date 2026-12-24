@@ -14,7 +14,7 @@ export const brandConfig = {
   },
   author: {
     name: "Azeem ji",
-    avatar: "/images/founder-azeem.jpg",
+    avatar: "/images/founder-novexabooks-emblem.jpg",
     title: "Founder, Novexabooks • Capital & Partner Growth Strategist",
     titleHi: "संस्थापक, Novexabooks • पूंजी और पार्टनर ग्रोथ रणनीतिकार",
   },

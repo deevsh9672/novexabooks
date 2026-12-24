@@ -480,14 +480,14 @@ export function LandingInteractive({
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 reveal-on-scroll">
             <div className="glass-card rounded-3xl p-8 sm:p-12 border border-gold/25 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
               <div className="md:col-span-4 flex flex-col items-center text-center">
-                <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gold-gradient p-1 shadow-xl">
+                <div className="w-40 h-40 sm:w-44 sm:h-44 rounded-full bg-gold-gradient p-1 shadow-xl">
                   <div className="w-full h-full rounded-full overflow-hidden bg-obsidian-100">
                     <Image
                       src={brandConfig.author.avatar}
                       alt={brandConfig.author.name}
-                      width={144}
-                      height={144}
-                      className="w-full h-full object-cover object-top"
+                      width={176}
+                      height={176}
+                      className="w-full h-full object-cover object-center"
                     />
                   </div>
                 </div>
