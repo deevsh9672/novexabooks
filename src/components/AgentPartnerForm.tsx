@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   BadgeCheck,
   CheckCircle2,
@@ -25,8 +25,35 @@ export function AgentPartnerForm({
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [submittedDone, setSubmittedDone] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      if (
+        localStorage.getItem("novexabooks_agent_submitted") === "1" ||
+        document.cookie.includes("novexabooks_agent_submitted=1")
+      ) {
+        setSubmittedDone(true);
+        return;
+      }
+    }
+    let cancelled = false;
+    fetch("/api/agent-leads", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d?.submitted) return;
+        if (typeof window !== "undefined") {
+          localStorage.setItem("novexabooks_agent_submitted", "1");
+        }
+        setSubmittedDone(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,9 +69,20 @@ export function AgentPartnerForm({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 409 && data.alreadySubmitted) {
+          if (typeof window !== "undefined") {
+            localStorage.setItem("novexabooks_agent_submitted", "1");
+          }
+          setSubmittedDone(true);
+          if (onSuccess) onSuccess();
+          return;
+        }
         setErrorMsg(data.error || "Please check your details and try again.");
         setSubmitting(false);
         return;
+      }
+      if (typeof window !== "undefined") {
+        localStorage.setItem("novexabooks_agent_submitted", "1");
       }
       setSuccessMsg(
         lang === "hi"
@@ -55,12 +93,17 @@ export function AgentPartnerForm({
       setAadhaarNumber("");
       setPhone("");
       setCity("");
+      setSubmittedDone(true);
       if (onSuccess) onSuccess();
     } catch {
       setErrorMsg("Network error. Please retry.");
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (submittedDone) {
+    return null;
   }
 
   return (

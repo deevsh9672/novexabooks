@@ -67,6 +67,7 @@ interface ReaderManifest {
   maxDevices: number;
   bonusVideos: BonusVideo[];
   enableStartWorkingModule: boolean;
+  agentFormSubmitted?: boolean;
   hasPassword?: boolean;
   userEmail?: string;
   priceInr?: number;
@@ -93,6 +94,8 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
   const [revokingOthers, setRevokingOthers] = useState(false);
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
   const [agentPopupOpen, setAgentPopupOpen] = useState(false);
+  const [agentSubmitted, setAgentSubmitted] = useState(false);
+  const [agentToast, setAgentToast] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [pwdStatus, setPwdStatus] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
@@ -150,6 +153,14 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
         const maxPages = data.totalPages || 16;
         setManifest(data);
         setNumPages(maxPages);
+        if (
+          data.agentFormSubmitted ||
+          (typeof window !== "undefined" &&
+            (localStorage.getItem("novexabooks_agent_submitted") === "1" ||
+              document.cookie.includes("novexabooks_agent_submitted=1")))
+        ) {
+          setAgentSubmitted(true);
+        }
         setCurrentPage(
           data.isPreview ? 1 : Math.min(Math.max(1, data.lastPage || 1), maxPages)
         );
@@ -391,6 +402,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
       !manifest ||
       loading ||
       manifest.isPreview ||
+      agentSubmitted ||
       activeTab !== "book" ||
       pwdModalOpen
     ) {
@@ -400,7 +412,8 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
     if (typeof window === "undefined") return;
     if (
       sessionStorage.getItem("novexabooks_agent_popup_seen") === "1" ||
-      localStorage.getItem("novexabooks_agent_submitted") === "1"
+      localStorage.getItem("novexabooks_agent_submitted") === "1" ||
+      document.cookie.includes("novexabooks_agent_submitted=1")
     ) {
       return;
     }
@@ -409,7 +422,21 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
       setAgentPopupOpen(true);
     }, 1200);
     return () => clearTimeout(timer);
-  }, [currentPage, manifest, loading, activeTab, pwdModalOpen]);
+  }, [currentPage, manifest, loading, activeTab, pwdModalOpen, agentSubmitted]);
+
+  function handleAgentFormCompleted() {
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem("novexabooks_agent_popup_seen", "1");
+      localStorage.setItem("novexabooks_agent_submitted", "1");
+    }
+    setAgentSubmitted(true);
+    setAgentPopupOpen(false);
+    setActiveTab((prev) => (prev === "agent" ? "book" : prev));
+    setAgentToast(
+      "Agent application submitted! Our partner onboarding team will contact you shortly."
+    );
+    setTimeout(() => setAgentToast(""), 4500);
+  }
 
   function dismissAgentPopup() {
     if (typeof window !== "undefined") {
@@ -661,7 +688,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
               )}
               <span>Videos</span>
             </button>
-            {!manifest.isPreview && (
+            {!manifest.isPreview && !agentSubmitted && (
               <button
                 type="button"
                 onClick={() => setActiveTab("agent")}
@@ -951,19 +978,15 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
               <span>{manifest.watermarkText} • In-Browser Only (No Download)</span>
             </p>
 
-            {/* Scrollable Agent Onboarding Form right below paid PDF */}
-            {!manifest.isPreview && (
+            {/* Scrollable Agent Onboarding Form right below paid PDF (disappears once submitted) */}
+            {!manifest.isPreview && !agentSubmitted && (
               <div
                 id="reader-agent-form"
                 className="dark w-full max-w-3xl mt-10 glass-card bg-obsidian-100 text-ivory rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-gold/35 shadow-2xl"
               >
                 <AgentPartnerForm
                   embedded
-                  onSuccess={() => {
-                    if (typeof window !== "undefined") {
-                      localStorage.setItem("novexabooks_agent_submitted", "1");
-                    }
-                  }}
+                  onSuccess={handleAgentFormCompleted}
                 />
               </div>
             )}
@@ -1055,15 +1078,11 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
           </div>
         )}
 
-        {activeTab === "agent" && !manifest.isPreview && (
+        {activeTab === "agent" && !manifest.isPreview && !agentSubmitted && (
           <div className="dark w-full max-w-3xl glass-card bg-obsidian-100 text-ivory rounded-3xl p-6 sm:p-10 border border-gold/35 shadow-2xl">
             <AgentPartnerForm
               embedded
-              onSuccess={() => {
-                if (typeof window !== "undefined") {
-                  localStorage.setItem("novexabooks_agent_popup_seen", "1");
-                }
-              }}
+              onSuccess={handleAgentFormCompleted}
             />
           </div>
         )}
@@ -1144,15 +1163,15 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
         </div>
       )}
 
-      {/* PAID BUYER AGENT PARTNER POPUP */}
-      {agentPopupOpen && manifest && !manifest.isPreview && (
+      {/* PAID BUYER AGENT PARTNER POPUP (disappears permanently once submitted) */}
+      {agentPopupOpen && manifest && !manifest.isPreview && !agentSubmitted && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Partner & Insurance Agent Onboarding"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
         >
-          <div className="dark relative w-full max-w-2xl glass-card bg-obsidian-100 text-ivory rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-gold/40 shadow-2xl my-4 sm:my-8">
+          <div className="dark relative w-full max-w-2xl my-auto glass-card bg-obsidian-100 text-ivory rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-gold/40 shadow-2xl">
             <button
               type="button"
               onClick={dismissAgentPopup}
@@ -1163,13 +1182,7 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
             </button>
             <AgentPartnerForm
               embedded
-              onSuccess={() => {
-                if (typeof window !== "undefined") {
-                  sessionStorage.setItem("novexabooks_agent_popup_seen", "1");
-                  localStorage.setItem("novexabooks_agent_submitted", "1");
-                }
-                setTimeout(() => setAgentPopupOpen(false), 1600);
-              }}
+              onSuccess={handleAgentFormCompleted}
             />
             <button
               type="button"
@@ -1179,6 +1192,12 @@ export function SecureReader({ previewMode = false }: { previewMode?: boolean })
               Continue Reading Book →
             </button>
           </div>
+        </div>
+      )}
+
+      {agentToast && (
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-xs sm:text-sm shadow-2xl">
+          {agentToast}
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getVerifiedReaderContext } from "@/server/services/auth.service";
 import { signPayload } from "@/server/lib/crypto";
@@ -6,7 +7,7 @@ import { getPublicSiteData } from "@/server/services/settings.service";
 import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb } from "@/server/lib/demo-store";
 import { serverEnv } from "@/server/lib/env";
-import { SiteSetting } from "@/server/models";
+import { AgentLead, SiteSetting } from "@/server/models";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -74,14 +75,42 @@ export async function GET(req: Request) {
   );
 
   let enableStartWorkingModule = false;
+  let agentFormSubmitted = false;
+  const cookieStore = await cookies();
+  if (cookieStore.get("novexabooks_agent_submitted")?.value === "1") {
+    agentFormSubmitted = true;
+  }
+
+  const uid = String(ctx.user._id);
+  const uEmail = ctx.user.email.toLowerCase();
+  const uPhoneTail = (ctx.user.phone || "").replace(/\D/g, "").slice(-10);
+
   if (ctx.isDemo) {
-    enableStartWorkingModule = Boolean(
-      readDemoDb().settings.enableStartWorkingModule
-    );
+    const db = readDemoDb();
+    enableStartWorkingModule = Boolean(db.settings.enableStartWorkingModule);
+    if (!agentFormSubmitted) {
+      agentFormSubmitted = db.agentLeads.some(
+        (l) =>
+          (l.userId && l.userId === uid) ||
+          (l.userEmail && l.userEmail.toLowerCase() === uEmail) ||
+          (uPhoneTail && l.phone.replace(/\D/g, "").slice(-10) === uPhoneTail)
+      );
+    }
   } else {
     await tryConnectDB();
     const settings = await SiteSetting.findOne({ key: "default" }).lean();
     enableStartWorkingModule = Boolean(settings?.enableStartWorkingModule);
+    if (!agentFormSubmitted) {
+      const orFilters: Record<string, unknown>[] = [
+        { userId: uid },
+        { userEmail: uEmail },
+      ];
+      if (uPhoneTail) {
+        orFilters.push({ phone: { $regex: `${uPhoneTail}$` } });
+      }
+      const existingLead = await AgentLead.findOne({ $or: orFilters }).lean();
+      agentFormSubmitted = Boolean(existingLead);
+    }
   }
 
   const bonusVideos = (ctx.product.bonusVideoIds || [])
@@ -128,6 +157,7 @@ export async function GET(req: Request) {
     maxDevices: ctx.grant.maxDevices,
     bonusVideos,
     enableStartWorkingModule,
+    agentFormSubmitted,
     hasPassword: Boolean(ctx.user.passwordHash),
     userEmail: ctx.user.email,
     priceInr: ctx.product.price || 159,

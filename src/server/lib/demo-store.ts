@@ -122,6 +122,8 @@ export interface DemoSubscriber {
 
 export interface DemoAgentLead {
   _id: string;
+  userId?: string;
+  userEmail?: string;
   name: string;
   aadhaarMasked: string;
   aadhaarHash: string;
