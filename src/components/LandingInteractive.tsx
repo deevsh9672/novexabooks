@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
+  Award,
   BookOpen,
   Check,
   ChevronDown,
@@ -73,12 +74,20 @@ export interface PublicSettings {
   };
 }
 
+export interface ReferralAttribution {
+  creatorSlug: string;
+  creatorName?: string;
+  creatorEligible: boolean;
+  sourcePlatform: "instagram" | "facebook" | "youtube" | "direct";
+}
+
 interface LandingInteractiveProps {
   settings: PublicSettings;
   product: PublicProduct;
   reviews: PublicReview[];
   previewPlayback?: VideoPlaybackDescriptor | null;
   secondaryPlayback?: VideoPlaybackDescriptor | null;
+  referral?: ReferralAttribution;
 }
 
 export function LandingInteractive({
@@ -87,6 +96,7 @@ export function LandingInteractive({
   reviews,
   previewPlayback,
   secondaryPlayback,
+  referral,
 }: LandingInteractiveProps) {
   const { lang } = useThemeLang();
   const t = dictionary[lang];
@@ -102,6 +112,18 @@ export function LandingInteractive({
     text: "",
   });
   const [reviewStatus, setReviewStatus] = useState("");
+
+  useEffect(() => {
+    if (!referral?.creatorSlug) return;
+    fetch("/api/creator/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        creatorSlug: referral.creatorSlug,
+        src: referral.sourcePlatform,
+      }),
+    }).catch(() => {});
+  }, [referral?.creatorSlug, referral?.sourcePlatform]);
 
   // Lightweight scroll reveal without heavy animation libraries (with fast visibility fallback)
   useEffect(() => {
@@ -203,6 +225,28 @@ export function LandingInteractive({
         {/* HERO SECTION */}
         <section className="relative overflow-hidden bg-obsidian-radial bg-luxury-grid pt-6 pb-12 sm:pt-14 sm:pb-20">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+            {referral?.creatorSlug && (
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs">
+                <div className="inline-flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
+                  <Award className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>
+                    {referral.creatorEligible && referral.creatorName
+                      ? `Recommended by ${referral.creatorName} (@${referral.creatorSlug})`
+                      : `Creator Partner Link (@${referral.creatorSlug})`}
+                    {referral.sourcePlatform !== "direct"
+                      ? ` • via ${referral.sourcePlatform}`
+                      : ""}
+                  </span>
+                </div>
+                <Link
+                  href="/creator-club"
+                  className="font-bold text-gold-dark dark:text-gold hover:underline inline-flex items-center gap-1"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Want to earn 20% commission? Join Creator Club →</span>
+                </Link>
+              </div>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
               {/* Hero Book First on Mobile (order-1 on mobile, order-2 on desktop) */}
               <div className="order-1 lg:order-2 lg:col-span-5 flex flex-col items-center">
@@ -431,7 +475,11 @@ export function LandingInteractive({
             </div>
 
             <div className="lg:col-span-7 space-y-3">
-              <CheckoutForm product={product} />
+              <CheckoutForm
+                product={product}
+                creatorSlug={referral?.creatorSlug}
+                sourcePlatform={referral?.sourcePlatform}
+              />
               <div className="text-center">
                 <button
                   type="button"
@@ -714,6 +762,8 @@ export function LandingInteractive({
         >
           <CheckoutForm
             product={product}
+            creatorSlug={referral?.creatorSlug}
+            sourcePlatform={referral?.sourcePlatform}
             isModal
             onClose={() => setCheckoutOpen(false)}
           />

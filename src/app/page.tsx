@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getPublicSiteData } from "@/server/services/settings.service";
-import { resolveVideoPlayback } from "@/server/services/cloudinary.service";
+import { getLandingPageProps } from "@/server/services/landing-data.service";
 import { LandingInteractive } from "@/components/LandingInteractive";
 import { brandConfig } from "@/config/brand";
 
@@ -24,55 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  // Fallback data allows `next build` to succeed cleanly even before MongoDB is seeded
-  let data: Awaited<ReturnType<typeof getPublicSiteData>> | null = null;
-  try {
-    data = await getPublicSiteData();
-  } catch {
-    data = null;
-  }
-
-  const settings = data?.settings || {
-    brandName: brandConfig.name,
-    announcementBar:
-      "LAUNCH EDITION: Instant Secure Access + Bonus Video Vault • Use code SOVEREIGN10",
-    announcementBarHi:
-      "लॉन्च एडिशन: तुरंत सुरक्षित एक्सेस + बोनस वीडियो वॉल्ट • कोड SOVEREIGN10 उपयोग करें",
-    heroTitle: "Stop Trading Hours for Rupees. Build Novexabooks Wealth.",
-    heroTitleHi:
-      "घंटों के बदले पैसे कमाना बंद करें। अपनी संप्रभु संपत्ति बनाएं।",
-    heroSubtitle:
-      "The unfiltered Indian playbook on high-leverage skills, asymmetrical income systems, and compounding capital from zero to ₹1 Crore+.",
-    heroSubtitleHi:
-      "हाई-लेवरेज स्किल्स, स्केलेबल इनकम सिस्टम और शून्य से ₹1 करोड़+ तक पूंजी निर्माण की स्पष्ट भारतीय मार्गदर्शिका।",
-    showShop: false,
-    enableStartWorkingModule: false,
-    socialLinks: {},
-  };
-
-  const product = data?.featuredProduct || {
-    _id: "000000000000000000000000",
-    type: "ebook" as const,
-    title: "The Novexabooks Playbook",
-    titleHi: "द नोवेक्साबुक्स प्लेबुक",
-    slug: "the-novexabooks-playbook",
-    subtitle: "16-Page Master Edition: Network Business & Success Guide (Multi-Language)",
-    description: "Read 3 pages free, then unlock all 16 pages + bonus video vault.",
-    coverImage: "/images/book-cover.svg",
-    price: 159,
-    compareAtPrice: 999,
-    totalPages: 16,
-    previewVideoId: "",
-    secondaryVideoId: "",
-  };
-
-  const reviews = data?.reviews || [];
-  const previewPlayback = product.previewVideoId
-    ? resolveVideoPlayback(product.previewVideoId, 3600)
-    : null;
-  const secondaryPlayback = product.secondaryVideoId
-    ? resolveVideoPlayback(product.secondaryVideoId, 3600)
-    : null;
+  const { settings, product, reviews, previewPlayback, secondaryPlayback } =
+    await getLandingPageProps();
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -96,8 +49,10 @@ export default async function HomePage() {
         ? {
             "@type": "AggregateRating",
             ratingValue: (
-              reviews.reduce((sum: number, r: { rating: number }) => sum + r.rating, 0) /
-              reviews.length
+              reviews.reduce(
+                (sum: number, r: { rating: number }) => sum + r.rating,
+                0
+              ) / reviews.length
             ).toFixed(1),
             reviewCount: reviews.length,
           }
