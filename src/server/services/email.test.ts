@@ -165,6 +165,11 @@ describe("Brevo transactional email service", () => {
         new Error("Resend API error (403): You can only send testing emails to your own email address")
       )
     ).toContain("resend.com/domains");
+    expect(
+      diagnoseEmailDeliveryError(
+        new Error("Resend API error (401): API key is invalid")
+      )
+    ).toContain("EMAIL_PROVIDER=smtp");
   });
 
   it("sends forgot-password reset and change-password security emails via Brevo", async () => {

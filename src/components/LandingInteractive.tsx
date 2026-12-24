@@ -710,7 +710,7 @@ export function LandingInteractive({
           role="dialog"
           aria-modal="true"
           aria-label="Unlock Instant Access Checkout"
-          className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm overflow-y-auto"
+          className="fixed inset-0 z-50 grid place-items-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm overflow-y-auto"
         >
           <CheckoutForm
             product={product}
@@ -729,7 +729,7 @@ export function LandingInteractive({
           onClick={(e) => {
             if (e.target === e.currentTarget) setLoginOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm overflow-y-auto"
+          className="fixed inset-0 z-50 grid place-items-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm overflow-y-auto"
         >
           <AccessLoginCard isModal onClose={() => setLoginOpen(false)} />
         </div>
@@ -737,7 +737,7 @@ export function LandingInteractive({
 
       {/* REVIEW SUBMISSION MODAL */}
       {reviewModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+        <div className="fixed inset-0 z-50 grid place-items-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm overflow-y-auto">
           <div className="relative w-full max-w-md my-auto glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory rounded-2xl p-5 sm:p-6 border border-gold/30 shadow-2xl">
             <button
               type="button"

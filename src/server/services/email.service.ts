@@ -154,6 +154,12 @@ export function diagnoseEmailDeliveryError(err: unknown): string {
   if (lower.includes("resend api error") && lower.includes("not verified")) {
     return "Sender domain is not verified in Resend. Verify novexabooks.com at resend.com/domains or use onboarding@resend.dev.";
   }
+  if (
+    lower.includes("resend api error") &&
+    (lower.includes("401") || lower.includes("invalid") || lower.includes("api key"))
+  ) {
+    return "Resend API key is invalid or expired (401). Set EMAIL_PROVIDER=smtp with Brevo SMTP credentials (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS) and clear RESEND_API_KEY in Hostinger Environment Variables, then redeploy.";
+  }
   if (lower.includes("resend api error")) {
     return raw;
   }
