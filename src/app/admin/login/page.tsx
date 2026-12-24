@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Shield, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Lock, Shield, Loader2 } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -36,8 +38,8 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="dark min-h-screen flex items-center justify-center p-4 bg-obsidian bg-obsidian-radial text-ivory">
-      <div className="w-full max-w-md glass-card rounded-3xl p-8 border border-gold/30 space-y-6">
+    <main className="dark min-h-screen flex items-start sm:items-center justify-center p-3 sm:p-4 bg-obsidian bg-obsidian-radial text-ivory overflow-y-auto">
+      <div className="w-full max-w-md my-auto glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 border border-gold/30 space-y-6">
         <div className="text-center space-y-2">
           <div className="w-12 h-12 rounded-xl bg-gold/15 border border-gold/30 flex items-center justify-center mx-auto">
             <Shield className="w-6 h-6 text-gold" />
@@ -45,7 +47,7 @@ export default function AdminLoginPage() {
           <p className="text-xs font-bold tracking-[0.2em] uppercase text-gold">
             ADMINISTRATION
           </p>
-          <h1 className="font-display text-3xl font-bold">Novexabooks Console</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold">Novexabooks Console</h1>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -56,6 +58,7 @@ export default function AdminLoginPage() {
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@novexabooks.com"
@@ -67,14 +70,29 @@ export default function AdminLoginPage() {
             <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
               Passcode
             </label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••••••"
+                className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((p) => !p)}
+                aria-label={showPassword ? "Hide passcode" : "Show passcode"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-gold"
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
+            </div>
           </div>
 
           {error && (
@@ -96,7 +114,13 @@ export default function AdminLoginPage() {
             <span>Sign In to Admin</span>
           </button>
         </form>
+
+        <div className="pt-2 border-t border-zinc-800 text-center">
+          <Link href="/" className="text-xs text-zinc-400 hover:text-gold">
+            ← Back to Website
+          </Link>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

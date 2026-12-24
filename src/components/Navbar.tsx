@@ -52,7 +52,7 @@ export function Navbar({
             />
           </Link>
 
-          <div className="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-600 dark:text-zinc-300">
+          <div className="hidden xl:flex items-center gap-6 text-sm font-medium text-zinc-600 dark:text-zinc-300">
             <a href="/#inside" className="hover:text-gold transition-colors">
               {t.inside}
             </a>

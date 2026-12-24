@@ -350,7 +350,7 @@ export function CheckoutForm({
     <div
       className={
         isModal
-          ? "relative w-full max-w-lg rounded-2xl glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory border border-gold/35 p-4 sm:p-8 shadow-2xl"
+          ? "relative w-full max-w-lg my-auto rounded-2xl glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory border border-gold/35 p-4 sm:p-8 shadow-2xl"
           : "w-full rounded-2xl glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory border border-gold/35 p-4 sm:p-8 shadow-2xl"
       }
     >

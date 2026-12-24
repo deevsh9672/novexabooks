@@ -903,7 +903,7 @@ export function CreatorClubApp() {
 
             {/* Right Auth Box */}
             <div className="lg:col-span-6">
-              <div className="glass-card rounded-2xl border border-gold/35 bg-obsidian-100 p-6 sm:p-8 shadow-2xl space-y-5">
+              <div className="glass-card rounded-2xl border border-gold/35 bg-obsidian-100 p-4 sm:p-8 shadow-2xl space-y-5">
                 <div className="grid grid-cols-2 rounded-xl bg-obsidian-200 p-1 border border-zinc-800">
                   <button
                     type="button"
@@ -911,7 +911,7 @@ export function CreatorClubApp() {
                       setAuthMode("register");
                       setErrorMsg("");
                     }}
-                    className={`py-2.5 rounded-lg text-sm font-bold transition-colors ${
+                    className={`py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors ${
                       authMode === "register"
                         ? "bg-gold-gradient text-obsidian-900"
                         : "text-zinc-400 hover:text-ivory"
@@ -925,7 +925,7 @@ export function CreatorClubApp() {
                       setAuthMode("login");
                       setErrorMsg("");
                     }}
-                    className={`py-2.5 rounded-lg text-sm font-bold transition-colors ${
+                    className={`py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors ${
                       authMode === "login"
                         ? "bg-gold-gradient text-obsidian-900"
                         : "text-zinc-400 hover:text-ivory"

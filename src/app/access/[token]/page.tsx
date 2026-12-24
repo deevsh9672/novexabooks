@@ -5,6 +5,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   AlertTriangle,
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
   ShieldAlert,
@@ -25,6 +27,7 @@ function ActivateMagicTokenContent() {
   const [maxDevices, setMaxDevices] = useState(3);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [savingPwd, setSavingPwd] = useState(false);
 
   async function activate(evictOldest = false) {
@@ -84,8 +87,8 @@ function ActivateMagicTokenContent() {
   }, [token, resetMode]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian-radial">
-      <div className="w-full max-w-md glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory rounded-3xl p-8 border border-gold/30 text-center space-y-5 shadow-2xl">
+    <main className="min-h-screen flex items-start sm:items-center justify-center p-3 sm:p-4 bg-obsidian-radial overflow-y-auto">
+      <div className="w-full max-w-md my-auto glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory rounded-2xl sm:rounded-3xl p-5 sm:p-8 border border-gold/30 text-center space-y-5 shadow-2xl">
         {state === "verifying" && (
           <>
             <Loader2 className="w-10 h-10 text-gold animate-spin mx-auto" />
@@ -125,19 +128,33 @@ function ActivateMagicTokenContent() {
               </p>
             </div>
 
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={
-                resetMode
-                  ? "Enter new password (min 6 characters)"
-                  : "Create password (min 6 characters)"
-              }
-              className="w-full px-3.5 py-3 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={
+                  resetMode
+                    ? "Enter new password (min 6 characters)"
+                    : "Create password (min 6 characters)"
+                }
+                className="w-full pl-3.5 pr-11 py-3 rounded-xl bg-white dark:bg-obsidian-200 text-zinc-900 dark:text-ivory placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 text-sm focus:border-gold focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((p) => !p)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 dark:text-zinc-400 hover:text-gold"
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
+            </div>
 
             {errorMsg && (
               <p className="text-xs text-rose-400">{errorMsg}</p>
@@ -198,7 +215,7 @@ function ActivateMagicTokenContent() {
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 

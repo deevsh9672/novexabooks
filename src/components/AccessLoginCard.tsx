@@ -147,7 +147,7 @@ export function AccessLoginCard({
   }
 
   return (
-    <div className="relative w-full max-w-md glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory rounded-3xl p-6 sm:p-8 border border-gold/35 space-y-5 shadow-2xl">
+    <div className="relative w-full max-w-md my-auto glass-card bg-white dark:bg-obsidian-100 text-zinc-900 dark:text-ivory rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-gold/35 space-y-4 sm:space-y-5 shadow-2xl">
       {isModal && onClose && (
         <button
           type="button"
@@ -177,7 +177,7 @@ export function AccessLoginCard({
           </Link>
         )}
 
-        <h2 className="font-display text-2xl sm:text-3xl font-bold pt-1 text-zinc-900 dark:text-ivory">
+        <h2 className="font-display text-xl sm:text-3xl font-bold pt-1 text-zinc-900 dark:text-ivory">
           {isHi ? "अपनी किताब पढ़ें (लॉगिन)" : "Access My Book"}
         </h2>
         <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
@@ -188,18 +188,18 @@ export function AccessLoginCard({
       </div>
 
       {/* Mode Switch Tabs */}
-      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-zinc-100 dark:bg-obsidian-200 border border-zinc-200 dark:border-zinc-800">
+      <div className="grid grid-cols-2 gap-1.5 sm:gap-2 p-1 rounded-xl bg-zinc-100 dark:bg-obsidian-200 border border-zinc-200 dark:border-zinc-800">
         <button
           type="button"
           onClick={() => setTab("password")}
-          className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+          className={`py-2 px-1.5 sm:px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
             tab === "password"
               ? "bg-gold-gradient text-obsidian-900"
               : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-ivory"
           }`}
         >
-          <KeyRound className="w-3.5 h-3.5" />
-          <span>{isHi ? "ईमेल और पासवर्ड" : "Email & Password"}</span>
+          <KeyRound className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? "ईमेल और पासवर्ड" : "Email & Password"}</span>
         </button>
         <button
           type="button"
@@ -209,14 +209,14 @@ export function AccessLoginCard({
             setMagicError("");
             setMagicMessage("");
           }}
-          className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+          className={`py-2 px-1.5 sm:px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
             tab === "magic"
               ? "bg-gold-gradient text-obsidian-900"
               : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-ivory"
           }`}
         >
-          <Mail className="w-3.5 h-3.5" />
-          <span>
+          <Mail className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">
             {magicMode === "forgot_password" && tab === "magic"
               ? isHi
                 ? "पासवर्ड रीसेट"

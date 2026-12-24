@@ -496,7 +496,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
             </div>
           </div>
 
-          <nav className="flex md:flex-col gap-1.5 overflow-x-auto pb-1.5 md:pb-0 -mx-1 px-1">
+          <nav className="flex flex-wrap md:flex-nowrap md:flex-col gap-1.5 pb-1 md:pb-0">
             {navItems.map((item) => (
               <button
                 key={item.id}
