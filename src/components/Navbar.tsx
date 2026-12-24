@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { BookOpen, Globe, Moon, Sun, ArrowUpRight } from "lucide-react";
+import { KeyRound, Globe, Moon, Sun, ArrowUpRight } from "lucide-react";
 import { useThemeLang } from "./providers/ThemeLangProvider";
 import { dictionary } from "@/lib/i18n";
 
@@ -13,6 +13,7 @@ interface NavbarProps {
   announcementHi?: string;
   showShop?: boolean;
   onBuyClick?: () => void;
+  onLoginClick?: () => void;
 }
 
 export function Navbar({
@@ -21,6 +22,7 @@ export function Navbar({
   announcementHi,
   showShop = false,
   onBuyClick,
+  onLoginClick,
 }: NavbarProps) {
   const { theme, toggleTheme, lang, toggleLang } = useThemeLang();
   const t = dictionary[lang].nav;
@@ -94,13 +96,30 @@ export function Navbar({
               )}
             </button>
 
-            <Link
-              href="/access"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap text-zinc-900 dark:text-zinc-100 border border-zinc-300/80 dark:border-zinc-700 hover:border-gold transition-colors"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-gold" />
-              <span>{t.accessBook}</span>
-            </Link>
+            {onLoginClick ? (
+              <button
+                type="button"
+                onClick={onLoginClick}
+                data-testid="navbar-login-btn"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[10px] min-[375px]:text-[11px] sm:text-xs font-semibold whitespace-nowrap text-zinc-900 dark:text-zinc-100 border border-zinc-300/80 dark:border-zinc-700 hover:border-gold transition-colors"
+              >
+                <KeyRound className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold shrink-0" />
+                <span className="sm:hidden">{lang === "hi" ? "लॉगिन" : "Login"}</span>
+                <span className="hidden sm:inline">
+                  {lang === "hi" ? "मेम्बर लॉगिन" : "Member Login"}
+                </span>
+              </button>
+            ) : (
+              <Link
+                href="/access"
+                data-testid="navbar-login-link"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[10px] min-[375px]:text-[11px] sm:text-xs font-semibold whitespace-nowrap text-zinc-900 dark:text-zinc-100 border border-zinc-300/80 dark:border-zinc-700 hover:border-gold transition-colors"
+              >
+                <KeyRound className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold shrink-0" />
+                <span className="sm:hidden">{lang === "hi" ? "लॉगिन" : "Login"}</span>
+                <span className="hidden sm:inline">{t.accessBook}</span>
+              </Link>
+            )}
 
             {onBuyClick ? (
               <button

@@ -8,6 +8,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  KeyRound,
   Lock,
   PlayCircle,
   Shield,
@@ -22,6 +23,7 @@ import { getGstBreakdown, formatInr } from "@/lib/pricing";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { CheckoutForm } from "./CheckoutModal";
+import { AccessLoginCard } from "./AccessLoginCard";
 import { InlineBookPreview } from "./InlineBookPreview";
 import {
   VideoPreviewSection,
@@ -90,6 +92,7 @@ export function LandingInteractive({
   const t = dictionary[lang];
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewForm, setReviewForm] = useState({
@@ -193,6 +196,7 @@ export function LandingInteractive({
         announcementHi={settings.announcementBarHi}
         showShop={settings.showShop}
         onBuyClick={scrollToCheckout}
+        onLoginClick={() => setLoginOpen(true)}
       />
 
       <main className="flex-1">
@@ -353,10 +357,25 @@ export function LandingInteractive({
                     </Link>
                   </div>
 
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-gold shrink-0" />
-                    <span>{t.hero.trustLine}</span>
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-zinc-200/70 dark:border-zinc-800/80">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-gold shrink-0" />
+                      <span>{t.hero.trustLine}</span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setLoginOpen(true)}
+                      data-testid="hero-member-login-btn"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-gold-dark dark:text-gold hover:underline shrink-0"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>
+                        {lang === "hi"
+                          ? "पहले से खरीदा है? यहाँ लॉगिन करें →"
+                          : "Already Purchased? Member Login →"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -411,8 +430,22 @@ export function LandingInteractive({
               </ul>
             </div>
 
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-7 space-y-3">
               <CheckoutForm product={product} />
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => setLoginOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-gold-dark dark:hover:text-gold transition-colors"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-gold" />
+                  <span>
+                    {lang === "hi"
+                      ? "पहले ही बुक खरीद चुके हैं? ईमेल और पासवर्ड से लॉगिन करें →"
+                      : "Already bought the playbook? Sign in with Email & Password →"}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -684,6 +717,21 @@ export function LandingInteractive({
             isModal
             onClose={() => setCheckoutOpen(false)}
           />
+        </div>
+      )}
+
+      {/* MEMBER LOGIN MODAL */}
+      {loginOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Member Access Login"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLoginOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto"
+        >
+          <AccessLoginCard isModal onClose={() => setLoginOpen(false)} />
         </div>
       )}
 
