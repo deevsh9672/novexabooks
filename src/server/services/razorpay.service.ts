@@ -51,12 +51,33 @@ export async function createRazorpayOrder(params: {
   }
 
   const rp = getRazorpayClient();
-  const created = await rp.orders.create({
-    amount: amountPaise,
-    currency: "INR",
-    receipt: params.receipt,
-    notes: params.notes,
-  });
+  let created: { id: string; amount: string | number; currency: string };
+  try {
+    created = await rp.orders.create({
+      amount: amountPaise,
+      currency: "INR",
+      receipt: params.receipt,
+      notes: params.notes,
+    });
+  } catch (err) {
+    if (err instanceof Error) throw err;
+    const rzpErr = err as {
+      statusCode?: number;
+      error?: { description?: string; code?: string };
+      message?: string;
+    };
+    const desc =
+      rzpErr?.error?.description ||
+      rzpErr?.message ||
+      "Unable to create Razorpay order";
+    const status = rzpErr?.statusCode ? ` (${rzpErr.statusCode})` : "";
+    if (rzpErr?.statusCode === 401) {
+      throw new Error(
+        `Razorpay Authentication failed (401): please check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET`
+      );
+    }
+    throw new Error(`Razorpay error${status}: ${desc}`);
+  }
 
   return {
     id: created.id,

@@ -100,4 +100,25 @@ describe("Razorpay payment & webhook signature verification", () => {
       if (prevCfSec !== undefined) process.env.CASHFREE_SECRET_KEY = prevCfSec;
     }
   });
+
+  it("surfaces descriptive Error when Razorpay SDK rejects with a 401 plain object", async () => {
+    process.env.RAZORPAY_KEY_ID = "rzp_test_UF2PyFBQdSQXSh";
+    process.env.RAZORPAY_KEY_SECRET = "TUNmu83QW4b2h01FtN2AhjSg";
+    const client = getRazorpayClient();
+    const spy = vi.spyOn(client.orders, "create").mockRejectedValueOnce({
+      statusCode: 401,
+      error: { code: "BAD_REQUEST_ERROR", description: "Authentication failed" },
+    } as never);
+
+    try {
+      await expect(
+        createRazorpayOrder({
+          amountInr: 159,
+          receipt: `SOV-401-${Date.now()}`,
+        })
+      ).rejects.toThrow("Razorpay Authentication failed (401)");
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
