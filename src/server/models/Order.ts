@@ -16,6 +16,8 @@ export interface IOrder extends Document {
   gatewayOrderId: string;
   paymentSessionId?: string;
   razorpayOrderId?: string;
+  paymentLinkId?: string;
+  paymentLinkUrl?: string;
   paymentId?: string;
   status: OrderStatus;
   creatorId?: Types.ObjectId;
@@ -55,6 +57,8 @@ const OrderSchema = new Schema<IOrder>(
     gatewayOrderId: { type: String, required: true, unique: true, index: true },
     paymentSessionId: { type: String },
     razorpayOrderId: { type: String, sparse: true, index: true },
+    paymentLinkId: { type: String, sparse: true, index: true },
+    paymentLinkUrl: { type: String },
     paymentId: { type: String, index: true },
     status: {
       type: String,

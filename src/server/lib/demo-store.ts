@@ -55,6 +55,8 @@ export interface DemoOrder {
   gatewayOrderId?: string;
   paymentSessionId?: string;
   razorpayOrderId: string;
+  paymentLinkId?: string;
+  paymentLinkUrl?: string;
   paymentId?: string;
   status: "pending" | "paid" | "failed" | "refunded";
   creatorId?: string;

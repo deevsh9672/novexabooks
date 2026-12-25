@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Check,
   CheckCircle2,
+  Copy,
+  ExternalLink,
   Lock,
+  Share2,
   ShieldCheck,
   Tag,
   X,
@@ -23,8 +27,10 @@ declare global {
       currency: string;
       name: string;
       description: string;
+      image?: string;
       order_id: string;
       prefill?: { name?: string; email?: string; contact?: string };
+      config?: Record<string, unknown>;
       theme?: { color?: string };
       handler: (response: {
         razorpay_payment_id: string;
@@ -116,13 +122,52 @@ export function CheckoutForm({
   const [couponLoading, setCouponLoading] = useState(false);
   const [showCoupon, setShowCoupon] = useState(Boolean(initialCoupon));
 
+  const formRef = useRef<HTMLFormElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [creatingLink, setCreatingLink] = useState(false);
   const [error, setError] = useState("");
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [shareLinkOrder, setShareLinkOrder] = useState<{
+    orderNumber: string;
+    gatewayOrderId: string;
+    paymentLinkUrl: string;
+    amountInr: number;
+  } | null>(null);
   const [devOrder, setDevOrder] = useState<{
     gatewayOrderId: string;
     orderNumber: string;
     amountInr: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (!shareLinkOrder) return;
+    let cancelled = false;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(
+          `/api/orders/status?orderId=${encodeURIComponent(
+            shareLinkOrder.gatewayOrderId
+          )}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok || cancelled) return;
+        const st = await res.json();
+        if (st.status === "paid" && !cancelled) {
+          clearInterval(interval);
+          if (onClose) onClose();
+          router.push(
+            `/thank-you?orderId=${encodeURIComponent(
+              shareLinkOrder.gatewayOrderId
+            )}`
+          );
+        }
+      } catch {}
+    }, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [shareLinkOrder, onClose, router]);
 
   const displayTitle =
     lang === "hi" && product.titleHi ? product.titleHi : product.title;
@@ -163,10 +208,13 @@ export function CheckoutForm({
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function startCheckout(mode: "standard" | "payment_link") {
     setError("");
-    setSubmitting(true);
+    if (mode === "payment_link") {
+      setCreatingLink(true);
+    } else {
+      setSubmitting(true);
+    }
 
     try {
       const res = await fetch("/api/checkout", {
@@ -180,6 +228,7 @@ export function CheckoutForm({
           couponCode: appliedCoupon?.code || undefined,
           creatorSlug: creatorSlug || undefined,
           sourcePlatform: sourcePlatform || undefined,
+          checkoutMode: mode,
         }),
       });
       const rawText = await res.text();
@@ -190,6 +239,8 @@ export function CheckoutForm({
         razorpayKeyId?: string;
         gatewayOrderId: string;
         orderNumber: string;
+        paymentLinkId?: string;
+        paymentLinkUrl?: string;
         amountInr: number;
         amountPaise?: number;
         cashfreeEnv?: string;
@@ -211,6 +262,18 @@ export function CheckoutForm({
             : rawErr;
         setError(friendlyErr);
         setSubmitting(false);
+        setCreatingLink(false);
+        return;
+      }
+
+      if (mode === "payment_link" && data.paymentLinkUrl) {
+        setShareLinkOrder({
+          orderNumber: data.orderNumber,
+          gatewayOrderId: data.gatewayOrderId,
+          paymentLinkUrl: data.paymentLinkUrl,
+          amountInr: data.amountInr,
+        });
+        setCreatingLink(false);
         return;
       }
 
@@ -221,6 +284,7 @@ export function CheckoutForm({
           amountInr: data.amountInr,
         });
         setSubmitting(false);
+        setCreatingLink(false);
         return;
       }
 
@@ -229,6 +293,7 @@ export function CheckoutForm({
         if (!loadedRzp || !window.Razorpay || !data.razorpayKeyId) {
           setError("Failed to load Razorpay payment gateway. Please retry.");
           setSubmitting(false);
+          setCreatingLink(false);
           return;
         }
 
@@ -238,11 +303,31 @@ export function CheckoutForm({
           currency: "INR",
           name: brandConfig.name,
           description: data.productTitle || product.title,
+          image: `${window.location.origin}/images/founder-novexabooks-emblem.jpg`,
           order_id: data.gatewayOrderId,
           prefill: {
             name: data.customer?.name || name,
             email: data.customer?.email || email,
             contact: data.customer?.phone || phone,
+          },
+          config: {
+            display: {
+              blocks: {
+                upi_qr_block: {
+                  name: "Pay via UPI (PhonePe, GPay, Paytm & UPI QR)",
+                  instruments: [
+                    {
+                      method: "upi",
+                      flows: ["intent", "qr"],
+                    },
+                  ],
+                },
+              },
+              sequence: ["block.upi_qr_block"],
+              preferences: {
+                show_default_blocks: true,
+              },
+            },
           },
           theme: { color: "#D4AF37" },
           handler: async (response) => {
@@ -318,7 +403,20 @@ export function CheckoutForm({
     } catch {
       setError("Connection error. Please try again.");
       setSubmitting(false);
+      setCreatingLink(false);
     }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    startCheckout("standard");
+  }
+
+  function handleSharePaymentLink() {
+    if (formRef.current && !formRef.current.reportValidity()) {
+      return;
+    }
+    startCheckout("payment_link");
   }
 
   async function triggerDevWebhook() {
@@ -395,7 +493,123 @@ export function CheckoutForm({
         )}
       </div>
 
-      {devOrder ? (
+      {shareLinkOrder ? (
+        <div
+          data-testid="share-payment-link-panel"
+          className="space-y-4 rounded-xl border border-gold/45 bg-gold/10 p-4 sm:p-5 text-zinc-900 dark:text-ivory"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-gold-dark dark:text-gold">
+                {lang === "hi"
+                  ? "शेयर करने योग्य पेमेंट लिंक तैयार है"
+                  : "SHAREABLE UPI / FRIEND PAYMENT LINK READY"}
+              </p>
+              <p className="text-sm font-semibold mt-0.5">
+                Order #{shareLinkOrder.orderNumber} • ₹
+                {formatInr(shareLinkOrder.amountInr)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShareLinkOrder(null)}
+              className="text-xs text-zinc-500 dark:text-zinc-400 hover:text-gold"
+            >
+              Edit Details
+            </button>
+          </div>
+
+          <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
+            {lang === "hi"
+              ? "अगर आपके ब्राउज़र में PhonePe/Paytm न दिखे या आप किसी और (दोस्त/परिवार) से पेमेंट करवाना चाहते हैं, तो नीचे से पेमेंट पेज खोलें या WhatsApp पर लिंक शेयर करें। पेमेंट होते ही किताब अपने आप खुल जाएगी!"
+              : "Open this Razorpay Hosted Page in Chrome (supports PhonePe, GPay, Paytm & QR Code) OR forward it to a friend/family member so they can pay for you. Your book unlocks here automatically as soon as payment completes."}
+          </p>
+
+          <div className="flex items-center gap-2 rounded-lg bg-white dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-700 px-3 py-2">
+            <span className="text-xs font-mono truncate flex-1 select-all text-zinc-800 dark:text-zinc-200">
+              {shareLinkOrder.paymentLinkUrl}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard
+                  ?.writeText(shareLinkOrder.paymentLinkUrl)
+                  .catch(() => {});
+                setCopiedLink(true);
+                setTimeout(() => setCopiedLink(false), 2000);
+              }}
+              className="px-2.5 py-1 rounded-md bg-gold/20 text-gold-dark dark:text-gold text-xs font-bold inline-flex items-center gap-1 shrink-0"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <a
+              href={shareLinkOrder.paymentLinkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="py-3 px-4 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-lg hover:brightness-105"
+            >
+              <ExternalLink className="w-4 h-4 shrink-0" />
+              <span>
+                {lang === "hi"
+                  ? "पेमेंट पेज खोलें (UPI/QR)"
+                  : "Open Payment Page (UPI / QR)"}
+              </span>
+            </a>
+
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(
+                `Please pay ₹${formatInr(
+                  shareLinkOrder.amountInr
+                )} for my ${brandConfig.name} e-book (${
+                  shareLinkOrder.orderNumber
+                }) using PhonePe/GPay/Paytm here: ${
+                  shareLinkOrder.paymentLinkUrl
+                }`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="py-3 px-4 rounded-xl border border-emerald-500/45 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:bg-emerald-500/20"
+            >
+              <Share2 className="w-4 h-4 shrink-0" />
+              <span>
+                {lang === "hi"
+                  ? "WhatsApp से दोस्त को भेजें"
+                  : "Send to Friend on WhatsApp"}
+              </span>
+            </a>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (onClose) onClose();
+              router.push(
+                `/thank-you?orderId=${encodeURIComponent(
+                  shareLinkOrder.gatewayOrderId
+                )}`
+              );
+            }}
+            className="w-full py-2.5 rounded-xl border border-gold/40 text-xs font-bold text-gold-dark dark:text-gold hover:bg-gold/10"
+          >
+            {lang === "hi"
+              ? "पेमेंट हो गया? अभी स्टेटस चेक करें और किताब खोलें →"
+              : "Already Paid on Link? Verify & Open Book →"}
+          </button>
+        </div>
+      ) : devOrder ? (
         <div className="space-y-4 rounded-xl border border-gold/40 bg-gold/10 p-5 text-zinc-900 dark:text-ivory">
           <p className="text-xs font-bold uppercase tracking-wider text-gold-dark dark:text-gold">
             Local Dev Sandbox Mode (Gateway Keys Not Set)
@@ -420,7 +634,7 @@ export function CheckoutForm({
           </button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
@@ -565,7 +779,7 @@ export function CheckoutForm({
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || creatingLink}
             className="w-full py-3.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm sm:text-base shadow-xl shadow-gold/20 hover:brightness-105 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {submitting ? (
@@ -583,8 +797,32 @@ export function CheckoutForm({
             )}
           </button>
 
+          <button
+            type="button"
+            disabled={submitting || creatingLink}
+            onClick={handleSharePaymentLink}
+            data-testid="share-payment-link-btn"
+            className="w-full py-2.5 px-3 rounded-xl border border-gold/45 bg-gold/5 text-gold-dark dark:text-gold font-semibold text-xs sm:text-sm hover:bg-gold/15 transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            {creatingLink ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Generating Shareable UPI / QR Link...</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {lang === "hi"
+                    ? "दूसरे फोन / दोस्त से Pay करवाएं (Share UPI / QR Link)"
+                    : "Pay from Another Phone / Share UPI & QR Link"}
+                </span>
+              </>
+            )}
+          </button>
+
           <p className="text-[11px] text-center text-zinc-500 dark:text-zinc-400 flex items-center justify-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-gold" />
+            <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
             <span>{t.secureNote}</span>
           </p>
         </form>

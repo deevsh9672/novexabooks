@@ -6,6 +6,7 @@ import {
 } from "../lib/crypto";
 import {
   createRazorpayOrder,
+  createRazorpayPaymentLink,
   getRazorpayClient,
   isRazorpayConfigured,
 } from "./razorpay.service";
@@ -117,6 +118,43 @@ describe("Razorpay payment & webhook signature verification", () => {
           receipt: `SOV-401-${Date.now()}`,
         })
       ).rejects.toThrow("Razorpay Authentication failed (401)");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("creates shareable Razorpay Payment Link with normalized +91 contact and production callback", async () => {
+    process.env.RAZORPAY_KEY_ID = "rzp_test_UF2PyFBQdSQXSh";
+    process.env.RAZORPAY_KEY_SECRET = "TUNmu83QW4b2h01FtN2AhjSg";
+    const client = getRazorpayClient();
+    const spy = vi
+      .spyOn(client.paymentLink, "create")
+      .mockResolvedValueOnce({
+        id: "plink_Mocked159",
+        short_url: "https://rzp.io/rzp/mocked159",
+      } as never);
+
+    try {
+      const link = await createRazorpayPaymentLink({
+        orderNumber: "SOV-2026-PLINK1",
+        amountInr: 159,
+        description: "The Novexabooks Playbook",
+        customerName: "Faim Bhai",
+        customerEmail: "faim@novexabooks.com",
+        customerPhone: "8860354119",
+        siteUrl: "https://novexabooks.com",
+      });
+      expect(link.id).toBe("plink_Mocked159");
+      expect(link.shortUrl).toBe("https://rzp.io/rzp/mocked159");
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: 15900,
+          currency: "INR",
+          reference_id: "SOV-2026-PLINK1",
+          callback_url: "https://novexabooks.com/thank-you?orderId=SOV-2026-PLINK1",
+          customer: expect.objectContaining({ contact: "+918860354119" }),
+        })
+      );
     } finally {
       spy.mockRestore();
     }

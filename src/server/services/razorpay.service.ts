@@ -203,3 +203,137 @@ export async function checkRazorpayOrderStatus(
     return { ok: false, status: "pending" };
   }
 }
+
+function normalizeRazorpayContact(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 11 && digits.startsWith("0")) {
+    return `+91${digits.slice(1)}`;
+  }
+  return digits.startsWith("+") ? phone : `+${digits}`;
+}
+
+/**
+ * Creates a shareable Razorpay Hosted Payment Link (`https://rzp.io/...`)
+ * supporting PhonePe, GPay, Paytm, Dynamic UPI QR, Cards & Netbanking—ideal
+ * when in-app WebViews hide UPI Intent or when another person pays via link.
+ */
+export async function createRazorpayPaymentLink(params: {
+  orderNumber: string;
+  amountInr: number;
+  description: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  siteUrl?: string;
+  notes?: Record<string, string>;
+}): Promise<{
+  id: string;
+  shortUrl: string;
+  amountPaise: number;
+  isMock: boolean;
+}> {
+  const amountPaise = Math.round(params.amountInr * 100);
+  if (!isRazorpayConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Razorpay keys must be configured in production");
+    }
+    return {
+      id: `plink_dev_${Date.now()}`,
+      shortUrl: `${(params.siteUrl || "http://localhost:3000").replace(/\/+$/, "")}/thank-you?orderId=${encodeURIComponent(params.orderNumber)}`,
+      amountPaise,
+      isMock: true,
+    };
+  }
+
+  const rp = getRazorpayClient();
+  const baseSite = (params.siteUrl || "").replace(/\/+$/, "");
+  const canUseCallback =
+    Boolean(baseSite) && !/localhost|127\.0\.0\.1/i.test(baseSite);
+
+  try {
+    const created = await rp.paymentLink.create({
+      amount: amountPaise,
+      currency: "INR",
+      reference_id: params.orderNumber,
+      description: params.description.slice(0, 200),
+      customer: {
+        name: params.customerName,
+        email: params.customerEmail,
+        contact: normalizeRazorpayContact(params.customerPhone),
+      },
+      notify: { sms: false, email: false },
+      reminder_enable: false,
+      notes: {
+        ...(params.notes || {}),
+        orderNumber: params.orderNumber,
+      },
+      ...(canUseCallback
+        ? {
+            callback_url: `${baseSite}/thank-you?orderId=${encodeURIComponent(
+              params.orderNumber
+            )}`,
+            callback_method: "get",
+          }
+        : {}),
+    });
+
+    return {
+      id: created.id,
+      shortUrl: created.short_url,
+      amountPaise,
+      isMock: false,
+    };
+  } catch (err) {
+    if (err instanceof Error) throw err;
+    const rzpErr = err as {
+      statusCode?: number;
+      error?: { description?: string };
+      message?: string;
+    };
+    throw new Error(
+      `Razorpay payment link error${rzpErr?.statusCode ? ` (${rzpErr.statusCode})` : ""}: ${
+        rzpErr?.error?.description || rzpErr?.message || "Unable to create link"
+      }`
+    );
+  }
+}
+
+export async function checkRazorpayPaymentLinkStatus(
+  paymentLinkId: string,
+  expectedAmountInr: number
+): Promise<{
+  ok: boolean;
+  status: "pending" | "paid" | "failed";
+  paymentId?: string;
+}> {
+  if (!isRazorpayConfigured() || !paymentLinkId) {
+    return { ok: false, status: "pending" };
+  }
+  try {
+    const rp = getRazorpayClient();
+    const pl = (await rp.paymentLink.fetch(paymentLinkId)) as {
+      status?: string;
+      amount_paid?: number;
+      payments?: Array<{ payment_id?: string; status?: string }> | null;
+    };
+    const expectedPaise = Math.round(expectedAmountInr * 100);
+    if (
+      pl.status === "paid" &&
+      Number(pl.amount_paid || 0) >= expectedPaise - 1
+    ) {
+      const capturedPayment = pl.payments?.find((p) => p.payment_id);
+      return {
+        ok: true,
+        status: "paid",
+        paymentId: capturedPayment?.payment_id || `plink_${paymentLinkId}`,
+      };
+    }
+    if (pl.status === "cancelled" || pl.status === "expired") {
+      return { ok: true, status: "failed" };
+    }
+    return { ok: true, status: "pending" };
+  } catch {
+    return { ok: false, status: "pending" };
+  }
+}
