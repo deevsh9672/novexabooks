@@ -47,7 +47,7 @@ export async function createCheckoutOrder(input: {
   creatorSlug?: string;
   sourcePlatform?: "instagram" | "facebook" | "youtube" | "direct";
   siteUrl?: string;
-  checkoutMode?: "standard" | "payment_link";
+  checkoutMode?: "standard" | "payment_link" | "upi_qr";
 }) {
   const conn = await tryConnectDB();
   const sourcePlatform = input.sourcePlatform || "direct";
@@ -111,11 +111,16 @@ export async function createCheckoutOrder(input: {
     let paymentSessionId: string | undefined;
     let paymentLinkId: string | undefined;
     let paymentLinkUrl: string | undefined;
+    let upiIntentUrl: string | undefined;
+    let qrDataUrl: string | undefined;
     let cashfreeEnv: "sandbox" | "production" | undefined;
     let amountPaise = Math.round(finalAmount * 100);
     let isMockGateway = false;
 
-    if (useRazorpay && input.checkoutMode === "payment_link") {
+    if (
+      useRazorpay &&
+      (input.checkoutMode === "payment_link" || input.checkoutMode === "upi_qr")
+    ) {
       const link = await createRazorpayPaymentLink({
         orderNumber,
         amountInr: finalAmount,
@@ -124,6 +129,7 @@ export async function createCheckoutOrder(input: {
         customerEmail: user.email,
         customerPhone: user.phone,
         siteUrl: input.siteUrl,
+        upiOnly: input.checkoutMode === "upi_qr",
         notes: {
           orderNumber,
           productId: product._id,
@@ -134,6 +140,8 @@ export async function createCheckoutOrder(input: {
       gatewayOrderId = orderNumber;
       paymentLinkId = link.id;
       paymentLinkUrl = link.shortUrl;
+      upiIntentUrl = link.upiIntentUrl;
+      qrDataUrl = link.qrDataUrl;
       amountPaise = link.amountPaise;
       isMockGateway = link.isMock;
     } else if (useRazorpay) {
@@ -220,6 +228,8 @@ export async function createCheckoutOrder(input: {
       razorpayOrderId: gatewayOrderId,
       paymentLinkId,
       paymentLinkUrl,
+      upiIntentUrl,
+      qrDataUrl,
       paymentSessionId: paymentSessionId || "",
       cashfreeEnv,
       amountInr: order.amount,
@@ -286,11 +296,16 @@ export async function createCheckoutOrder(input: {
   let paymentSessionId: string | undefined;
   let paymentLinkId: string | undefined;
   let paymentLinkUrl: string | undefined;
+  let upiIntentUrl: string | undefined;
+  let qrDataUrl: string | undefined;
   let cashfreeEnv: "sandbox" | "production" | undefined;
   let amountPaise = Math.round(finalAmount * 100);
   let isMockGateway = false;
 
-  if (useRazorpay && input.checkoutMode === "payment_link") {
+  if (
+    useRazorpay &&
+    (input.checkoutMode === "payment_link" || input.checkoutMode === "upi_qr")
+  ) {
     const link = await createRazorpayPaymentLink({
       orderNumber,
       amountInr: finalAmount,
@@ -299,6 +314,7 @@ export async function createCheckoutOrder(input: {
       customerEmail: user.email,
       customerPhone: user.phone,
       siteUrl: input.siteUrl,
+      upiOnly: input.checkoutMode === "upi_qr",
       notes: {
         orderNumber,
         productId: String(product._id),
@@ -309,6 +325,8 @@ export async function createCheckoutOrder(input: {
     gatewayOrderId = orderNumber;
     paymentLinkId = link.id;
     paymentLinkUrl = link.shortUrl;
+    upiIntentUrl = link.upiIntentUrl;
+    qrDataUrl = link.qrDataUrl;
     amountPaise = link.amountPaise;
     isMockGateway = link.isMock;
   } else if (useRazorpay) {
@@ -388,6 +406,8 @@ export async function createCheckoutOrder(input: {
     razorpayOrderId: gatewayOrderId,
     paymentLinkId,
     paymentLinkUrl,
+    upiIntentUrl,
+    qrDataUrl,
     paymentSessionId: paymentSessionId || "",
     cashfreeEnv,
     amountInr: order.amount,

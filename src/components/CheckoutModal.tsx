@@ -6,10 +6,13 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  CreditCard,
   ExternalLink,
   Lock,
+  QrCode,
   Share2,
   ShieldCheck,
+  Smartphone,
   Tag,
   X,
   Loader2,
@@ -168,6 +171,8 @@ export function CheckoutForm({
     orderNumber: string;
     gatewayOrderId: string;
     paymentLinkUrl: string;
+    upiIntentUrl?: string;
+    qrDataUrl?: string;
     amountInr: number;
   } | null>(null);
   const [devOrder, setDevOrder] = useState<{
@@ -199,7 +204,7 @@ export function CheckoutForm({
           );
         }
       } catch {}
-    }, 4000);
+    }, 3500);
     return () => {
       cancelled = true;
       clearInterval(interval);
@@ -245,9 +250,9 @@ export function CheckoutForm({
     }
   }
 
-  async function startCheckout(mode: "standard" | "payment_link") {
+  async function startCheckout(mode: "standard" | "payment_link" | "upi_qr") {
     setError("");
-    if (mode === "payment_link") {
+    if (mode === "standard") {
       setCreatingLink(true);
     } else {
       setSubmitting(true);
@@ -278,6 +283,8 @@ export function CheckoutForm({
         orderNumber: string;
         paymentLinkId?: string;
         paymentLinkUrl?: string;
+        upiIntentUrl?: string;
+        qrDataUrl?: string;
         amountInr: number;
         amountPaise?: number;
         cashfreeEnv?: string;
@@ -303,13 +310,19 @@ export function CheckoutForm({
         return;
       }
 
-      if (mode === "payment_link" && data.paymentLinkUrl) {
+      if (
+        (mode === "payment_link" || mode === "upi_qr") &&
+        data.paymentLinkUrl
+      ) {
         setShareLinkOrder({
           orderNumber: data.orderNumber,
           gatewayOrderId: data.gatewayOrderId,
           paymentLinkUrl: data.paymentLinkUrl,
+          upiIntentUrl: data.upiIntentUrl,
+          qrDataUrl: data.qrDataUrl,
           amountInr: data.amountInr,
         });
+        setSubmitting(false);
         setCreatingLink(false);
         return;
       }
@@ -483,14 +496,14 @@ export function CheckoutForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    startCheckout("standard");
+    startCheckout("upi_qr");
   }
 
-  function handleSharePaymentLink() {
+  function handleCardsCheckout() {
     if (formRef.current && !formRef.current.reportValidity()) {
       return;
     }
-    startCheckout("payment_link");
+    startCheckout("standard");
   }
 
   async function triggerDevWebhook() {
@@ -569,15 +582,18 @@ export function CheckoutForm({
 
       {shareLinkOrder ? (
         <div
-          data-testid="share-payment-link-panel"
+          data-testid="upi-qr-panel"
           className="space-y-4 rounded-xl border border-gold/45 bg-gold/10 p-4 sm:p-5 text-zinc-900 dark:text-ivory"
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-gold-dark dark:text-gold">
-                {lang === "hi"
-                  ? "शेयर करने योग्य पेमेंट लिंक तैयार है"
-                  : "SHAREABLE UPI / FRIEND PAYMENT LINK READY"}
+              <p className="text-[11px] font-bold uppercase tracking-wider text-gold-dark dark:text-gold flex items-center gap-1.5">
+                <QrCode className="w-3.5 h-3.5" />
+                <span>
+                  {lang === "hi"
+                    ? "UPI ऐप्स / QR कोड से तुरंत पे करें"
+                    : "PAY VIA PHONEPE, GPAY, PAYTM OR UPI QR"}
+                </span>
               </p>
               <p className="text-sm font-semibold mt-0.5">
                 Order #{shareLinkOrder.orderNumber} • ₹
@@ -587,83 +603,144 @@ export function CheckoutForm({
             <button
               type="button"
               onClick={() => setShareLinkOrder(null)}
-              className="text-xs text-zinc-500 dark:text-zinc-400 hover:text-gold"
+              className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:text-gold underline"
             >
-              Edit Details
+              Change Method
             </button>
           </div>
 
-          <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
-            {lang === "hi"
-              ? "अगर आपके ब्राउज़र में PhonePe/Paytm न दिखे या आप किसी और (दोस्त/परिवार) से पेमेंट करवाना चाहते हैं, तो नीचे से पेमेंट पेज खोलें या WhatsApp पर लिंक शेयर करें। पेमेंट होते ही किताब अपने आप खुल जाएगी!"
-              : "Open this Razorpay Hosted Page in Chrome (supports PhonePe, GPay, Paytm & QR Code) OR forward it to a friend/family member so they can pay for you. Your book unlocks here automatically as soon as payment completes."}
-          </p>
-
-          <div className="flex items-center gap-2 rounded-lg bg-white dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-700 px-3 py-2">
-            <span className="text-xs font-mono truncate flex-1 select-all text-zinc-800 dark:text-zinc-200">
-              {shareLinkOrder.paymentLinkUrl}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard
-                  ?.writeText(shareLinkOrder.paymentLinkUrl)
-                  .catch(() => {});
-                setCopiedLink(true);
-                setTimeout(() => setCopiedLink(false), 2000);
-              }}
-              className="px-2.5 py-1 rounded-md bg-gold/20 text-gold-dark dark:text-gold text-xs font-bold inline-flex items-center gap-1 shrink-0"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Copy</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <a
-              href={shareLinkOrder.paymentLinkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="py-3 px-4 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-lg hover:brightness-105"
-            >
-              <ExternalLink className="w-4 h-4 shrink-0" />
-              <span>
+          {/* Official Razorpay Scannable UPI QR Code */}
+          {shareLinkOrder.qrDataUrl && (
+            <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 border border-zinc-200 shadow-sm text-zinc-900">
+              <img
+                src={shareLinkOrder.qrDataUrl}
+                alt="Scan Razorpay UPI QR Code to Pay"
+                className="w-44 h-44 sm:w-48 sm:h-48 object-contain"
+              />
+              <p className="text-[11px] font-bold text-zinc-800 text-center">
                 {lang === "hi"
-                  ? "पेमेंट पेज खोलें (UPI/QR)"
-                  : "Open Payment Page (UPI / QR)"}
-              </span>
-            </a>
+                  ? "अपने या किसी दोस्त के फोन से QR स्कैन करें (PhonePe / GPay / Paytm)"
+                  : "Scan with PhonePe, GPay, Paytm or BHIM (your phone or a friend's phone)"}
+              </p>
+            </div>
+          )}
 
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(
-                `Please pay ₹${formatInr(
-                  shareLinkOrder.amountInr
-                )} for my ${brandConfig.name} e-book (${
-                  shareLinkOrder.orderNumber
-                }) using PhonePe/GPay/Paytm here: ${
-                  shareLinkOrder.paymentLinkUrl
-                }`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="py-3 px-4 rounded-xl border border-emerald-500/45 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:bg-emerald-500/20"
-            >
-              <Share2 className="w-4 h-4 shrink-0" />
-              <span>
-                {lang === "hi"
-                  ? "WhatsApp से दोस्त को भेजें"
-                  : "Send to Friend on WhatsApp"}
+          {/* Direct 1-Tap Mobile UPI App Intent Buttons */}
+          {shareLinkOrder.upiIntentUrl && (() => {
+            const q = shareLinkOrder.upiIntentUrl.replace(/^upi:\/\/pay\?/, "");
+            return (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 text-gold" />
+                  <span>
+                    {lang === "hi"
+                      ? "मोबाइल पर सीधे UPI ऐप खोलें:"
+                      : "Tap to Open UPI App Directly on Mobile:"}
+                  </span>
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <a
+                    href={`phonepe://pay?${q}`}
+                    className="py-2.5 px-3 rounded-xl bg-[#5F259F] text-white font-bold text-xs text-center shadow hover:brightness-110"
+                  >
+                    PhonePe
+                  </a>
+                  <a
+                    href={`tez://upi/pay?${q}`}
+                    className="py-2.5 px-3 rounded-xl bg-[#1A73E8] text-white font-bold text-xs text-center shadow hover:brightness-110"
+                  >
+                    Google Pay
+                  </a>
+                  <a
+                    href={`paytmmp://pay?${q}`}
+                    className="py-2.5 px-3 rounded-xl bg-[#00BAF2] text-obsidian-900 font-bold text-xs text-center shadow hover:brightness-110"
+                  >
+                    Paytm
+                  </a>
+                  <a
+                    href={shareLinkOrder.upiIntentUrl}
+                    className="py-2.5 px-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs text-center shadow hover:brightness-105"
+                  >
+                    Any UPI App
+                  </a>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Share to Friend / WhatsApp Link */}
+          <div className="space-y-2 pt-1 border-t border-gold/25">
+            <p className="text-[11px] text-zinc-700 dark:text-zinc-300">
+              {lang === "hi"
+                ? "अगर किसी और से पेमेंट करवाना है तो नीचे का लिंक WhatsApp पर भेजें। पेमेंट होते ही किताब यहाँ अपने आप खुल जाएगी:"
+                : "Want a friend or family member to pay? Forward this Razorpay link on WhatsApp—your book unlocks automatically once paid:"}
+            </p>
+            <div className="flex items-center gap-2 rounded-lg bg-white dark:bg-obsidian-200 border border-zinc-300 dark:border-zinc-700 px-3 py-2">
+              <span className="text-xs font-mono truncate flex-1 select-all text-zinc-800 dark:text-zinc-200">
+                {shareLinkOrder.paymentLinkUrl}
               </span>
-            </a>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard
+                    ?.writeText(shareLinkOrder.paymentLinkUrl)
+                    .catch(() => {});
+                  setCopiedLink(true);
+                  setTimeout(() => setCopiedLink(false), 2000);
+                }}
+                className="px-2.5 py-1 rounded-md bg-gold/20 text-gold-dark dark:text-gold text-xs font-bold inline-flex items-center gap-1 shrink-0"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(
+                  `Please pay ₹${formatInr(
+                    shareLinkOrder.amountInr
+                  )} for my ${brandConfig.name} e-book (${
+                    shareLinkOrder.orderNumber
+                  }) using PhonePe/GPay/Paytm here: ${
+                    shareLinkOrder.paymentLinkUrl
+                  }`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2.5 px-4 rounded-xl border border-emerald-500/45 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-emerald-500/20"
+              >
+                <Share2 className="w-4 h-4 shrink-0" />
+                <span>
+                  {lang === "hi"
+                    ? "WhatsApp से दोस्त को भेजें"
+                    : "Send to Friend on WhatsApp"}
+                </span>
+              </a>
+
+              <a
+                href={shareLinkOrder.paymentLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2.5 px-4 rounded-xl border border-gold/45 bg-white/80 dark:bg-obsidian-200 text-zinc-900 dark:text-ivory font-bold text-xs flex items-center justify-center gap-1.5 hover:border-gold"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-gold shrink-0" />
+                <span>
+                  {lang === "hi"
+                    ? "Razorpay UPI पेज खोलें"
+                    : "Open Hosted UPI Page"}
+                </span>
+              </a>
+            </div>
           </div>
 
           <button
@@ -676,11 +753,11 @@ export function CheckoutForm({
                 )}`
               );
             }}
-            className="w-full py-2.5 rounded-xl border border-gold/40 text-xs font-bold text-gold-dark dark:text-gold hover:bg-gold/10"
+            className="w-full py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs sm:text-sm shadow-md hover:brightness-105"
           >
             {lang === "hi"
               ? "पेमेंट हो गया? अभी स्टेटस चेक करें और किताब खोलें →"
-              : "Already Paid on Link? Verify & Open Book →"}
+              : "I Have Paid • Verify & Open My Book →"}
           </button>
         </div>
       ) : devOrder ? (
@@ -870,9 +947,9 @@ export function CheckoutForm({
               </>
             ) : (
               <>
-                <Lock className="w-4 h-4" />
+                <QrCode className="w-4 h-4 shrink-0" />
                 <span>
-                  {t.payNow} • ₹{formatInr(payableAmount)}
+                  {t.payNow} (UPI / QR) • ₹{formatInr(payableAmount)}
                 </span>
               </>
             )}
@@ -881,22 +958,22 @@ export function CheckoutForm({
           <button
             type="button"
             disabled={submitting || creatingLink}
-            onClick={handleSharePaymentLink}
-            data-testid="share-payment-link-btn"
-            className="w-full py-2.5 px-3 rounded-xl border border-gold/45 bg-gold/5 text-gold-dark dark:text-gold font-semibold text-xs sm:text-sm hover:bg-gold/15 transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+            onClick={handleCardsCheckout}
+            data-testid="razorpay-cards-btn"
+            className="w-full py-2.5 px-3 rounded-xl border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 font-semibold text-xs sm:text-sm hover:border-gold hover:text-gold-dark dark:hover:text-gold transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {creatingLink ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Generating Shareable UPI / QR Link...</span>
+                <span>Opening Razorpay Checkout...</span>
               </>
             ) : (
               <>
-                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <CreditCard className="w-3.5 h-3.5 text-gold shrink-0" />
                 <span>
                   {lang === "hi"
-                    ? "दूसरे फोन / दोस्त से Pay करवाएं (Share UPI / QR Link)"
-                    : "Pay from Another Phone / Share UPI & QR Link"}
+                    ? "कार्ड / नेटबैंकिंग / वॉलेट से पे करें (Razorpay)"
+                    : "Pay via Card, Netbanking or Wallet (Razorpay)"}
                 </span>
               </>
             )}

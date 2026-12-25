@@ -26,7 +26,7 @@ export const checkoutSchema = z.object({
     .max(40)
     .optional()
     .transform((v) => (v ? v.toUpperCase() : undefined)),
-  checkoutMode: z.enum(["standard", "payment_link"]).optional(),
+  checkoutMode: z.enum(["standard", "payment_link", "upi_qr"]).optional(),
 });
 
 export const validateCouponSchema = z.object({

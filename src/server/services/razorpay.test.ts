@@ -159,4 +159,39 @@ describe("Razorpay payment & webhook signature verification", () => {
       spy.mockRestore();
     }
   });
+
+  it("creates direct Razorpay UPI Link (upi_link: true) for PhonePe/GPay/Paytm + QR", async () => {
+    process.env.RAZORPAY_KEY_ID = "rzp_test_UF2PyFBQdSQXSh";
+    process.env.RAZORPAY_KEY_SECRET = "TUNmu83QW4b2h01FtN2AhjSg";
+    const client = getRazorpayClient();
+    const spy = vi
+      .spyOn(client.paymentLink, "create")
+      .mockResolvedValueOnce({
+        id: "plink_MockedUpi159",
+        short_url: "https://rzp.io/rzp/upimock159",
+      } as never);
+
+    try {
+      const link = await createRazorpayPaymentLink({
+        orderNumber: "SOV-2026-UPIQR1",
+        amountInr: 159,
+        description: "The Novexabooks Playbook",
+        customerName: "UPI Buyer",
+        customerEmail: "upi@novexabooks.com",
+        customerPhone: "9876543210",
+        upiOnly: true,
+      });
+      expect(link.id).toBe("plink_MockedUpi159");
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          upi_link: true,
+          amount: 15900,
+          currency: "INR",
+          reference_id: "SOV-2026-UPIQR1",
+        })
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
