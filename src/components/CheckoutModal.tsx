@@ -54,15 +54,52 @@ declare global {
   }
 }
 
-function loadRazorpayScript(): Promise<boolean> {
+function loadRazorpayScript(attempt = 1): Promise<boolean> {
   return new Promise((resolve) => {
     if (typeof window === "undefined") return resolve(false);
     if (window.Razorpay) return resolve(true);
+
+    // Clean any previously stalled or failed script element before loading
+    const existing = document.querySelectorAll('script[data-rzp-checkout="1"]');
+    existing.forEach((el) => el.remove());
+
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+
+    const timer = setTimeout(async () => {
+      if (window.Razorpay) return finish(true);
+      if (attempt < 2) {
+        const retried = await loadRazorpayScript(attempt + 1);
+        finish(retried);
+      } else {
+        finish(false);
+      }
+    }, 8000);
+
     const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.setAttribute("data-rzp-checkout", "1");
+    script.src =
+      attempt === 1
+        ? "https://checkout.razorpay.com/v1/checkout.js"
+        : `https://checkout.razorpay.com/v1/checkout.js?retry=${Date.now()}`;
     script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    script.onload = () => {
+      clearTimeout(timer);
+      finish(Boolean(window.Razorpay));
+    };
+    script.onerror = async () => {
+      clearTimeout(timer);
+      if (attempt < 2) {
+        const retried = await loadRazorpayScript(attempt + 1);
+        finish(retried);
+      } else {
+        finish(false);
+      }
+    };
     document.body.appendChild(script);
   });
 }
@@ -291,85 +328,122 @@ export function CheckoutForm({
       if (data.gateway === "razorpay") {
         const loadedRzp = await loadRazorpayScript();
         if (!loadedRzp || !window.Razorpay || !data.razorpayKeyId) {
-          setError("Failed to load Razorpay payment gateway. Please retry.");
+          // Graceful automatic fallback: generate a Hosted Razorpay Payment Link
+          // when checkout.razorpay.com script is blocked or slow on mobile networks.
+          try {
+            const linkRes = await fetch("/api/checkout", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                productId: product._id,
+                name,
+                email,
+                phone,
+                couponCode: appliedCoupon?.code || undefined,
+                creatorSlug: creatorSlug || undefined,
+                sourcePlatform: sourcePlatform || undefined,
+                checkoutMode: "payment_link",
+              }),
+            });
+            const linkData = await linkRes.json().catch(() => null);
+            if (linkRes.ok && linkData?.paymentLinkUrl) {
+              setShareLinkOrder({
+                orderNumber: linkData.orderNumber,
+                gatewayOrderId: linkData.gatewayOrderId,
+                paymentLinkUrl: linkData.paymentLinkUrl,
+                amountInr: linkData.amountInr,
+              });
+              setSubmitting(false);
+              setCreatingLink(false);
+              return;
+            }
+          } catch {}
+
+          setError("Failed to load Razorpay payment gateway. Please retry or tap 'Share UPI & QR Link' below.");
           setSubmitting(false);
           setCreatingLink(false);
           return;
         }
 
-        const rzp = new window.Razorpay({
-          key: data.razorpayKeyId,
-          amount: data.amountPaise || Math.round(data.amountInr * 100),
-          currency: "INR",
-          name: brandConfig.name,
-          description: data.productTitle || product.title,
-          image: `${window.location.origin}/images/founder-novexabooks-emblem.jpg`,
-          order_id: data.gatewayOrderId,
-          prefill: {
-            name: data.customer?.name || name,
-            email: data.customer?.email || email,
-            contact: data.customer?.phone || phone,
-          },
-          config: {
-            display: {
-              blocks: {
-                upi_qr_block: {
-                  name: "Pay via UPI (PhonePe, GPay, Paytm & UPI QR)",
-                  instruments: [
-                    {
-                      method: "upi",
-                      flows: ["intent", "qr"],
-                    },
-                  ],
+        try {
+          const rzp = new window.Razorpay({
+            key: data.razorpayKeyId,
+            amount: data.amountPaise || Math.round(data.amountInr * 100),
+            currency: "INR",
+            name: brandConfig.name,
+            description: data.productTitle || product.title,
+            image: `${window.location.origin}/images/founder-novexabooks-emblem.jpg`,
+            order_id: data.gatewayOrderId,
+            prefill: {
+              name: data.customer?.name || name,
+              email: data.customer?.email || email,
+              contact: data.customer?.phone || phone,
+            },
+            config: {
+              display: {
+                blocks: {
+                  upi_qr_block: {
+                    name: "Pay via UPI (PhonePe, GPay, Paytm & UPI QR)",
+                    instruments: [
+                      {
+                        method: "upi",
+                        flows: ["intent", "qr"],
+                      },
+                    ],
+                  },
+                },
+                sequence: ["block.upi_qr_block"],
+                preferences: {
+                  show_default_blocks: true,
                 },
               },
-              sequence: ["block.upi_qr_block"],
-              preferences: {
-                show_default_blocks: true,
-              },
             },
-          },
-          theme: { color: "#D4AF37" },
-          handler: async (response) => {
-            try {
-              const verifyRes = await fetch("/api/orders/verify-razorpay", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(response),
-              });
-              if (!verifyRes.ok) {
-                const vErr = await verifyRes.json().catch(() => ({}));
-                setError(
-                  vErr.error ||
-                    "Payment received, awaiting server verification. Check Thank You page."
+            theme: { color: "#D4AF37" },
+            handler: async (response) => {
+              try {
+                const verifyRes = await fetch("/api/orders/verify-razorpay", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(response),
+                });
+                if (!verifyRes.ok) {
+                  const vErr = await verifyRes.json().catch(() => ({}));
+                  setError(
+                    vErr.error ||
+                      "Payment received, awaiting server verification. Check Thank You page."
+                  );
+                }
+              } catch {
+                // /thank-you also runs server-side reconciliation against Razorpay Orders API
+              } finally {
+                if (onClose) onClose();
+                router.push(
+                  `/thank-you?orderId=${encodeURIComponent(data.gatewayOrderId)}`
                 );
               }
-            } catch {
-              // /thank-you also runs server-side reconciliation against Razorpay Orders API
-            } finally {
-              if (onClose) onClose();
-              router.push(
-                `/thank-you?orderId=${encodeURIComponent(data.gatewayOrderId)}`
-              );
-            }
-          },
-          modal: {
-            ondismiss: () => {
-              setSubmitting(false);
             },
-          },
-        });
+            modal: {
+              ondismiss: () => {
+                setSubmitting(false);
+              },
+            },
+          });
 
-        rzp.on("payment.failed", (failResp) => {
-          setError(
-            failResp?.error?.description ||
-              "Payment failed or was cancelled. Please try again."
-          );
+          rzp.on("payment.failed", (failResp) => {
+            setError(
+              failResp?.error?.description ||
+                "Payment failed or was cancelled. Please try again."
+            );
+            setSubmitting(false);
+          });
+
+          rzp.open();
+          return;
+        } catch {
+          setError("Unable to open Razorpay popup on this browser. Tap 'Pay from Another Phone / Share UPI & QR Link' below.");
           setSubmitting(false);
-        });
-
-        rzp.open();
-        return;
+          return;
+        }
       }
 
       const loaded = await loadCashfreeScript();
@@ -634,7 +708,14 @@ export function CheckoutForm({
           </button>
         </div>
       ) : (
-        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit}
+          onFocus={() => {
+            if (!window.Razorpay) void loadRazorpayScript();
+          }}
+          className="space-y-4"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
