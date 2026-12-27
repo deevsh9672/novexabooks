@@ -58,11 +58,13 @@ export async function POST(req: Request) {
     writeDemoDb(db);
     revalidatePath("/");
     revalidatePath("/shop");
+    revalidatePath("/book/[creatorSlug]", "page");
     return NextResponse.json({ product }, { status: 201 });
   }
 
   const product = await Product.create(parsed.data);
   revalidatePath("/");
   revalidatePath("/shop");
+  revalidatePath("/book/[creatorSlug]", "page");
   return NextResponse.json({ product }, { status: 201 });
 }
