@@ -107,6 +107,11 @@ describe("OWASP security utilities & hardened guards", () => {
     expect(
       verifyAdminCredentials("admin@novexabooks.com", "SovereignAdmin!2026")
     ).toBe(false);
+
+    process.env.ADMIN_EMAIL = ' "owner@novexabooks.com" ';
+    process.env.ADMIN_PASSCODE = ' "Pass@@123" ';
+    expect(verifyAdminCredentials("OWNER@novexabooks.com", "Pass@@123")).toBe(true);
+    expect(verifyAdminCredentials("owner@novexabooks.com", "WrongPass")).toBe(false);
   });
 
   it("sets isHttps=false for HTTP LAN mobile requests even when NEXT_PUBLIC_SITE_URL is https", () => {

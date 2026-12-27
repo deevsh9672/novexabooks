@@ -33,6 +33,17 @@ export function requireEnv(key: string): string {
   return val;
 }
 
+function cleanEnvValue(raw?: string): string {
+  let v = (raw || "").trim();
+  if (
+    (v.startsWith('"') && v.endsWith('"') && v.length >= 2) ||
+    (v.startsWith("'") && v.endsWith("'") && v.length >= 2)
+  ) {
+    v = v.slice(1, -1).trim();
+  }
+  return v;
+}
+
 export const serverEnv = {
   get mongodbUri() {
     return process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/sovereign_ebook";
@@ -47,16 +58,16 @@ export const serverEnv = {
     return readSigningSecret("CRON_SECRET");
   },
   get adminEmail() {
-    return (process.env.ADMIN_EMAIL || "admin@novexabooks.com").toLowerCase();
+    return (cleanEnvValue(process.env.ADMIN_EMAIL) || "admin@novexabooks.com").toLowerCase();
   },
   get adminPasscode() {
-    return process.env.ADMIN_PASSCODE || "";
+    return cleanEnvValue(process.env.ADMIN_PASSCODE);
   },
   get adminPasswordHash() {
-    return process.env.ADMIN_PASSWORD_HASH || "";
+    return cleanEnvValue(process.env.ADMIN_PASSWORD_HASH);
   },
   get adminPasswordSha256() {
-    return process.env.ADMIN_PASSWORD_SHA256 || "";
+    return cleanEnvValue(process.env.ADMIN_PASSWORD_SHA256);
   },
   get paymentGateway(): "razorpay" | "cashfree" {
     const configured = (process.env.PAYMENT_GATEWAY || "").trim().toLowerCase();
