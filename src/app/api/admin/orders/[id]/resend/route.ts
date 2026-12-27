@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/server/services/auth.service";
+import { idParamSchema } from "@/server/lib/validation";
+import { safeApiError } from "@/server/lib/security";
 import { reissueAccessLinkForOrder } from "@/server/services/order.service";
 
 export async function POST(
@@ -14,10 +16,16 @@ export async function POST(
 
   try {
     const { id } = await context.params;
-    const result = await reissueAccessLinkForOrder(id);
+    const parsedId = idParamSchema.safeParse(id);
+    if (!parsedId.success) {
+      return NextResponse.json({ error: "Invalid order ID" }, { status: 400 });
+    }
+    const result = await reissueAccessLinkForOrder(parsedId.data);
     return NextResponse.json(result);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Resend failed";
-    return NextResponse.json({ error: msg }, { status: 400 });
+    return NextResponse.json(
+      { error: safeApiError(err, "Resend failed") },
+      { status: 400 }
+    );
   }
 }

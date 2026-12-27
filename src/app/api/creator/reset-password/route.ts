@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { resolveSiteOrigin } from "@/server/lib/env";
+import { safeApiError } from "@/server/lib/security";
 import { creatorResetPasswordSchema } from "@/server/lib/validation";
 import { resetCreatorPasswordWithToken } from "@/server/services/creator.service";
 import {
@@ -61,7 +62,7 @@ export async function POST(req: Request) {
         error:
           msg === "INVALID_OR_EXPIRED_TOKEN"
             ? "Reset link is invalid or expired. Please request a new one."
-            : msg,
+            : safeApiError(err, "Password reset failed"),
       },
       { status: 400 }
     );

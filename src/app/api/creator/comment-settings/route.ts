@@ -3,7 +3,11 @@ import { resolveSiteOrigin } from "@/server/lib/env";
 import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
 import { Creator, type SocialPlatform } from "@/server/models";
-import { creatorCommentSettingsSchema } from "@/server/lib/validation";
+import {
+  creatorCommentSettingsSchema,
+  creatorCommentTestSchema,
+} from "@/server/lib/validation";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import {
   dispatchCommentAutoReply,
   getVerifiedCreator,
@@ -61,22 +65,27 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = (await req.json()) as {
-    platform?: SocialPlatform;
-    commentText?: string;
-    commenterHandle?: string;
-  };
-  const platform: SocialPlatform =
-    body.platform && ["instagram", "facebook", "youtube"].includes(body.platform)
-      ? body.platform
-      : "instagram";
+  const rl = checkRateLimit(
+    `creator-comment-test:${getClientIp(req)}`,
+    20,
+    10 * 60 * 1000
+  );
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Rate limited" }, { status: 429 });
+  }
+
+  const body = await req.json();
+  const parsed = creatorCommentTestSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid test input" }, { status: 400 });
+  }
 
   const { siteUrl } = resolveSiteOrigin(req);
   const result = await dispatchCommentAutoReply({
     creatorId: String(ctx.creator._id),
-    platform,
-    commenterHandle: (body.commenterHandle || "@demo_follower").slice(0, 60),
-    commentText: (body.commentText || "LINK").slice(0, 300),
+    platform: parsed.data.platform as SocialPlatform,
+    commenterHandle: parsed.data.commenterHandle,
+    commentText: parsed.data.commentText,
     siteUrl,
   });
 

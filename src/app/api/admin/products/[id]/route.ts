@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
 import { requireAdmin } from "@/server/services/auth.service";
-import { productUpsertSchema } from "@/server/lib/validation";
+import { idParamSchema, productUpsertSchema } from "@/server/lib/validation";
 import { Product } from "@/server/models";
 
 export async function PATCH(
@@ -17,6 +17,10 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
+  const parsedId = idParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid product ID" }, { status: 400 });
+  }
   const body = await req.json();
 
   const parsed = productUpsertSchema.partial().safeParse(body);
@@ -38,11 +42,12 @@ export async function PATCH(
     writeDemoDb(db);
     revalidatePath("/", "page");
     revalidatePath("/shop");
+    revalidatePath("/book/[creatorSlug]", "page");
     return NextResponse.json({ product: db.products[idx] });
   }
 
   const product = await Product.findByIdAndUpdate(
-    id,
+    parsedId.data,
     { $set: parsed.data },
     { new: true }
   );
@@ -52,6 +57,7 @@ export async function PATCH(
 
   revalidatePath("/");
   revalidatePath("/shop");
+  revalidatePath("/book/[creatorSlug]", "page");
   return NextResponse.json({ product });
 }
 
@@ -66,18 +72,24 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  const parsedId = idParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid product ID" }, { status: 400 });
+  }
   const conn = await tryConnectDB();
   if (!conn) {
     const db = readDemoDb();
-    db.products = db.products.filter((p) => p._id !== id);
+    db.products = db.products.filter((p) => p._id !== parsedId.data);
     writeDemoDb(db);
     revalidatePath("/", "page");
     revalidatePath("/shop");
+    revalidatePath("/book/[creatorSlug]", "page");
     return NextResponse.json({ ok: true });
   }
 
-  await Product.findByIdAndDelete(id);
+  await Product.findByIdAndDelete(parsedId.data);
   revalidatePath("/");
   revalidatePath("/shop");
+  revalidatePath("/book/[creatorSlug]", "page");
   return NextResponse.json({ ok: true });
 }

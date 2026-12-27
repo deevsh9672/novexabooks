@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveSiteOrigin } from "@/server/lib/env";
+import { safeApiError } from "@/server/lib/security";
 import { decryptSecret } from "@/server/lib/crypto";
 import {
   dispatchCommentAutoReply,
@@ -90,8 +91,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          err instanceof Error ? err.message : "Failed to sync YouTube comments",
+        error: safeApiError(err, "Failed to sync YouTube comments"),
       },
       { status: 500 }
     );

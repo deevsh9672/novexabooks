@@ -18,7 +18,12 @@ export async function POST(req: Request) {
     );
   }
 
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
   const parsed = adminLoginSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

@@ -7,7 +7,6 @@ const MIME_MAP: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
-  ".svg": "image/svg+xml",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
 };
@@ -37,7 +36,10 @@ export async function GET(
   try {
     const stat = await fs.stat(filePath);
     const ext = path.extname(safeName).toLowerCase();
-    const contentType = MIME_MAP[ext] || "application/octet-stream";
+    const contentType = MIME_MAP[ext];
+    if (!contentType) {
+      return NextResponse.json({ error: "Unsupported media type" }, { status: 403 });
+    }
     const range = req.headers.get("range");
 
     if (range && kind === "videos") {
@@ -57,6 +59,8 @@ export async function GET(
               "Accept-Ranges": "bytes",
               "Content-Length": String(chunkSize),
               "Content-Type": contentType,
+              "X-Content-Type-Options": "nosniff",
+              "Content-Security-Policy": "default-src 'none'; sandbox",
               "Cache-Control": "public, max-age=3600",
             },
           });
@@ -73,6 +77,8 @@ export async function GET(
         "Content-Type": contentType,
         "Content-Length": String(stat.size),
         "Accept-Ranges": "bytes",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
         "Cache-Control": "public, max-age=3600",
       },
     });

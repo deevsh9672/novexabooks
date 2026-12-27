@@ -4,6 +4,8 @@ import { tryConnectDB } from "@/server/lib/db";
 import { newDemoId, readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { agentLeadSchema } from "@/server/lib/validation";
+import { resolveSiteOrigin } from "@/server/lib/env";
+import { escapeRegex } from "@/server/lib/security";
 import { sha256 } from "@/server/lib/crypto";
 import { AgentLead } from "@/server/models";
 import { getVerifiedReaderContext } from "@/server/services/auth.service";
@@ -15,17 +17,18 @@ function normalizeLast10(phone: string): string {
   return digits.length >= 10 ? digits.slice(-10) : digits;
 }
 
-function withSubmittedCookie(res: NextResponse): NextResponse {
+function withSubmittedCookie(res: NextResponse, isHttps = false): NextResponse {
   res.cookies.set(AGENT_COOKIE, "1", {
     httpOnly: false,
     sameSite: "lax",
+    secure: isHttps,
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
   return res;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const cookieStore = await cookies();
     if (cookieStore.get(AGENT_COOKIE)?.value === "1") {
@@ -56,13 +59,14 @@ export async function GET() {
       return NextResponse.json({ submitted: false });
     }
 
+    const { isHttps } = resolveSiteOrigin(req);
     const orFilters: Record<string, unknown>[] = [{ userId }, { userEmail }];
     if (userPhoneTail) {
-      orFilters.push({ phone: { $regex: `${userPhoneTail}$` } });
+      orFilters.push({ phone: { $regex: `${escapeRegex(userPhoneTail)}$` } });
     }
     const existing = await AgentLead.findOne({ $or: orFilters }).lean();
     if (existing) {
-      return withSubmittedCookie(NextResponse.json({ submitted: true }));
+      return withSubmittedCookie(NextResponse.json({ submitted: true }), isHttps);
     }
     return NextResponse.json({ submitted: false });
   } catch {
@@ -160,9 +164,10 @@ export async function POST(req: Request) {
       );
     }
 
+    const { isHttps } = resolveSiteOrigin(req);
     const orFilters: Record<string, unknown>[] = [{ aadhaarHash }];
     if (phoneTail) {
-      orFilters.push({ phone: { $regex: `${phoneTail}$` } });
+      orFilters.push({ phone: { $regex: `${escapeRegex(phoneTail)}$` } });
     }
     if (userId) orFilters.push({ userId });
     if (userEmail) orFilters.push({ userEmail });
@@ -177,7 +182,8 @@ export async function POST(req: Request) {
             alreadySubmitted: true,
           },
           { status: 409 }
-        )
+        ),
+        isHttps
       );
     }
 
@@ -200,7 +206,8 @@ export async function POST(req: Request) {
             "Application received! Our partner onboarding team will call you shortly.",
         },
         { status: 201 }
-      )
+      ),
+      isHttps
     );
   } catch {
     return NextResponse.json(

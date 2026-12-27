@@ -17,9 +17,9 @@ describe("rate limiter, password auth, agent validation & 22-page PDF", () => {
     expect(third.remaining).toBe(0);
   });
 
-  it("hashes and verifies customer passwords with scrypt", () => {
+  it("hashes and verifies customer passwords with bcrypt and legacy scrypt", () => {
     const hash = hashPassword("Novexa@2026");
-    expect(hash).toContain(":");
+    expect(hash.startsWith("$2")).toBe(true);
     expect(verifyPassword("Novexa@2026", hash)).toBe(true);
     expect(verifyPassword("WrongPass", hash)).toBe(false);
     expect(verifyPassword("", hash)).toBe(false);

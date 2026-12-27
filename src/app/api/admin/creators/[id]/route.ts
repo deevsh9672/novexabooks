@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
 import { requireAdmin } from "@/server/services/auth.service";
+import {
+  adminCreatorPatchSchema,
+  idParamSchema,
+} from "@/server/lib/validation";
 import { Creator, type SocialPlatform } from "@/server/models";
 import {
   ELIGIBILITY_THRESHOLDS,
@@ -19,15 +23,16 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const body = (await req.json()) as {
-    action: "approve" | "reject" | "block" | "unblock";
-    adminNote?: string;
-    followersOverride?: Partial<Record<SocialPlatform, number>>;
-  };
-
-  if (!["approve", "reject", "block", "unblock"].includes(body.action)) {
+  const parsedId = idParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid creator ID" }, { status: 400 });
+  }
+  const rawBody = await req.json();
+  const parsedBody = adminCreatorPatchSchema.safeParse(rawBody);
+  if (!parsedBody.success) {
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   }
+  const body = parsedBody.data;
 
   const conn = await tryConnectDB();
   if (!conn) {

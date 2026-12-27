@@ -19,9 +19,12 @@ import {
   Tag,
   Upload,
   Users,
+  Video,
   Check,
+  Pencil,
   Trash2,
   UserCheck,
+  X,
 } from "lucide-react";
 
 type Tab =
@@ -65,6 +68,7 @@ interface ProductItem {
   fileKey: string;
   totalPages: number;
   previewVideoId?: string;
+  secondaryVideoId?: string;
   bonusVideoIds?: string[];
   published: boolean;
   featured: boolean;
@@ -148,7 +152,16 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     enableStartWorkingModule: false,
   });
 
-  // New Product Form
+  // Product Form (Add / Edit)
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+  const [savingHomeVideos, setSavingHomeVideos] = useState(false);
+  const [homeVideos, setHomeVideos] = useState({
+    productId: "",
+    productTitle: "",
+    previewVideoId: "",
+    secondaryVideoId: "",
+  });
   const [productForm, setProductForm] = useState({
     type: "ebook" as "ebook" | "video" | "course",
     title: "",
@@ -159,8 +172,9 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     price: 159,
     compareAtPrice: 999,
     fileKey: "",
-    totalPages: 12,
+    totalPages: 16,
     previewVideoId: "",
+    secondaryVideoId: "",
     bonusVideoIdsCsv: "",
     published: true,
     featured: false,
@@ -242,7 +256,22 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
       if (r.ok) setCreatorClubData(await r.json());
     } else if (activeTab === "products") {
       const r = await fetch("/api/admin/products");
-      if (r.ok) setProducts((await r.json()).products || []);
+      if (r.ok) {
+        const list: ProductItem[] = (await r.json()).products || [];
+        setProducts(list);
+        const homeTarget =
+          list.find((p) => p.published && p.featured) ||
+          list.find((p) => p.published) ||
+          list[0];
+        if (homeTarget) {
+          setHomeVideos({
+            productId: homeTarget._id,
+            productTitle: homeTarget.title,
+            previewVideoId: homeTarget.previewVideoId || "",
+            secondaryVideoId: homeTarget.secondaryVideoId || "",
+          });
+        }
+      }
     } else if (activeTab === "orders") {
       const r = await fetch(`/api/admin/orders?status=${orderFilter}`);
       if (r.ok) setOrders((await r.json()).orders || []);
@@ -274,64 +303,119 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     loadTabData(tab);
   }, [tab, loadTabData]);
 
-  async function handleFileUpload(
+  async function uploadVideoToSlot(
     e: React.ChangeEvent<HTMLInputElement>,
-    kind: "pdf" | "cover" | "previewVideo" | "bonusVideo"
+    slot: "previewVideoId" | "secondaryVideoId"
   ) {
     const file = e.target.files?.[0];
     if (!file) return;
     const fd = new FormData();
     fd.append("file", file);
-    fd.append("kind", kind === "previewVideo" || kind === "bonusVideo" ? "video" : kind);
-    if (kind === "bonusVideo") {
-      fd.append("authenticated", "true");
-    }
-    notify(`Uploading ${kind}...`);
-    const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) {
-      notify(data.error || "Upload failed");
-      return;
-    }
-    if (kind === "pdf") {
-      setProductForm((p) => ({ ...p, fileKey: data.fileKey }));
-      notify("Private PDF uploaded securely.");
-    } else if (kind === "cover") {
-      setProductForm((p) => ({ ...p, coverImage: data.coverUrl }));
-      notify("Cover uploaded to Cloudinary / media storage.");
-    } else if (kind === "previewVideo") {
-      setProductForm((p) => ({ ...p, previewVideoId: data.videoRef }));
-      notify(`Preview video uploaded (${data.provider}).`);
-    } else if (kind === "bonusVideo") {
-      setProductForm((p) => ({
-        ...p,
-        bonusVideoIdsCsv: p.bonusVideoIdsCsv
-          ? `${p.bonusVideoIdsCsv}, ${data.videoRef}`
-          : data.videoRef,
-      }));
-      notify(`Bonus video uploaded (${data.provider}).`);
+    fd.append("kind", "video");
+    setUploadingSlot(`home-${slot}`);
+    notify(`Uploading ${slot === "previewVideoId" ? "Homepage Video 01" : "Homepage Video 02"}...`);
+    try {
+      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || "Video upload failed");
+        return;
+      }
+      setHomeVideos((prev) => ({ ...prev, [slot]: data.videoRef }));
+      notify(
+        `${slot === "previewVideoId" ? "Homepage Video 01" : "Homepage Video 02"} uploaded (${data.provider}). Click "Save Homepage Videos" to publish.`
+      );
+    } finally {
+      setUploadingSlot(null);
+      e.target.value = "";
     }
   }
 
-  async function createProduct(e: React.FormEvent) {
+  async function saveHomepageVideos(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...productForm,
-        bonusVideoIds: productForm.bonusVideoIdsCsv
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      notify(data.error || "Could not create product");
+    if (!homeVideos.productId) {
+      notify("No featured product found to attach homepage videos.");
       return;
     }
-    notify("Product created & landing cache revalidated.");
+    setSavingHomeVideos(true);
+    try {
+      const res = await fetch(`/api/admin/products/${homeVideos.productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          previewVideoId: homeVideos.previewVideoId.trim(),
+          secondaryVideoId: homeVideos.secondaryVideoId.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || "Could not update homepage videos");
+        return;
+      }
+      notify("Homepage videos updated live! Refresh homepage to view.");
+      await loadTabData("products");
+    } finally {
+      setSavingHomeVideos(false);
+    }
+  }
+
+  async function handleFileUpload(
+    e: React.ChangeEvent<HTMLInputElement>,
+    kind: "pdf" | "cover" | "previewVideo" | "secondaryVideo" | "bonusVideo"
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append(
+      "kind",
+      kind === "previewVideo" ||
+        kind === "secondaryVideo" ||
+        kind === "bonusVideo"
+        ? "video"
+        : kind
+    );
+    if (kind === "bonusVideo") {
+      fd.append("authenticated", "true");
+    }
+    setUploadingSlot(kind);
+    notify(`Uploading ${kind}...`);
+    try {
+      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || "Upload failed");
+        return;
+      }
+      if (kind === "pdf") {
+        setProductForm((p) => ({ ...p, fileKey: data.fileKey }));
+        notify("Private PDF uploaded securely.");
+      } else if (kind === "cover") {
+        setProductForm((p) => ({ ...p, coverImage: data.coverUrl }));
+        notify("Cover uploaded to Cloudinary / media storage.");
+      } else if (kind === "previewVideo") {
+        setProductForm((p) => ({ ...p, previewVideoId: data.videoRef }));
+        notify(`Preview video uploaded (${data.provider}).`);
+      } else if (kind === "secondaryVideo") {
+        setProductForm((p) => ({ ...p, secondaryVideoId: data.videoRef }));
+        notify(`Homepage Video 02 uploaded (${data.provider}).`);
+      } else if (kind === "bonusVideo") {
+        setProductForm((p) => ({
+          ...p,
+          bonusVideoIdsCsv: p.bonusVideoIdsCsv
+            ? `${p.bonusVideoIdsCsv}, ${data.videoRef}`
+            : data.videoRef,
+        }));
+        notify(`Bonus video uploaded (${data.provider}).`);
+      }
+    } finally {
+      setUploadingSlot(null);
+      e.target.value = "";
+    }
+  }
+
+  function resetProductForm() {
+    setEditingProductId(null);
     setProductForm({
       type: "ebook",
       title: "",
@@ -342,12 +426,71 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
       price: 159,
       compareAtPrice: 999,
       fileKey: "",
-      totalPages: 22,
+      totalPages: 16,
       previewVideoId: "",
+      secondaryVideoId: "",
       bonusVideoIdsCsv: "",
       published: true,
       featured: false,
     });
+  }
+
+  function startEditProduct(p: ProductItem) {
+    setEditingProductId(p._id);
+    setProductForm({
+      type: p.type,
+      title: p.title,
+      slug: p.slug,
+      subtitle: p.subtitle || "",
+      description: p.description,
+      coverImage: p.coverImage || "/images/book-cover.svg",
+      price: p.price,
+      compareAtPrice: p.compareAtPrice || 999,
+      fileKey: p.fileKey || "",
+      totalPages: p.totalPages || 16,
+      previewVideoId: p.previewVideoId || "",
+      secondaryVideoId: p.secondaryVideoId || "",
+      bonusVideoIdsCsv: (p.bonusVideoIds || []).join(", "),
+      published: p.published,
+      featured: p.featured,
+    });
+    notify(`Editing "${p.title}". Update fields or videos and click Save.`);
+  }
+
+  async function saveProduct(e: React.FormEvent) {
+    e.preventDefault();
+    const payload = {
+      ...productForm,
+      bonusVideoIds: productForm.bonusVideoIdsCsv
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    };
+    const isEditing = Boolean(editingProductId);
+    const res = await fetch(
+      isEditing
+        ? `/api/admin/products/${editingProductId}`
+        : "/api/admin/products",
+      {
+        method: isEditing ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }
+    );
+    const data = await res.json();
+    if (!res.ok) {
+      notify(
+        data.error ||
+          (isEditing ? "Could not update product" : "Could not create product")
+      );
+      return;
+    }
+    notify(
+      isEditing
+        ? "Product & videos updated live!"
+        : "Product created & landing cache revalidated."
+    );
+    resetProductForm();
     loadTabData("products");
   }
 
@@ -605,16 +748,154 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
         {tab === "products" && (
           <div className="space-y-6 sm:space-y-8">
             <h1 className="font-display text-2xl sm:text-3xl font-bold">
-              Products &amp; Private Assets
+              Products, Homepage Videos &amp; Private Assets
             </h1>
 
+            {/* DEDICATED HOMEPAGE VIDEOS MANAGER */}
             <form
-              onSubmit={createProduct}
+              onSubmit={saveHomepageVideos}
+              data-testid="homepage-videos-manager"
+              className="glass-card rounded-2xl p-4 sm:p-6 border border-gold/40 bg-gold/[0.04] space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold">
+                  <Video className="w-4 h-4" />
+                  <span>
+                    Homepage Videos Manager{" "}
+                    {homeVideos.productTitle ? `(${homeVideos.productTitle})` : ""}
+                  </span>
+                </div>
+                <span className="text-[11px] text-zinc-400">
+                  Shown live on Homepage &amp; Creator Referral pages (MP4 / WebM up to 200MB)
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-xl bg-obsidian-200/80 border border-zinc-800 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-ivory">
+                      Video 01 • Inside The Playbook
+                    </span>
+                    {homeVideos.previewVideoId && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHomeVideos((v) => ({ ...v, previewVideoId: "" }))
+                        }
+                        className="text-[11px] text-zinc-400 hover:text-rose-400"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    placeholder="Video 01 Cloudinary URL / cld:id / MP4 path"
+                    value={homeVideos.previewVideoId}
+                    onChange={(e) =>
+                      setHomeVideos({
+                        ...homeVideos,
+                        previewVideoId: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-obsidian-100 border border-zinc-700 text-xs text-ivory"
+                  />
+                  <label className="block text-[11px] text-zinc-300">
+                    <span className="inline-flex items-center gap-1.5 mb-1 font-semibold text-gold">
+                      <Upload className="w-3.5 h-3.5" />
+                      {uploadingSlot === "home-previewVideoId"
+                        ? "Uploading Video 01..."
+                        : "Upload / Replace Homepage Video 01"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/*"
+                      disabled={uploadingSlot !== null}
+                      onChange={(e) => uploadVideoToSlot(e, "previewVideoId")}
+                      className="w-full text-xs text-zinc-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gold/20 file:text-gold file:font-semibold"
+                    />
+                  </label>
+                </div>
+
+                <div className="rounded-xl bg-obsidian-200/80 border border-zinc-800 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-ivory">
+                      Video 02 • Creator &amp; Agent Briefing
+                    </span>
+                    {homeVideos.secondaryVideoId && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHomeVideos((v) => ({ ...v, secondaryVideoId: "" }))
+                        }
+                        className="text-[11px] text-zinc-400 hover:text-rose-400"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    placeholder="Video 02 Cloudinary URL / cld:id / MP4 path"
+                    value={homeVideos.secondaryVideoId}
+                    onChange={(e) =>
+                      setHomeVideos({
+                        ...homeVideos,
+                        secondaryVideoId: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-obsidian-100 border border-zinc-700 text-xs text-ivory"
+                  />
+                  <label className="block text-[11px] text-zinc-300">
+                    <span className="inline-flex items-center gap-1.5 mb-1 font-semibold text-gold">
+                      <Upload className="w-3.5 h-3.5" />
+                      {uploadingSlot === "home-secondaryVideoId"
+                        ? "Uploading Video 02..."
+                        : "Upload / Replace Homepage Video 02"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/*"
+                      disabled={uploadingSlot !== null}
+                      onChange={(e) => uploadVideoToSlot(e, "secondaryVideoId")}
+                      className="w-full text-xs text-zinc-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gold/20 file:text-gold file:font-semibold"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingHomeVideos || !homeVideos.productId}
+                className="px-5 py-2.5 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-xs sm:text-sm disabled:opacity-60"
+              >
+                {savingHomeVideos
+                  ? "Saving Homepage Videos..."
+                  : "Save & Update Homepage Videos"}
+              </button>
+            </form>
+
+            <form
+              onSubmit={saveProduct}
               className="glass-card rounded-2xl p-4 sm:p-6 border border-gold/25 grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4"
             >
-              <div className="md:col-span-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold">
-                <Package className="w-4 h-4" />
-                <span>Add New E-Book / Video / Course</span>
+              <div className="md:col-span-2 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold">
+                  <Package className="w-4 h-4" />
+                  <span>
+                    {editingProductId
+                      ? `Edit Product: ${productForm.title}`
+                      : "Add New E-Book / Video / Course"}
+                  </span>
+                </div>
+                {editingProductId && (
+                  <button
+                    type="button"
+                    onClick={resetProductForm}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 text-xs text-zinc-300 hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Cancel Edit
+                  </button>
+                )}
               </div>
 
               <select
@@ -689,12 +970,24 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
               />
 
               <input
-                placeholder="Preview Video (Cloudinary URL/cld:id or Bunny ID)"
+                placeholder="Homepage Video 01 (Cloudinary URL/cld:id or MP4)"
                 value={productForm.previewVideoId}
                 onChange={(e) =>
                   setProductForm({
                     ...productForm,
                     previewVideoId: e.target.value,
+                  })
+                }
+                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+              />
+
+              <input
+                placeholder="Homepage Video 02 (Cloudinary URL/cld:id or MP4)"
+                value={productForm.secondaryVideoId}
+                onChange={(e) =>
+                  setProductForm({
+                    ...productForm,
+                    secondaryVideoId: e.target.value,
                   })
                 }
                 className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
@@ -709,7 +1002,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                     bonusVideoIdsCsv: e.target.value,
                   })
                 }
-                className="px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
+                className="md:col-span-2 px-3 py-2 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm"
               />
 
               <textarea
@@ -763,11 +1056,14 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
               <div className="space-y-1.5 min-w-0">
                 <label className="text-xs text-zinc-300 flex items-center gap-1.5">
                   <Upload className="w-3.5 h-3.5 text-gold shrink-0" />
-                  Upload Teaser Video (Cloudinary)
+                  {uploadingSlot === "previewVideo"
+                    ? "Uploading Video 01..."
+                    : "Upload Homepage Video 01 (Cloudinary)"}
                 </label>
                 <input
                   type="file"
-                  accept="video/*"
+                  accept="video/mp4,video/webm,video/*"
+                  disabled={uploadingSlot !== null}
                   onChange={(e) => handleFileUpload(e, "previewVideo")}
                   className="w-full max-w-full text-xs text-zinc-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gold/20 file:text-gold file:font-semibold"
                 />
@@ -776,21 +1072,55 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
               <div className="space-y-1.5 min-w-0">
                 <label className="text-xs text-zinc-300 flex items-center gap-1.5">
                   <Upload className="w-3.5 h-3.5 text-gold shrink-0" />
-                  Upload Bonus Video (Cloudinary Authenticated)
+                  {uploadingSlot === "secondaryVideo"
+                    ? "Uploading Video 02..."
+                    : "Upload Homepage Video 02 (Cloudinary)"}
                 </label>
                 <input
                   type="file"
-                  accept="video/*"
+                  accept="video/mp4,video/webm,video/*"
+                  disabled={uploadingSlot !== null}
+                  onChange={(e) => handleFileUpload(e, "secondaryVideo")}
+                  className="w-full max-w-full text-xs text-zinc-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gold/20 file:text-gold file:font-semibold"
+                />
+              </div>
+
+              <div className="space-y-1.5 min-w-0 md:col-span-2">
+                <label className="text-xs text-zinc-300 flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-gold shrink-0" />
+                  {uploadingSlot === "bonusVideo"
+                    ? "Uploading Bonus Video..."
+                    : "Upload Bonus Video (Cloudinary Authenticated)"}
+                </label>
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/*"
+                  disabled={uploadingSlot !== null}
                   onChange={(e) => handleFileUpload(e, "bonusVideo")}
                   className="w-full max-w-full text-xs text-zinc-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gold/20 file:text-gold file:font-semibold"
                 />
               </div>
 
+              <label className="md:col-span-2 inline-flex items-center gap-2 text-xs text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={productForm.featured}
+                  onChange={(e) =>
+                    setProductForm({
+                      ...productForm,
+                      featured: e.target.checked,
+                    })
+                  }
+                  className="accent-gold"
+                />
+                <span>Featured on Homepage (displays this product &amp; its videos on /)</span>
+              </label>
+
               <button
                 type="submit"
                 className="md:col-span-2 py-3 rounded-xl bg-gold-gradient text-obsidian-900 font-bold text-sm"
               >
-                Create Product
+                {editingProductId ? "Save Product Changes" : "Create Product"}
               </button>
             </form>
 
@@ -801,28 +1131,44 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                   className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-gold/15 text-gold">
                         {p.type}
                       </span>
+                      {p.featured && (
+                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                          Featured on Home
+                        </span>
+                      )}
                       <h3 className="font-bold">{p.title}</h3>
                     </div>
                     <p className="text-xs text-zinc-400 mt-1">
-                      ₹{p.price} • Slug: {p.slug} • Private Key:{" "}
-                      {p.fileKey || "default"}
+                      ₹{p.price} • Slug: {p.slug} • Videos:{" "}
+                      {(p.previewVideoId ? 1 : 0) + (p.secondaryVideoId ? 1 : 0)}/2
+                      {" "}• Private Key: {p.fileKey || "default"}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => togglePublish(p)}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold ${
-                      p.published
-                        ? "bg-emerald-500/20 text-emerald-400"
-                        : "bg-zinc-800 text-zinc-400"
-                    }`}
-                  >
-                    {p.published ? "Published" : "Draft"}
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEditProduct(p)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-gold/20 text-gold hover:bg-gold/30"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Edit / Videos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => togglePublish(p)}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-bold ${
+                        p.published
+                          ? "bg-emerald-500/20 text-emerald-400"
+                          : "bg-zinc-800 text-zinc-400"
+                      }`}
+                    >
+                      {p.published ? "Published" : "Draft"}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

@@ -24,6 +24,14 @@ import { sha256 } from "../lib/crypto";
 import { hashPassword } from "../lib/password";
 
 async function seed() {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_PRODUCTION_SEED !== "true"
+  ) {
+    throw new Error(
+      "Refusing to run demo/test seeder in production without ALLOW_PRODUCTION_SEED=true"
+    );
+  }
   console.log("Seeding Novexabooks 16-Page Digital E-Book PDF + companion PDFs...");
   let fileKey = "books/network-business-16p.pdf";
   let pageCount = 16;

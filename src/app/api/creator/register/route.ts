@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { resolveSiteOrigin } from "@/server/lib/env";
+import { safeApiError } from "@/server/lib/security";
 import { creatorRegisterSchema } from "@/server/lib/validation";
 import {
   CREATOR_COOKIE_NAME,
@@ -49,6 +50,9 @@ export async function POST(req: Request) {
         { status: 409 }
       );
     }
-    return NextResponse.json({ error: msg }, { status: 400 });
+    return NextResponse.json(
+      { error: safeApiError(err, "Registration failed") },
+      { status: 400 }
+    );
   }
 }

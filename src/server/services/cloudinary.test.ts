@@ -25,32 +25,32 @@ describe("Cloudinary image & video storage service", () => {
     process.env.CLOUDINARY_API_SECRET = "your-api-secret";
     expect(isCloudinaryConfigured()).toBe(false);
 
-    process.env.CLOUDINARY_CLOUD_NAME = "sovereign-demo";
+    process.env.CLOUDINARY_CLOUD_NAME = "novexa-demo";
     process.env.CLOUDINARY_API_KEY = "1234567890";
-    process.env.CLOUDINARY_API_SECRET = "super-secret-xyz";
+    process.env.CLOUDINARY_API_SECRET = "dummy-cloudinary-secret-xyz";
     expect(isCloudinaryConfigured()).toBe(true);
   });
 
   it("generates signed authenticated Cloudinary video URLs", () => {
-    process.env.CLOUDINARY_CLOUD_NAME = "sovereign-demo";
+    process.env.CLOUDINARY_CLOUD_NAME = "novexa-demo";
     process.env.CLOUDINARY_API_KEY = "1234567890";
-    process.env.CLOUDINARY_API_SECRET = "super-secret-xyz";
+    process.env.CLOUDINARY_API_SECRET = "dummy-cloudinary-secret-xyz";
 
     const signed = signCloudinaryVideoUrl("sovereign-ebook/videos/bonus1", true);
     expect(signed.signed).toBe(true);
-    expect(signed.url).toContain("https://res.cloudinary.com/sovereign-demo/video/authenticated/");
+    expect(signed.url).toContain("https://res.cloudinary.com/novexa-demo/video/authenticated/");
     expect(signed.url).toContain("/s--");
     expect(signed.url).toContain("sovereign-ebook/videos/bonus1");
 
     const pub = signCloudinaryVideoUrl("sovereign-ebook/videos/teaser", false);
     expect(pub.signed).toBe(false);
-    expect(pub.url).toContain("https://res.cloudinary.com/sovereign-demo/video/upload/");
+    expect(pub.url).toContain("https://res.cloudinary.com/novexa-demo/video/upload/");
   });
 
   it("resolves Cloudinary refs, direct MP4 URLs, local paths, and Bunny IDs", () => {
-    process.env.CLOUDINARY_CLOUD_NAME = "sovereign-demo";
+    process.env.CLOUDINARY_CLOUD_NAME = "novexa-demo";
     process.env.CLOUDINARY_API_KEY = "123456";
-    process.env.CLOUDINARY_API_SECRET = "secret-abc";
+    process.env.CLOUDINARY_API_SECRET = "dummy-secret-abc";
 
     const cldAuth = resolveVideoPlayback("cld-auth:sovereign-ebook/videos/v1");
     expect(cldAuth?.kind).toBe("video");

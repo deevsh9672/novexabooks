@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
+import { safeApiError } from "@/server/lib/security";
 import { processCashfreeWebhook } from "@/server/services/order.service";
 
 export async function POST(req: Request) {
@@ -28,6 +29,9 @@ export async function POST(req: Request) {
     if (msg === "INVALID_WEBHOOK_SIGNATURE") {
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
-    return NextResponse.json({ error: msg }, { status: 400 });
+    return NextResponse.json(
+      { error: safeApiError(err, "Webhook processing failed") },
+      { status: 400 }
+    );
   }
 }

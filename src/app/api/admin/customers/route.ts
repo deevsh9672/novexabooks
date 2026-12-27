@@ -25,7 +25,7 @@ export async function GET() {
     }
     const customers = db.users
       .filter((u) => u.role === "customer")
-      .map((u) => {
+      .map(({ passwordHash: _omit, ...u }) => {
         const stats = spendMap.get(u._id) || { orders: 0, totalSpent: 0 };
         return {
           ...u,
@@ -37,7 +37,11 @@ export async function GET() {
   }
 
   const [users, paidOrders] = await Promise.all([
-    User.find({ role: "customer" }).sort({ createdAt: -1 }).limit(200).lean(),
+    User.find({ role: "customer" })
+      .select("-passwordHash")
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean(),
     Order.find({ status: "paid" }).select("user amount").lean(),
   ]);
 

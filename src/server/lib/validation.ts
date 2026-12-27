@@ -27,6 +27,16 @@ export const checkoutSchema = z.object({
     .optional()
     .transform((v) => (v ? v.toUpperCase() : undefined)),
   checkoutMode: z.enum(["standard", "payment_link", "upi_qr"]).optional(),
+  creatorSlug: z
+    .string()
+    .trim()
+    .max(80)
+    .regex(/^[a-z0-9_-]+$/i, "Invalid creator slug")
+    .optional()
+    .transform((v) => (v ? v.toLowerCase() : undefined)),
+  sourcePlatform: z
+    .enum(["instagram", "facebook", "youtube", "direct"])
+    .optional(),
 });
 
 export const validateCouponSchema = z.object({
@@ -293,4 +303,66 @@ export const creatorWithdrawalSchema = z.object({
     .max(20)
     .optional()
     .transform((v) => (v ? v.toUpperCase() : undefined)),
+});
+
+export const claimSessionSchema = z.object({
+  gatewayOrderId: z.string().trim().min(4).max(120).optional(),
+  razorpayOrderId: z.string().trim().min(4).max(120).optional(),
+});
+
+export const activateAccessSchema = z.object({
+  token: z.string().trim().min(8).max(256),
+  evictOldest: z.boolean().optional(),
+});
+
+export const creatorTrackSchema = z.object({
+  creatorSlug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .regex(/^[a-z0-9_-]+$/i, "Invalid creator slug")
+    .transform((v) => v.toLowerCase()),
+  src: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .transform((v) => (v ? v.toLowerCase() : "direct")),
+});
+
+export const creatorCommentTestSchema = z.object({
+  platform: z.enum(["instagram", "facebook", "youtube"]).default("instagram"),
+  commentText: z.string().trim().min(1).max(300).default("LINK"),
+  commenterHandle: z.string().trim().min(1).max(60).default("@demo_follower"),
+});
+
+export const idParamSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(64)
+  .regex(/^[a-zA-Z0-9_-]+$/, "Invalid identifier");
+
+export const adminAgentLeadPatchSchema = z.object({
+  id: idParamSchema,
+  status: z.enum(["new", "contacted", "approved"]),
+});
+
+export const adminCreatorPatchSchema = z.object({
+  action: z.enum(["approve", "reject", "block", "unblock"]),
+  adminNote: z.string().trim().max(500).optional(),
+  followersOverride: z
+    .object({
+      instagram: z.coerce.number().int().min(0).max(500000000).optional(),
+      facebook: z.coerce.number().int().min(0).max(500000000).optional(),
+      youtube: z.coerce.number().int().min(0).max(500000000).optional(),
+    })
+    .optional(),
+});
+
+export const adminWithdrawalPatchSchema = z.object({
+  status: z.enum(["approved", "paid", "rejected"]),
+  utrReference: z.string().trim().max(120).optional(),
+  adminNote: z.string().trim().max(500).optional(),
 });

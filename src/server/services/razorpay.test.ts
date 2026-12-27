@@ -13,13 +13,13 @@ import {
 
 describe("Razorpay payment & webhook signature verification", () => {
   it("detects configured Razorpay test credentials", () => {
-    process.env.RAZORPAY_KEY_ID = "rzp_test_UF2PyFBQdSQXSh";
-    process.env.RAZORPAY_KEY_SECRET = "TUNmu83QW4b2h01FtN2AhjSg";
+    process.env.RAZORPAY_KEY_ID = "rzp_test_dummykey000001";
+    process.env.RAZORPAY_KEY_SECRET = "dummy_test_secret_000001";
     expect(isRazorpayConfigured()).toBe(true);
   });
 
   it("validates HMAC-SHA256 checkout signature (order_id|payment_id)", () => {
-    const secret = "TUNmu83QW4b2h01FtN2AhjSg";
+    const secret = "dummy_test_secret_000001";
     const orderId = "order_RzpTest123";
     const paymentId = "pay_RzpTest456";
     const validSig = crypto
@@ -36,7 +36,7 @@ describe("Razorpay payment & webhook signature verification", () => {
   });
 
   it("validates x-razorpay-signature webhook payload HMAC", () => {
-    const secret = "TUNmu83QW4b2h01FtN2AhjSg";
+    const secret = "dummy_test_secret_000001";
     const rawBody = JSON.stringify({
       event: "payment.captured",
       payload: { payment: { entity: { id: "pay_123", order_id: "order_123" } } },
@@ -53,8 +53,8 @@ describe("Razorpay payment & webhook signature verification", () => {
   });
 
   it("creates a ₹159 Razorpay order with 15900 paise via configured client", async () => {
-    process.env.RAZORPAY_KEY_ID = "rzp_test_UF2PyFBQdSQXSh";
-    process.env.RAZORPAY_KEY_SECRET = "TUNmu83QW4b2h01FtN2AhjSg";
+    process.env.RAZORPAY_KEY_ID = "rzp_test_dummykey000001";
+    process.env.RAZORPAY_KEY_SECRET = "dummy_test_secret_000001";
     const client = getRazorpayClient();
     const spy = vi
       .spyOn(client.orders, "create")
@@ -103,8 +103,8 @@ describe("Razorpay payment & webhook signature verification", () => {
   });
 
   it("surfaces descriptive Error when Razorpay SDK rejects with a 401 plain object", async () => {
-    process.env.RAZORPAY_KEY_ID = "rzp_test_UF2PyFBQdSQXSh";
-    process.env.RAZORPAY_KEY_SECRET = "TUNmu83QW4b2h01FtN2AhjSg";
+    process.env.RAZORPAY_KEY_ID = "rzp_test_dummykey000001";
+    process.env.RAZORPAY_KEY_SECRET = "dummy_test_secret_000001";
     const client = getRazorpayClient();
     const spy = vi.spyOn(client.orders, "create").mockRejectedValueOnce({
       statusCode: 401,
@@ -124,8 +124,8 @@ describe("Razorpay payment & webhook signature verification", () => {
   });
 
   it("creates shareable Razorpay Payment Link with normalized +91 contact and production callback", async () => {
-    process.env.RAZORPAY_KEY_ID = "rzp_test_UF2PyFBQdSQXSh";
-    process.env.RAZORPAY_KEY_SECRET = "TUNmu83QW4b2h01FtN2AhjSg";
+    process.env.RAZORPAY_KEY_ID = "rzp_test_dummykey000001";
+    process.env.RAZORPAY_KEY_SECRET = "dummy_test_secret_000001";
     const client = getRazorpayClient();
     const spy = vi
       .spyOn(client.paymentLink, "create")
@@ -161,9 +161,18 @@ describe("Razorpay payment & webhook signature verification", () => {
   });
 
   it("creates direct Razorpay UPI Link (upi_link: true) for PhonePe/GPay/Paytm + QR", async () => {
-    process.env.RAZORPAY_KEY_ID = "rzp_test_UF2PyFBQdSQXSh";
-    process.env.RAZORPAY_KEY_SECRET = "TUNmu83QW4b2h01FtN2AhjSg";
+    process.env.RAZORPAY_KEY_ID = "rzp_test_dummykey000001";
+    process.env.RAZORPAY_KEY_SECRET = "dummy_test_secret_000001";
     const client = getRazorpayClient();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(null, {
+        status: 302,
+        headers: {
+          location:
+            "upi://pay?pa=novexabooks.rzp@rxairtel&pn=Novexabooks&am=159.00&cu=INR&tr=mock_tr_159",
+        },
+      })
+    );
     const spy = vi
       .spyOn(client.paymentLink, "create")
       .mockResolvedValueOnce({
@@ -182,6 +191,8 @@ describe("Razorpay payment & webhook signature verification", () => {
         upiOnly: true,
       });
       expect(link.id).toBe("plink_MockedUpi159");
+      expect(link.upiIntentUrl).toContain("upi://pay?");
+      expect(link.qrDataUrl).toMatch(/^data:image\/png;base64,/);
       expect(spy).toHaveBeenCalledWith(
         expect.objectContaining({
           upi_link: true,
@@ -192,6 +203,7 @@ describe("Razorpay payment & webhook signature verification", () => {
       );
     } finally {
       spy.mockRestore();
+      fetchSpy.mockRestore();
     }
   });
 });

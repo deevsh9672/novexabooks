@@ -27,6 +27,7 @@ const securityHeaders = [
       "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
+      "frame-ancestors 'self'",
       "form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://payments.cashfree.com https://payments-test.cashfree.com https://api.razorpay.com https://*.razorpay.com",
     ].join("; "),
   },

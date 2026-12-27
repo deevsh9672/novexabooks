@@ -1,3 +1,26 @@
+import crypto from "crypto";
+
+const ephemeralSecrets = new Map<string, string>();
+function getEphemeralSecret(name: string): string {
+  let val = ephemeralSecrets.get(name);
+  if (!val) {
+    val = crypto.randomBytes(32).toString("hex");
+    ephemeralSecrets.set(name, val);
+    if (process.env.NODE_ENV === "production") {
+      console.warn(`[security] ${name} is unset or placeholder; using ephemeral process secret.`);
+    }
+  }
+  return val;
+}
+
+function readSigningSecret(key: "APP_SECRET" | "READER_SIGNING_SECRET" | "CRON_SECRET"): string {
+  const raw = (process.env[key] || "").trim();
+  if (!raw || raw.startsWith("change-me-to-") || raw.startsWith("dev-only-")) {
+    return getEphemeralSecret(key);
+  }
+  return raw;
+}
+
 export function getEnv(key: string, fallback = ""): string {
   return process.env[key] ?? fallback;
 }
@@ -10,33 +33,41 @@ export function requireEnv(key: string): string {
   return val;
 }
 
+function cleanEnvValue(raw?: string): string {
+  let v = (raw || "").trim();
+  if (
+    (v.startsWith('"') && v.endsWith('"') && v.length >= 2) ||
+    (v.startsWith("'") && v.endsWith("'") && v.length >= 2)
+  ) {
+    v = v.slice(1, -1).trim();
+  }
+  return v;
+}
+
 export const serverEnv = {
   get mongodbUri() {
     return process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/sovereign_ebook";
   },
   get appSecret() {
-    return (
-      process.env.APP_SECRET ||
-      "dev-only-insecure-app-secret-change-in-production-64chars"
-    );
+    return readSigningSecret("APP_SECRET");
   },
   get readerSigningSecret() {
-    return (
-      process.env.READER_SIGNING_SECRET ||
-      "dev-only-insecure-reader-secret-change-in-production-64chars"
-    );
+    return readSigningSecret("READER_SIGNING_SECRET");
   },
   get cronSecret() {
-    return process.env.CRON_SECRET || "dev-cron-secret";
+    return readSigningSecret("CRON_SECRET");
   },
   get adminEmail() {
-    return (process.env.ADMIN_EMAIL || "admin@novexabooks.com").toLowerCase();
+    return (cleanEnvValue(process.env.ADMIN_EMAIL) || "admin@novexabooks.com").toLowerCase();
   },
   get adminPasscode() {
-    return process.env.ADMIN_PASSCODE || "SovereignAdmin!2026";
+    return cleanEnvValue(process.env.ADMIN_PASSCODE);
+  },
+  get adminPasswordHash() {
+    return cleanEnvValue(process.env.ADMIN_PASSWORD_HASH);
   },
   get adminPasswordSha256() {
-    return process.env.ADMIN_PASSWORD_SHA256 || "";
+    return cleanEnvValue(process.env.ADMIN_PASSWORD_SHA256);
   },
   get paymentGateway(): "razorpay" | "cashfree" {
     const configured = (process.env.PAYMENT_GATEWAY || "").trim().toLowerCase();
@@ -150,7 +181,7 @@ export const serverEnv = {
     return process.env.META_APP_SECRET || "";
   },
   get metaWebhookVerifyToken() {
-    return process.env.META_WEBHOOK_VERIFY_TOKEN || "novexabooks_meta_verify_2026";
+    return process.env.META_WEBHOOK_VERIFY_TOKEN || "";
   },
   get googleClientId() {
     return process.env.GOOGLE_CLIENT_ID || "";
@@ -185,13 +216,19 @@ export function resolveSiteOrigin(req: Request): {
     .trim();
 
   const urlObj = new URL(req.url);
-  const proto = protoHeader === "https" || urlObj.protocol === "https:" ? "https" : "http";
-  const isHttps = proto === "https";
+  const originHeader = (req.headers.get("origin") || "").toLowerCase();
+  const refererHeader = (req.headers.get("referer") || "").toLowerCase();
+  const isHttps =
+    protoHeader === "https" ||
+    urlObj.protocol === "https:" ||
+    originHeader.startsWith("https://") ||
+    refererHeader.startsWith("https://");
+  const proto = isHttps ? "https" : "http";
 
   if (configured && !/localhost|127\.0\.0\.1/i.test(configured)) {
     return {
       siteUrl: configured,
-      isHttps: isHttps || configured.startsWith("https://"),
+      isHttps,
     };
   }
 

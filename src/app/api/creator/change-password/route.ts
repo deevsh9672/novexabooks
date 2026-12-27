@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { resolveSiteOrigin } from "@/server/lib/env";
 import { creatorChangePasswordSchema } from "@/server/lib/validation";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
+import { safeApiError } from "@/server/lib/security";
 import {
   changeCreatorPassword,
   getVerifiedCreator,
@@ -15,6 +17,11 @@ export async function POST(req: Request) {
     const ctx = await getVerifiedCreator();
     if (!ctx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const rl = checkRateLimit(`creator-chpwd:${getClientIp(req)}`, 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: "Too many attempts. Please wait." }, { status: 429 });
     }
 
     const body = await req.json();
@@ -60,7 +67,7 @@ export async function POST(req: Request) {
         error:
           msg === "INVALID_CURRENT_PASSWORD"
             ? "Current password is incorrect."
-            : msg,
+            : safeApiError(err, "Failed to update password"),
       },
       { status: msg === "INVALID_CURRENT_PASSWORD" ? 401 : 400 }
     );

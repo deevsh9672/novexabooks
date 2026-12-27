@@ -4,6 +4,7 @@ import { readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
 import { generateOpaqueToken, sha256 } from "@/server/lib/crypto";
 import { resolveSiteOrigin } from "@/server/lib/env";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
+import { activateAccessSchema } from "@/server/lib/validation";
 import { AccessGrant, Order, User } from "@/server/models";
 import {
   createReaderSessionToken,
@@ -20,13 +21,12 @@ export async function POST(req: Request) {
     );
   }
 
-  const { token, evictOldest } = (await req.json()) as {
-    token?: string;
-    evictOldest?: boolean;
-  };
-  if (!token) {
-    return NextResponse.json({ error: "Missing access token" }, { status: 400 });
+  const body = await req.json();
+  const parsed = activateAccessSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid access token" }, { status: 400 });
   }
+  const { token, evictOldest } = parsed.data;
 
   const tokenHash = sha256(token);
   const sessionId = generateOpaqueToken(16);
