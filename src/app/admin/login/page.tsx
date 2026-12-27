@@ -2,11 +2,9 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Lock, Shield, Loader2 } from "lucide-react";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -20,19 +18,26 @@ export default function AdminLoginPage() {
     try {
       const res = await fetch("/api/admin/login", {
         method: "POST",
+        credentials: "include",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password }),
       });
-      const data = await res.json();
+      let data: { error?: string } = {};
+      try {
+        data = (await res.json()) as { error?: string };
+      } catch {
+        data = {};
+      }
       if (!res.ok) {
-        setError(data.error || "Invalid credentials");
+        setError(data.error || `Login failed (${res.status})`);
         setLoading(false);
         return;
       }
-      router.replace("/admin");
-      router.refresh();
+      // Full browser navigation guarantees mobile browsers/WebViews commit the fresh HttpOnly cookie before SSR checks /admin
+      window.location.assign("/admin");
     } catch {
-      setError("Network error");
+      setError("Network error. Please check your internet and retry.");
       setLoading(false);
     }
   }
@@ -57,12 +62,16 @@ export default function AdminLoginPage() {
             </label>
             <input
               type="email"
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               required
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@novexabooks.com"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm text-ivory placeholder:text-zinc-500 focus:border-gold focus:outline-none"
             />
           </div>
 
@@ -73,12 +82,15 @@ export default function AdminLoginPage() {
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm focus:border-gold focus:outline-none"
+                className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-obsidian-200 border border-zinc-800 text-sm text-ivory placeholder:text-zinc-500 focus:border-gold focus:outline-none"
               />
               <button
                 type="button"

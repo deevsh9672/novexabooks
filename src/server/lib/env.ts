@@ -205,13 +205,19 @@ export function resolveSiteOrigin(req: Request): {
     .trim();
 
   const urlObj = new URL(req.url);
-  const proto = protoHeader === "https" || urlObj.protocol === "https:" ? "https" : "http";
-  const isHttps = proto === "https";
+  const originHeader = (req.headers.get("origin") || "").toLowerCase();
+  const refererHeader = (req.headers.get("referer") || "").toLowerCase();
+  const isHttps =
+    protoHeader === "https" ||
+    urlObj.protocol === "https:" ||
+    originHeader.startsWith("https://") ||
+    refererHeader.startsWith("https://");
+  const proto = isHttps ? "https" : "http";
 
   if (configured && !/localhost|127\.0\.0\.1/i.test(configured)) {
     return {
       siteUrl: configured,
-      isHttps: isHttps || configured.startsWith("https://"),
+      isHttps,
     };
   }
 

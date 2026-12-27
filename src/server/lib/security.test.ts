@@ -7,6 +7,7 @@ import {
   validateUploadedFile,
 } from "./security";
 import { verifyAdminCredentials } from "../services/auth.service";
+import { resolveSiteOrigin } from "./env";
 
 describe("OWASP security utilities & hardened guards", () => {
   const origEnv = { ...process.env };
@@ -106,5 +107,27 @@ describe("OWASP security utilities & hardened guards", () => {
     expect(
       verifyAdminCredentials("admin@novexabooks.com", "SovereignAdmin!2026")
     ).toBe(false);
+  });
+
+  it("sets isHttps=false for HTTP LAN mobile requests even when NEXT_PUBLIC_SITE_URL is https", () => {
+    process.env.NEXT_PUBLIC_SITE_URL = "https://novexabooks.com";
+    const lanHttpReq = new Request("http://10.65.131.6:3010/api/admin/login", {
+      method: "POST",
+      headers: {
+        host: "10.65.131.6:3010",
+        origin: "http://10.65.131.6:3010",
+      },
+    });
+    expect(resolveSiteOrigin(lanHttpReq).isHttps).toBe(false);
+
+    const liveHttpsReq = new Request("http://127.0.0.1:3000/api/admin/login", {
+      method: "POST",
+      headers: {
+        host: "novexabooks.com",
+        "x-forwarded-proto": "https",
+        origin: "https://novexabooks.com",
+      },
+    });
+    expect(resolveSiteOrigin(liveHttpsReq).isHttps).toBe(true);
   });
 });
