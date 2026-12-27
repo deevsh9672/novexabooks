@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveSiteOrigin } from "@/server/lib/env";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
+import { creatorTrackSchema } from "@/server/lib/validation";
 import {
   ATTRIBUTION_COOKIE_NAME,
   recordCreatorLinkClick,
@@ -7,20 +9,23 @@ import {
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as {
-      creatorSlug?: string;
-      src?: string;
-    };
-    const slug = (body.creatorSlug || "").trim().toLowerCase();
-    const rawSrc = (body.src || "direct").trim().toLowerCase();
+    const rl = checkRateLimit(`creator-track:${getClientIp(req)}`, 60, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json({ ok: false }, { status: 429 });
+    }
+
+    const body = await req.json();
+    const parsed = creatorTrackSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ ok: false }, { status: 400 });
+    }
+
+    const slug = parsed.data.creatorSlug;
+    const rawSrc = parsed.data.src;
     const src =
       rawSrc === "instagram" || rawSrc === "facebook" || rawSrc === "youtube"
         ? rawSrc
         : "direct";
-
-    if (!slug) {
-      return NextResponse.json({ ok: false }, { status: 400 });
-    }
 
     const creator = await recordCreatorLinkClick(slug);
     const { isHttps } = resolveSiteOrigin(req);

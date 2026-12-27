@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { checkoutSchema } from "@/server/lib/validation";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
+import { safeApiError } from "@/server/lib/security";
 import { createCheckoutOrder } from "@/server/services/order.service";
 import { ATTRIBUTION_COOKIE_NAME } from "@/server/services/creator.service";
 import { signPayload } from "@/server/lib/crypto";
@@ -49,16 +50,11 @@ export async function POST(req: Request) {
       } catch {}
     }
 
-    const bodyCreatorSlug =
-      typeof (body as { creatorSlug?: unknown }).creatorSlug === "string"
-        ? (body as { creatorSlug: string }).creatorSlug.trim().toLowerCase()
-        : "";
-    const bodySource = (body as { sourcePlatform?: unknown }).sourcePlatform;
+    const bodyCreatorSlug = parsed.data.creatorSlug || "";
     const finalSource =
-      bodySource === "instagram" ||
-      bodySource === "facebook" ||
-      bodySource === "youtube"
-        ? bodySource
+      parsed.data.sourcePlatform &&
+      parsed.data.sourcePlatform !== "direct"
+        ? parsed.data.sourcePlatform
         : refSource;
 
     const result = await createCheckoutOrder({
@@ -86,14 +82,17 @@ export async function POST(req: Request) {
     });
     return res;
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Checkout failed";
-    if (message === "PRODUCT_NOT_FOUND") {
+    const rawMsg = err instanceof Error ? err.message : "Checkout failed";
+    if (rawMsg === "PRODUCT_NOT_FOUND") {
       return NextResponse.json({ error: "Product not found." }, { status: 404 });
     }
     const statusCode =
-      message.includes("temporarily busy") || message.includes("timed out")
+      rawMsg.includes("temporarily busy") || rawMsg.includes("timed out")
         ? 503
         : 400;
-    return NextResponse.json({ error: message }, { status: statusCode });
+    return NextResponse.json(
+      { error: safeApiError(err, "Checkout failed. Please retry.") },
+      { status: statusCode }
+    );
   }
 }

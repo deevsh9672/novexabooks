@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
 import { requireAdmin } from "@/server/services/auth.service";
+import {
+  adminWithdrawalPatchSchema,
+  idParamSchema,
+} from "@/server/lib/validation";
 import { Creator, CreatorWithdrawal } from "@/server/models";
 import { round2 } from "@/lib/pricing";
 
@@ -16,15 +20,16 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const body = (await req.json()) as {
-    status: "approved" | "paid" | "rejected";
-    utrReference?: string;
-    adminNote?: string;
-  };
-
-  if (!["approved", "paid", "rejected"].includes(body.status)) {
+  const parsedId = idParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid withdrawal ID" }, { status: 400 });
+  }
+  const rawBody = await req.json();
+  const parsedBody = adminWithdrawalPatchSchema.safeParse(rawBody);
+  if (!parsedBody.success) {
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
   }
+  const body = parsedBody.data;
 
   const conn = await tryConnectDB();
   if (!conn) {

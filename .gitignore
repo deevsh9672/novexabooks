@@ -7,14 +7,15 @@
 /.next/
 /out/
 
-# Environment & Secrets
+# Environment & Secrets (never commit any .env except .env.example)
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 
-# Local private storage & runtime uploads
+# Backups & Local private storage / runtime uploads
+*.bundle
+*.backup
+/backups/
 /storage/
 /public/uploads/
 

@@ -1,3 +1,26 @@
+import crypto from "crypto";
+
+const ephemeralSecrets = new Map<string, string>();
+function getEphemeralSecret(name: string): string {
+  let val = ephemeralSecrets.get(name);
+  if (!val) {
+    val = crypto.randomBytes(32).toString("hex");
+    ephemeralSecrets.set(name, val);
+    if (process.env.NODE_ENV === "production") {
+      console.warn(`[security] ${name} is unset or placeholder; using ephemeral process secret.`);
+    }
+  }
+  return val;
+}
+
+function readSigningSecret(key: "APP_SECRET" | "READER_SIGNING_SECRET" | "CRON_SECRET"): string {
+  const raw = (process.env[key] || "").trim();
+  if (!raw || raw.startsWith("change-me-to-") || raw.startsWith("dev-only-")) {
+    return getEphemeralSecret(key);
+  }
+  return raw;
+}
+
 export function getEnv(key: string, fallback = ""): string {
   return process.env[key] ?? fallback;
 }
@@ -15,25 +38,22 @@ export const serverEnv = {
     return process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/sovereign_ebook";
   },
   get appSecret() {
-    return (
-      process.env.APP_SECRET ||
-      "dev-only-insecure-app-secret-change-in-production-64chars"
-    );
+    return readSigningSecret("APP_SECRET");
   },
   get readerSigningSecret() {
-    return (
-      process.env.READER_SIGNING_SECRET ||
-      "dev-only-insecure-reader-secret-change-in-production-64chars"
-    );
+    return readSigningSecret("READER_SIGNING_SECRET");
   },
   get cronSecret() {
-    return process.env.CRON_SECRET || "dev-cron-secret";
+    return readSigningSecret("CRON_SECRET");
   },
   get adminEmail() {
     return (process.env.ADMIN_EMAIL || "admin@novexabooks.com").toLowerCase();
   },
   get adminPasscode() {
-    return process.env.ADMIN_PASSCODE || "SovereignAdmin!2026";
+    return process.env.ADMIN_PASSCODE || "";
+  },
+  get adminPasswordHash() {
+    return process.env.ADMIN_PASSWORD_HASH || "";
   },
   get adminPasswordSha256() {
     return process.env.ADMIN_PASSWORD_SHA256 || "";
@@ -150,7 +170,7 @@ export const serverEnv = {
     return process.env.META_APP_SECRET || "";
   },
   get metaWebhookVerifyToken() {
-    return process.env.META_WEBHOOK_VERIFY_TOKEN || "novexabooks_meta_verify_2026";
+    return process.env.META_WEBHOOK_VERIFY_TOKEN || "";
   },
   get googleClientId() {
     return process.env.GOOGLE_CLIENT_ID || "";

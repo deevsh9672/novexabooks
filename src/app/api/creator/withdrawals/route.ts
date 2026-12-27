@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { readDemoDb } from "@/server/lib/demo-store";
 import { CreatorWithdrawal } from "@/server/models";
 import { creatorWithdrawalSchema } from "@/server/lib/validation";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
+import { safeApiError } from "@/server/lib/security";
 import {
   getVerifiedCreator,
   requestCreatorWithdrawal,
@@ -35,6 +37,18 @@ export async function POST(req: Request) {
   const ctx = await getVerifiedCreator();
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(
+    `creator-wd:${String(ctx.creator._id)}:${getClientIp(req)}`,
+    10,
+    15 * 60 * 1000
+  );
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many withdrawal requests. Please wait." },
+      { status: 429 }
+    );
   }
 
   try {
@@ -79,6 +93,9 @@ export async function POST(req: Request) {
         { status: 403 }
       );
     }
-    return NextResponse.json({ error: msg }, { status: 400 });
+    return NextResponse.json(
+      { error: safeApiError(err, "Withdrawal request failed") },
+      { status: 400 }
+    );
   }
 }

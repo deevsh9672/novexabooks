@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { resolveSiteOrigin } from "@/server/lib/env";
+import { safeApiError } from "@/server/lib/security";
 import { creatorForgotPasswordSchema } from "@/server/lib/validation";
 import { createCreatorPasswordResetToken } from "@/server/services/creator.service";
 import {
@@ -55,12 +56,7 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Could not send password reset email",
-      },
+      { error: safeApiError(err, "Could not send password reset email") },
       { status: 500 }
     );
   }

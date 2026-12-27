@@ -1,7 +1,8 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
-import { timingSafeEqualHex } from "@/server/lib/crypto";
+import { sha256, timingSafeEqualHex } from "@/server/lib/crypto";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb } from "@/server/lib/demo-store";
 import { Creator } from "@/server/models";
@@ -10,10 +11,16 @@ import { dispatchCommentAutoReply } from "@/server/services/creator.service";
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const mode = searchParams.get("hub.mode");
-  const token = searchParams.get("hub.verify_token");
+  const token = searchParams.get("hub.verify_token") || "";
   const challenge = searchParams.get("hub.challenge") || "";
+  const expectedToken = serverEnv.metaWebhookVerifyToken;
 
-  if (mode === "subscribe" && token === serverEnv.metaWebhookVerifyToken) {
+  if (
+    mode === "subscribe" &&
+    expectedToken &&
+    token &&
+    timingSafeEqualHex(sha256(token), sha256(expectedToken))
+  ) {
     return new NextResponse(challenge, { status: 200 });
   }
   return NextResponse.json({ error: "Verification failed" }, { status: 403 });
@@ -35,19 +42,28 @@ interface MetaWebhookEntry {
 }
 
 export async function POST(req: Request) {
+  const rl = checkRateLimit(`meta-webhook:${getClientIp(req)}`, 120, 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Rate limited" }, { status: 429 });
+  }
+
+  if (!serverEnv.metaAppSecret) {
+    return NextResponse.json(
+      { error: "Meta webhook secret is not configured" },
+      { status: 403 }
+    );
+  }
+
   const rawBody = await req.text();
+  const sigHeader = req.headers.get("x-hub-signature-256") || "";
+  const providedHex = sigHeader.replace(/^sha256=/i, "").trim().toLowerCase();
+  const expectedHex = crypto
+    .createHmac("sha256", serverEnv.metaAppSecret)
+    .update(rawBody, "utf8")
+    .digest("hex");
 
-  if (serverEnv.metaAppSecret) {
-    const sigHeader = req.headers.get("x-hub-signature-256") || "";
-    const providedHex = sigHeader.replace(/^sha256=/i, "").trim().toLowerCase();
-    const expectedHex = crypto
-      .createHmac("sha256", serverEnv.metaAppSecret)
-      .update(rawBody, "utf8")
-      .digest("hex");
-
-    if (!timingSafeEqualHex(providedHex, expectedHex)) {
-      return NextResponse.json({ error: "Invalid Meta signature" }, { status: 401 });
-    }
+  if (!providedHex || !timingSafeEqualHex(providedHex, expectedHex)) {
+    return NextResponse.json({ error: "Invalid Meta signature" }, { status: 401 });
   }
 
   let body: { object?: string; entry?: MetaWebhookEntry[] };

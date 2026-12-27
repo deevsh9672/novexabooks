@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
 import { requireAdmin } from "@/server/services/auth.service";
+import { adminAgentLeadPatchSchema } from "@/server/lib/validation";
 import { AgentLead } from "@/server/models";
 
 export async function GET() {
@@ -27,13 +28,12 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id, status } = (await req.json()) as {
-    id?: string;
-    status?: "new" | "contacted" | "approved";
-  };
-  if (!id || !status || !["new", "contacted", "approved"].includes(status)) {
+  const body = await req.json();
+  const parsed = adminAgentLeadPatchSchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
+  const { id, status } = parsed.data;
 
   const conn = await tryConnectDB();
   if (!conn) {

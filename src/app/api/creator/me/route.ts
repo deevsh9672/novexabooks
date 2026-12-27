@@ -83,6 +83,5 @@ export async function GET(req: Request) {
       google: Boolean(serverEnv.googleClientId && serverEnv.googleClientSecret),
       youtubeApi: Boolean(serverEnv.youtubeApiKey),
     },
-    webhookVerifyToken: serverEnv.metaWebhookVerifyToken,
   });
 }

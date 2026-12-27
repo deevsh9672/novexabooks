@@ -2,11 +2,19 @@ import { NextResponse } from "next/server";
 import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb } from "@/server/lib/demo-store";
 import { validateCouponSchema } from "@/server/lib/validation";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { Product } from "@/server/models";
 import { validateCouponForPrice } from "@/server/services/coupon.service";
 
 export async function POST(req: Request) {
   try {
+    const rl = checkRateLimit(`coupon:${getClientIp(req)}`, 30, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { valid: false, error: "Too many coupon checks. Please wait." },
+        { status: 429 }
+      );
+    }
     const body = await req.json();
     const parsed = validateCouponSchema.safeParse(body);
     if (!parsed.success) {

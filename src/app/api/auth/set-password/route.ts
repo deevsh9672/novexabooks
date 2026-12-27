@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getVerifiedReaderContext } from "@/server/services/auth.service";
 import { setPasswordSchema } from "@/server/lib/validation";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { hashPassword } from "@/server/lib/password";
 import { readDemoDb, writeDemoDb } from "@/server/lib/demo-store";
 import { resolveSiteOrigin } from "@/server/lib/env";
@@ -13,6 +14,11 @@ export async function POST(req: Request) {
   const ctx = await getVerifiedReaderContext();
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(`set-pwd:${getClientIp(req)}`, 10, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many attempts. Please wait." }, { status: 429 });
   }
 
   const body = await req.json();

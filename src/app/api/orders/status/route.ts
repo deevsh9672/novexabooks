@@ -4,14 +4,20 @@ import { tryConnectDB } from "@/server/lib/db";
 import { readDemoDb } from "@/server/lib/demo-store";
 import { verifySignedPayload } from "@/server/lib/crypto";
 import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
 import { Order, Product } from "@/server/models";
 import { reconcilePendingOrder } from "@/server/services/order.service";
 
 export async function GET(req: Request) {
+  const rl = checkRateLimit(`order-status:${getClientIp(req)}`, 45, 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many status requests" }, { status: 429 });
+  }
+
   const { searchParams } = new URL(req.url);
-  const orderId = searchParams.get("orderId") || "";
-  if (!orderId) {
-    return NextResponse.json({ error: "Missing orderId" }, { status: 400 });
+  const orderId = (searchParams.get("orderId") || "").trim();
+  if (!orderId || orderId.length < 6 || orderId.length > 120) {
+    return NextResponse.json({ error: "Invalid orderId" }, { status: 400 });
   }
 
   const { siteUrl } = resolveSiteOrigin(req);

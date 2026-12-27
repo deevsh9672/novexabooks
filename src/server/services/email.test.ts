@@ -26,14 +26,14 @@ describe("Brevo transactional email service", () => {
 
   it("resolves Brevo as primary email provider when BREVO_API_KEY is configured", () => {
     process.env.EMAIL_PROVIDER = "brevo";
-    process.env.BREVO_API_KEY = "xkeysib-real-test-key-123456";
+    process.env.BREVO_API_KEY = "dummy_brevo_api_key_value_001";
     expect(isBrevoConfigured()).toBe(true);
     expect(resolveEmailProvider()).toBe("brevo");
   });
 
   it("falls back to dev console logger when API keys are placeholders", () => {
     process.env.EMAIL_PROVIDER = "brevo";
-    process.env.BREVO_API_KEY = "xkeysib-xxxxxxxxxxxxxxxxxxxx";
+    process.env.BREVO_API_KEY = "xkeysib-xxxx";
     process.env.RESEND_API_KEY = "";
     process.env.BREVO_SMTP_LOGIN = "";
     process.env.SMTP_USER = "";
@@ -62,7 +62,7 @@ describe("Brevo transactional email service", () => {
       toName: "Aarav",
       subject: "Order Confirmed",
       htmlContent: "<h1>Welcome</h1>",
-      apiKey: "xkeysib-live-unit-test",
+      apiKey: "dummy_brevo_unit_test_key",
       senderName: "SOVEREIGN Press",
       senderEmail: "orders@sovereignpress.in",
     });
@@ -76,7 +76,7 @@ describe("Brevo transactional email service", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.brevo.com/v3/smtp/email");
     expect(init.method).toBe("POST");
-    expect(init.headers["api-key"]).toBe("xkeysib-live-unit-test");
+    expect(init.headers["api-key"]).toBe("dummy_brevo_unit_test_key");
 
     const parsedBody = JSON.parse(init.body);
     expect(parsedBody.sender).toEqual({
@@ -89,7 +89,7 @@ describe("Brevo transactional email service", () => {
 
   it("renders React Email template to HTML and sends via Brevo", async () => {
     process.env.EMAIL_PROVIDER = "brevo";
-    process.env.BREVO_API_KEY = "xkeysib-live-unit-test";
+    process.env.BREVO_API_KEY = "dummy_brevo_unit_test_key";
     process.env.EMAIL_FROM_NAME = "SOVEREIGN Press";
     process.env.EMAIL_FROM_ADDRESS = "orders@sovereignpress.in";
 
@@ -174,7 +174,7 @@ describe("Brevo transactional email service", () => {
 
   it("sends forgot-password reset and change-password security emails via Brevo", async () => {
     process.env.EMAIL_PROVIDER = "brevo";
-    process.env.BREVO_API_KEY = "xkeysib-live-unit-test";
+    process.env.BREVO_API_KEY = "dummy_brevo_unit_test_key";
     process.env.EMAIL_FROM_NAME = "novexabooks Press";
     process.env.EMAIL_FROM_ADDRESS = "novexabook22@gmail.com";
 

@@ -6,6 +6,7 @@ import {
   timingSafeEqualHex,
   verifySignedPayload,
 } from "../lib/crypto";
+import { verifyPassword } from "../lib/password";
 import { tryConnectDB } from "../lib/db";
 import { readDemoDb, writeDemoDb } from "../lib/demo-store";
 import { AccessGrant, Order, Product, User } from "../models";
@@ -26,14 +27,21 @@ interface ReaderSessionPayload {
 }
 
 export function verifyAdminCredentials(email: string, password: string): boolean {
+  if (!email || !password) return false;
   const normalizedEmail = email.trim().toLowerCase();
   if (normalizedEmail !== serverEnv.adminEmail) return false;
 
+  if (serverEnv.adminPasswordHash) {
+    return verifyPassword(password, serverEnv.adminPasswordHash);
+  }
   if (serverEnv.adminPasswordSha256) {
     return timingSafeEqualHex(
       sha256(password),
       serverEnv.adminPasswordSha256.toLowerCase()
     );
+  }
+  if (!serverEnv.adminPasscode) {
+    return false;
   }
   return timingSafeEqualHex(sha256(password), sha256(serverEnv.adminPasscode));
 }

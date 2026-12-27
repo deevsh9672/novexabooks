@@ -8,7 +8,8 @@ import {
   verifySignedPayload,
 } from "@/server/lib/crypto";
 import { resolveSiteOrigin, serverEnv } from "@/server/lib/env";
-import { getClientIp } from "@/server/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/server/lib/rate-limit";
+import { claimSessionSchema } from "@/server/lib/validation";
 import { AccessGrant, Order } from "@/server/models";
 import {
   createReaderSessionToken,
@@ -16,11 +17,17 @@ import {
 } from "@/server/services/auth.service";
 
 export async function POST(req: Request) {
-  const { gatewayOrderId, razorpayOrderId } = (await req.json()) as {
-    gatewayOrderId?: string;
-    razorpayOrderId?: string;
-  };
-  const orderRef = gatewayOrderId || razorpayOrderId || "";
+  const rl = checkRateLimit(`claim-session:${getClientIp(req)}`, 20, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+
+  const body = await req.json();
+  const parsed = claimSessionSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid orderId" }, { status: 400 });
+  }
+  const orderRef = parsed.data.gatewayOrderId || parsed.data.razorpayOrderId || "";
   if (!orderRef) {
     return NextResponse.json({ error: "Missing orderId" }, { status: 400 });
   }
